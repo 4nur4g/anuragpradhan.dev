@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Serving markdown from object storage without regretting it — Anurag Pradhan</title>
+<meta name="description" content="A small Go service, R2, and the caching layer that made it boring.">
+<!-- Per-post OG tags: the reason the real site server-renders. -->
+<meta property="og:type" content="article">
+<meta property="og:title" content="Serving markdown from object storage without regretting it">
+<meta property="og:description" content="A small Go service, R2, and the caching layer that made it boring.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="style.css">
+<script>
+  (function () {
+    try {
+      var t = localStorage.getItem('theme');
+      if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      if (t === 'dark') document.documentElement.classList.add('dark');
+    } catch (e) {}
+  })();
+</script>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="wordmark" href="index.html">anuragpradhan<span class="slash">.dev</span></a>
+    <nav class="site-nav">
+      <a href="blog.html">blog</a>
+      <a href="#">about</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle colour theme">dark</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <article class="article wrap">
+    <div class="article-head">
+      <span class="label">Essay</span>
+      <h1>Serving markdown from object storage without regretting it</h1>
+      <div class="article-meta">
+        <time datetime="2026-09-12">September 12, 2026</time>
+        <span class="dot">/</span>
+        <span>8 min read</span>
+        <span class="dot">/</span>
+        <span class="tag">go</span>
+        <span class="tag">infra</span>
+      </div>
+    </div>
+
+    <div class="prose">
+      <p>
+        The first version of this blog kept every post in a Postgres <code>text</code> column.
+        It worked. It also meant that publishing a post — a thing I do roughly twice a month —
+        required either an admin UI I did not want to build or a migration I did not want to write.
+      </p>
+
+      <p>
+        So the content moved to object storage, and the database kept only what it is good at:
+        metadata you want to sort, filter, and index.
+      </p>
+
+      <h2>The shape of it</h2>
+
+      <p>
+        Markdown files live in the repo. A small CLI reads the frontmatter, uploads the body to a
+        bucket, and upserts one row. The API never writes; it only reads.
+      </p>
+
+      <pre><code><span class="tok-com">// publisher/main.go</span>
+<span class="tok-kw">func</span> publish(ctx context.Context, path <span class="tok-kw">string</span>) error {
+    doc, err := parseFrontmatter(path)
+    <span class="tok-kw">if</span> err != <span class="tok-kw">nil</span> {
+        <span class="tok-kw">return</span> fmt.Errorf(<span class="tok-str">"parse %s: %w"</span>, path, err)
+    }
+
+    key := fmt.Sprintf(<span class="tok-str">"posts/%s.md"</span>, doc.Slug)
+    <span class="tok-kw">if</span> err := uploadToR2(ctx, key, doc.Body); err != <span class="tok-kw">nil</span> {
+        <span class="tok-kw">return</span> err
+    }
+
+    <span class="tok-kw">return</span> upsertPost(ctx, doc, key)
+}</code></pre>
+
+      <p>
+        That is the entire publishing pipeline. There is no queue, no webhook, and nothing to
+        reconcile, because the repo is the source of truth and the bucket is a cache of it that
+        happens to be durable.
+      </p>
+
+      <h3>What the database stores</h3>
+
+      <p>One row per post, and deliberately nothing you would have to migrate to change a paragraph:</p>
+
+      <table>
+        <thead>
+          <tr><th>column</th><th>type</th><th>why</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>slug</td><td>text unique</td><td>the URL, and the join key to the bucket</td></tr>
+          <tr><td>title</td><td>text</td><td>listings and <code>&lt;title&gt;</code></td></tr>
+          <tr><td>tags</td><td>text[]</td><td>filtering without another table</td></tr>
+          <tr><td>r2_key</td><td>text</td><td>where the body actually lives</td></tr>
+          <tr><td>published_at</td><td>timestamptz</td><td>ordering, and hiding the future</td></tr>
+        </tbody>
+      </table>
+
+      <h2>The part I got wrong first</h2>
+
+      <p>
+        My first pass fetched from the bucket on every request and rendered markdown in the browser.
+        Both halves of that were mistakes.
+      </p>
+
+      <blockquote>
+        Rendering markdown on the client means shipping a parser to every reader so that each of
+        them can independently recompute the same HTML. For a blog, that is a strange trade.
+      </blockquote>
+
+      <p>The fix was unglamorous:</p>
+
+      <ul>
+        <li>Render markdown to HTML once, on the server, with <code>goldmark</code>.</li>
+        <li>Cache the rendered HTML in memory, keyed by slug and <code>updated_at</code>.</li>
+        <li>Let the object store be the slow path it was always meant to be.</li>
+      </ul>
+
+      <p>
+        After that, a cold request touches the bucket once and every subsequent one is a map lookup.
+        The page ships no JavaScript at all, which was the actual goal.
+      </p>
+
+      <h2>Would I do it again</h2>
+
+      <p>
+        For a personal site with one author, yes. The nice property is not performance — at this
+        traffic almost anything is fast enough. It is that publishing is <code>git commit</code>
+        followed by one command, and that nothing in the stack needs an opinion about text.
+      </p>
+    </div>
+
+    <div class="article-foot">
+      <a href="blog.html">← all posts</a>
+      <a href="#top">top ↑</a>
+    </div>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span>© 2026 Anurag Pradhan</span>
+    <span><a href="#">rss</a> · <a href="https://github.com/">source</a></span>
+  </div>
+</footer>
+
+<script>
+  (function () {
+    var btn = document.querySelector('.theme-toggle');
+    var sync = function () {
+      btn.textContent = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+    };
+    sync();
+    btn.addEventListener('click', function () {
+      var isDark = document.documentElement.classList.toggle('dark');
+      try { localStorage.setItem('theme', isDark ? 'dark' : 'light'); } catch (e) {}
+      sync();
+    });
+  })();
+</script>
+
+</body>
+</html>

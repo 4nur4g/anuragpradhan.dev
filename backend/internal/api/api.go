@@ -1,0 +1,221 @@
+// Package api serves post metadata and rendered post HTML. It is read-only:
+// all writes come from the publisher CLI.
+package api
+
+import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"anuragpradhan.dev/backend/internal/render"
+	"anuragpradhan.dev/backend/internal/storage"
+	"anuragpradhan.dev/backend/internal/store"
+)
+
+// Store is the subset of *store.Store the API needs.
+type Store interface {
+	Ping(ctx context.Context) error
+	ListPublished(ctx context.Context) ([]store.Post, error)
+	GetPublished(ctx context.Context, slug string) (store.Post, error)
+}
+
+// Bucket is the subset of *storage.Client the API needs.
+type Bucket interface {
+	Get(ctx context.Context, key string) ([]byte, error)
+	Open(ctx context.Context, key string) (storage.Object, error)
+}
+
+// Server holds the handlers' dependencies.
+type Server struct {
+	store    Store
+	bucket   Bucket
+	renderer *render.Renderer
+	cache    htmlCache
+}
+
+// New builds a Server.
+func New(s Store, b Bucket, r *render.Renderer) *Server {
+	return &Server{store: s, bucket: b, renderer: r, cache: htmlCache{m: map[string]cached{}}}
+}
+
+// Handler returns the HTTP routes.
+func (s *Server) Handler() http.Handler {
+	r := gin.New()
+	r.Use(gin.Recovery(), accessLog())
+
+	r.GET("/healthz", s.health)
+	r.GET("/api/posts", s.listPosts)
+	r.GET("/api/posts/:slug", s.getPost)
+	// Serves post images from the bucket, for the site's /assets route to
+	// relay. Browsers never call this directly; production pages use the CDN.
+	r.GET("/assets/*key", s.asset)
+	return r
+}
+
+type postJSON struct {
+	Slug        string     `json:"slug"`
+	Title       string     `json:"title"`
+	Description string     `json:"description"`
+	Tags        []string   `json:"tags"`
+	ReadingTime int        `json:"reading_time"`
+	PublishedAt *time.Time `json:"published_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+	ContentHTML string     `json:"content_html,omitempty"`
+}
+
+func toJSON(p store.Post) postJSON {
+	tags := p.Tags
+	if tags == nil {
+		tags = []string{}
+	}
+	// UTC throughout: a post dated 2026-10-01 is stored as midnight UTC, and
+	// must not become Sep 30 for anyone formatting it in a western timezone.
+	var published *time.Time
+	if p.PublishedAt != nil {
+		t := p.PublishedAt.UTC()
+		published = &t
+	}
+	return postJSON{
+		Slug: p.Slug, Title: p.Title, Description: p.Description, Tags: tags,
+		ReadingTime: p.ReadingTime, PublishedAt: published, UpdatedAt: p.UpdatedAt.UTC(),
+	}
+}
+
+func (s *Server) health(c *gin.Context) {
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Second)
+	defer cancel()
+	if err := s.store.Ping(ctx); err != nil {
+		slog.Error("healthz: database unreachable", "err", err)
+		c.JSON(http.StatusServiceUnavailable, gin.H{"status": "unhealthy"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "ok"})
+}
+
+func (s *Server) listPosts(c *gin.Context) {
+	posts, err := s.store.ListPublished(c.Request.Context())
+	if err != nil {
+		internalError(c, "list posts", err)
+		return
+	}
+	out := make([]postJSON, len(posts))
+	for i, p := range posts {
+		out[i] = toJSON(p)
+	}
+	c.JSON(http.StatusOK, out)
+}
+
+func (s *Server) getPost(c *gin.Context) {
+	ctx := c.Request.Context()
+	slug := c.Param("slug")
+
+	p, err := s.store.GetPublished(ctx, slug)
+	if errors.Is(err, store.ErrNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+		return
+	}
+	if err != nil {
+		internalError(c, "get post", err)
+		return
+	}
+
+	html, ok := s.cache.get(slug, p.UpdatedAt)
+	if !ok {
+		body, err := s.bucket.Get(ctx, p.R2Key)
+		if err != nil {
+			// A row pointing at a missing object is a publishing bug, not a 404.
+			internalError(c, "read post body "+p.R2Key, err)
+			return
+		}
+		if html, err = s.renderer.HTML(p.Slug, body); err != nil {
+			internalError(c, "render "+p.Slug, err)
+			return
+		}
+		s.cache.put(slug, p.UpdatedAt, html)
+	}
+
+	out := toJSON(p)
+	out.ContentHTML = html
+	c.JSON(http.StatusOK, out)
+}
+
+func (s *Server) asset(c *gin.Context) {
+	key := strings.TrimPrefix(c.Param("key"), "/")
+	if !strings.HasPrefix(key, "images/") || strings.Contains(key, "..") {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	obj, err := s.bucket.Open(c.Request.Context(), key)
+	if errors.Is(err, storage.ErrNotFound) {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		internalError(c, "read asset "+key, err)
+		return
+	}
+	defer obj.Body.Close()
+
+	c.Header("Content-Type", obj.ContentType)
+	c.Header("Content-Length", strconv.FormatInt(obj.Size, 10))
+	c.Header("Cache-Control", "public, max-age=31536000, immutable") // names are content-hashed
+	c.Status(http.StatusOK)
+	_, _ = io.Copy(c.Writer, obj.Body)
+}
+
+func internalError(c *gin.Context, what string, err error) {
+	slog.Error(what, "err", err)
+	c.JSON(http.StatusInternalServerError, gin.H{"error": "internal error"})
+}
+
+func accessLog() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		start := time.Now()
+		c.Next()
+		if c.Request.URL.Path == "/healthz" {
+			return // Railway probes this constantly
+		}
+		slog.Info("request",
+			"method", c.Request.Method,
+			"path", c.Request.URL.Path,
+			"status", c.Writer.Status(),
+			"duration", time.Since(start).Round(time.Microsecond).String(),
+		)
+	}
+}
+
+// htmlCache keeps rendered HTML per slug. An entry is reused only while the
+// post's updated_at is unchanged, so a republish invalidates it automatically.
+type htmlCache struct {
+	mu sync.RWMutex
+	m  map[string]cached
+}
+
+type cached struct {
+	updatedAt time.Time
+	html      string
+}
+
+func (h *htmlCache) get(slug string, updatedAt time.Time) (string, bool) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	e, ok := h.m[slug]
+	if !ok || !e.updatedAt.Equal(updatedAt) {
+		return "", false
+	}
+	return e.html, true
+}
+
+func (h *htmlCache) put(slug string, updatedAt time.Time, html string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.m[slug] = cached{updatedAt: updatedAt, html: html}
+}

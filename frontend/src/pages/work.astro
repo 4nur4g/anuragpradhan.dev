@@ -1,0 +1,105 @@
+---
+import Base from "../layouts/Base.astro";
+import { resume, type Bullet } from "../lib/resume";
+
+// `pnpm resume:pdf` renders the page when it prints, so this is the PDF's date.
+const updated = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric" }).format(new Date());
+---
+
+<Base title="Resume" description={`Resume of ${resume.name}: experience, projects, and skills.`}>
+  <article class="resume wrap">
+    {/* Paper only: the site header in miniature, so the PDF reads as part of
+        the site and points back to the live version. */}
+    <div class="pdf-masthead">
+      <a class="wordmark" href={`${resume.site}/work`}>anuragpradhan<span class="slash">.dev</span></a>
+      <span>resume · updated {updated}</span>
+    </div>
+    <header class="resume-head">
+      <h1>{resume.name}</h1>
+      <p class="subdued">{resume.tagline}</p>
+      <div class="resume-actions">
+        <ul class="links">
+          {resume.links.map((l) => (
+            <li><a href={l.href}><span class="screen-only">{l.label}</span><span class="print-only">{l.print}</span></a></li>
+          ))}
+        </ul>
+        {/* public/resume.pdf, printed from this page by `pnpm resume:pdf`. */}
+        <a
+          class="pdf-button"
+          href="/resume.pdf"
+          download="Anurag-Pradhan-Resume.pdf"
+          data-astro-reload
+          data-astro-prefetch="false"
+        >resume.pdf</a>
+      </div>
+    </header>
+
+    {/* Two columns on paper (experience | everything else), like a printed
+        resume; one column on screen, ordered by the `order` rules in global.css. */}
+    <div class="resume-body">
+      <div class="resume-main">
+        <section class="resume-section resume-experience">
+          <h2 class="label">Experience</h2>
+          {resume.experience.map((role) => (
+            <div class="resume-entry">
+              <h3>
+                {role.title}, {role.org}{role.orgNote && <span class="org-note"><span class="org-sep">, </span>{role.orgNote}</span>}
+              </h3>
+              <p class="resume-meta">{role.start} – {role.end} · {role.location}</p>
+              {role.bullets.length > 0 && (
+                <ul>
+                  {role.bullets.map((b: Bullet) => <li>{b.lead && <strong>{b.lead}</strong>} {b.text}</li>)}
+                </ul>
+              )}
+            </div>
+          ))}
+        </section>
+      </div>
+
+      <div class="resume-side">
+        <section class="resume-section resume-education">
+          <h2 class="label">Education</h2>
+          {resume.education.map((e) => (
+            <div class="resume-entry">
+              <h3>{e.degree}, {e.school}</h3>
+              <p class="resume-meta">{e.start} – {e.end} · {e.location}</p>
+            </div>
+          ))}
+        </section>
+
+        <section class="resume-section resume-skills">
+          <h2 class="label">Skills</h2>
+          <dl class="skills">
+            {resume.skills.map(([area, items]) => (
+              <div>
+                <dt>{area}</dt>
+                <dd>{items}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <section class="resume-section resume-projects">
+          <h2 class="label">Projects</h2>
+          {resume.projects.map((p) => (
+            <div class="resume-entry">
+              <div class="entry-title">
+                <h3>{p.name}</h3>
+                {p.url && (
+                  <a class="entry-link" href={p.url}>
+                    <span class="screen-only">github</span>
+                    <span class="print-only">{p.url.replace(/^https:\/\//, "")}</span>
+                  </a>
+                )}
+              </div>
+              <p class="resume-meta">{p.stack.join(" · ")}</p>
+              <ul>
+                {p.bullets.map((b: Bullet) => <li>{b.lead && <strong>{b.lead}</strong>} {b.text}</li>)}
+              </ul>
+            </div>
+          ))}
+        </section>
+      </div>
+    </div>
+  </article>
+</Base>

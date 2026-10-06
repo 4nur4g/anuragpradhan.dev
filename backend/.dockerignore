@@ -1,0 +1,6 @@
+tmp/
+.env
+.env.*
+.air.toml
+*_test.go
+Dockerfile

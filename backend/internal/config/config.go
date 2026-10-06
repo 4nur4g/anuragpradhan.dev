@@ -1,0 +1,123 @@
+// Package config loads settings from the environment, optionally seeded from
+// dotenv files.
+package config
+
+import (
+	"bufio"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"strings"
+)
+
+// LoadEnvFiles reads KEY=VALUE lines from each file that exists, in order.
+// With override false, variables already set in the process environment win,
+// so a value set on Railway is never shadowed by a stray file. With override
+// true, the files win — used by the publisher, where the chosen --env file
+// must be the single source of truth.
+func LoadEnvFiles(override bool, files ...string) error {
+	for _, name := range files {
+		f, err := os.Open(name)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		err = loadEnvFile(f, override)
+		f.Close()
+		if err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
+	}
+	return nil
+}
+
+func loadEnvFile(f *os.File, override bool) error {
+	sc := bufio.NewScanner(f)
+	for line := 1; sc.Scan(); line++ {
+		text := strings.TrimSpace(sc.Text())
+		if text == "" || strings.HasPrefix(text, "#") {
+			continue
+		}
+		key, value, ok := strings.Cut(strings.TrimPrefix(text, "export "), "=")
+		if !ok {
+			return fmt.Errorf("line %d: expected KEY=VALUE", line)
+		}
+		key = strings.TrimSpace(key)
+		value = unquote(strings.TrimSpace(value))
+		if _, set := os.LookupEnv(key); set && !override {
+			continue
+		}
+		if err := os.Setenv(key, value); err != nil {
+			return err
+		}
+	}
+	return sc.Err()
+}
+
+func unquote(v string) string {
+	if len(v) >= 2 && (v[0] == '"' || v[0] == '\'') && v[len(v)-1] == v[0] {
+		return v[1 : len(v)-1]
+	}
+	return v
+}
+
+// R2 holds the S3-compatible connection settings for one bucket.
+type R2 struct {
+	Endpoint        string
+	Bucket          string
+	AccessKeyID     string
+	SecretAccessKey string
+}
+
+// Config is everything the API and publisher read from the environment.
+type Config struct {
+	Port        string
+	DatabaseURL string
+	R2          R2
+	// TimeZone is the author's IANA time zone: a post dated 2026-10-06 goes
+	// live at midnight on Oct 6 there.
+	TimeZone string
+	// AssetBase is the URL prefix post images are linked under:
+	// https://cdn.anuragpradhan.dev in production; locally "/assets", which
+	// the site serves from its own origin (the staging bucket is private).
+	AssetBase string
+}
+
+// FromEnv builds a Config, reporting every missing required variable at once.
+func FromEnv() (Config, error) {
+	var missing []string
+	need := func(key string) string {
+		v := os.Getenv(key)
+		if v == "" {
+			missing = append(missing, key)
+		}
+		return v
+	}
+
+	cfg := Config{
+		Port:        envOr("PORT", "8080"),
+		DatabaseURL: need("DATABASE_URL"),
+		R2: R2{
+			Endpoint:        need("R2_ENDPOINT"),
+			Bucket:          need("R2_BUCKET"),
+			AccessKeyID:     need("R2_ACCESS_KEY_ID"),
+			SecretAccessKey: need("R2_SECRET_ACCESS_KEY"),
+		},
+		TimeZone:  envOr("SITE_TIMEZONE", "Asia/Kolkata"),
+		AssetBase: strings.TrimSuffix(envOr("ASSET_BASE", "/assets"), "/"),
+	}
+	if len(missing) > 0 {
+		return Config{}, fmt.Errorf("missing environment variables: %s", strings.Join(missing, ", "))
+	}
+	return cfg, nil
+}
+
+func envOr(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}

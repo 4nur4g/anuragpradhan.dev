@@ -1,0 +1,43 @@
+---
+import NotFound from "../../components/NotFound.astro";
+import Base from "../../layouts/Base.astro";
+import { formatDateLong, getPost, isoDate } from "../../lib/api";
+
+const post = await getPost(Astro.params.slug ?? "");
+if (!post) Astro.response.status = 404;
+---
+
+{post ? (
+  <Base
+    title={post.title}
+    description={post.description || undefined}
+    article={{ publishedAt: post.published_at, tags: post.tags }}
+  >
+    <article class="article wrap">
+      <header class="article-head">
+        <div class="article-meta">
+          <time datetime={isoDate(post.published_at)}>{formatDateLong(post.published_at)}</time>
+          <span class="dot" aria-hidden="true">·</span>
+          <span>{post.reading_time} min read</span>
+        </div>
+        <h1>{post.title}</h1>
+      </header>
+
+      {/* Rendered and sanitised by the Go API (raw HTML in markdown is dropped). */}
+      <div class="prose" set:html={post.content_html} />
+
+      <footer class="article-foot">
+        <a href="/">← home</a>
+        {post.tags.length > 0 && (
+          <span class="tags" aria-label="Tags">
+            {post.tags.map((tag) => <span class="tag">{tag}</span>)}
+          </span>
+        )}
+      </footer>
+    </article>
+  </Base>
+) : (
+  <Base title="Not found">
+    <NotFound />
+  </Base>
+)}

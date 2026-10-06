@@ -1,0 +1,22 @@
+import rss from "@astrojs/rss";
+import type { APIRoute } from "astro";
+import { SITE_URL } from "astro:env/server";
+import { listPosts } from "../lib/api";
+
+export const GET: APIRoute = async () => {
+  const posts = await listPosts();
+  const response = await rss({
+    title: "Anurag Pradhan",
+    description: "Notes on backend systems, Go, and infrastructure.",
+    site: SITE_URL,
+    items: posts.map((post) => ({
+      title: post.title,
+      description: post.description,
+      link: `/blog/${post.slug}`,
+      pubDate: new Date(post.published_at),
+      categories: post.tags,
+    })),
+  });
+  response.headers.set("Cache-Control", "public, max-age=600");
+  return response;
+};

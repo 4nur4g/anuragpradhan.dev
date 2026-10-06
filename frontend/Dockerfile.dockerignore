@@ -1,0 +1,12 @@
+# Applies only to frontend/Dockerfile, whose build context is the repo root.
+**/node_modules
+**/dist
+**/.astro
+.git
+.alchemy
+**/.env
+**/.env.*
+backend
+infra
+posts
+frontend/design

@@ -1,0 +1,21 @@
+{
+  "name": "anuragpradhan-infra",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "plan:staging": "alchemy plan --stage staging",
+    "deploy:staging": "alchemy deploy --stage staging",
+    "plan:prod": "alchemy plan --stage prod",
+    "deploy:prod": "alchemy deploy --stage prod"
+  },
+  "dependencies": {
+    "@effect/platform-node": "4.0.1",
+    "alchemy": "2.0.0-beta.80",
+    "effect": "4.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.4",
+    "typescript": "7.0.2"
+  }
+}

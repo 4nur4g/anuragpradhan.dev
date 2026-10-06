@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 220" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13">
+  <!-- Transparent background and mid-grey ink: an <img> can't see the
+       site's theme toggle, so this has to read on white and on #141415. -->
+  <defs>
+    <marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L8 4 L0 8 z" fill="#3b82f6"/>
+    </marker>
+  </defs>
+  <g fill="none" stroke="#8a8a8a" stroke-width="1">
+    <rect x="16"  y="84" width="112" height="52"/>
+    <rect x="184" y="84" width="120" height="52"/>
+    <rect x="360" y="84" width="120" height="52"/>
+    <rect x="560" y="24" width="104" height="52"/>
+    <rect x="560" y="144" width="104" height="52"/>
+  </g>
+  <g fill="#8a8a8a" text-anchor="middle">
+    <text x="72"  y="115">reader</text>
+    <text x="244" y="107">web</text>
+    <text x="244" y="124" font-size="11">astro ssr</text>
+    <text x="420" y="107">api</text>
+    <text x="420" y="124" font-size="11">go + gin</text>
+    <text x="612" y="55">postgres</text>
+    <text x="612" y="175">r2</text>
+  </g>
+  <g stroke="#3b82f6" stroke-width="1.5" fill="none" marker-end="url(#a)">
+    <path d="M128 110 H180"/>
+    <path d="M304 110 H356"/>
+    <path d="M480 98 L556 54"/>
+    <path d="M480 122 L556 166"/>
+  </g>
+  <g fill="#8a8a8a" font-size="11" text-anchor="end">
+    <text x="512" y="64">metadata</text>
+    <text x="512" y="168">body</text>
+  </g>
+</svg>

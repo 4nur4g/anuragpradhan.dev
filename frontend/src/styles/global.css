@@ -1,0 +1,783 @@
+/* ---------------------------------------------------------------
+   anuragpradhan.dev — ported from design/mockups/style.css.
+   Design tokens
+   Light is the base theme; `.dark` on <html> swaps the palette.
+   Modelled on boat.dev (light) + boat.dev/dashboard (dark).
+   --------------------------------------------------------------- */
+
+:root {
+  --bg:           #ffffff;
+  --bg-elevated:  #ffffff;
+  --fg:           #111111;
+  --fg-heading:   #111111;
+  --fg-muted:     #6b6b6b;
+  --fg-faint:     #9a9a9a;
+  --link:         #2563eb;
+  --link-hover:   #1e40af;
+  --accent:       #5ac8fa;
+  --hairline:     #e0e0e0;
+  --surface:      #f7f7f7;
+  --selection:    #dcebfc;
+
+  /* --font-funnel and --font-inter come from Astro's Fonts API (self-hosted). */
+  --font-display: var(--font-funnel);
+  --font-sans:    var(--font-inter);
+  --font-mono:    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+                  'Liberation Mono', 'Courier New', monospace;
+
+  /* 592px of text: ~70–75 characters a line at the 17px prose size. */
+  --measure: 640px;
+  --gutter: 24px;
+}
+
+.dark {
+  --bg:           #141415;
+  --bg-elevated:  #1a1a1c;
+  --fg:           #cdcbcb;
+  --fg-heading:   #ffffff;
+  --fg-muted:     #8f8d93;
+  --fg-faint:     #6a6870;
+  --link:         #7fb0ff;
+  --link-hover:   #a8caff;
+  --accent:       #5ac8fa;
+  --hairline:     #2a2a2c;
+  --surface:      #1c1c1e;
+  --selection:    #1f3350;
+}
+
+/* --------------------------------------------------------------- reset */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.65;
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+}
+
+body > main { flex: 1; }
+
+::selection { background: var(--selection); }
+
+/* 4. No orphans or lopsided headings. */
+h1, h2, h3, h4 { text-wrap: balance; }
+p, li, blockquote, .excerpt { text-wrap: pretty; }
+
+/* 12. A visible, on-brand keyboard focus ring. */
+:focus-visible {
+  outline: 1.5px solid var(--link);
+  outline-offset: 3px;
+}
+
+img { max-width: 100%; height: auto; }
+
+a {
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  transition: text-decoration-color 120ms ease, color 120ms ease;
+}
+a:hover { color: var(--link-hover); text-decoration-color: currentColor; }
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--hairline);
+  margin: 48px 0;
+}
+
+/* --------------------------------------------------------------- layout */
+
+.wrap {
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+
+/* --------------------------------------------------------------- shared type */
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+  font-weight: 400;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  color: var(--fg-heading);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+/* --------------------------------------------------------------- header */
+
+.site-header {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.site-header .wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 56px;
+}
+
+.wordmark {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  color: var(--fg);
+  text-decoration: none;
+  font-weight: 500;
+}
+.wordmark:hover { color: var(--fg); text-decoration: none; }
+.wordmark .slash { color: var(--fg-faint); }
+
+.site-nav {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.site-nav a {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--fg-muted);
+  text-decoration: none;
+}
+.site-nav a:hover { color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
+.site-nav a[aria-current='page'] { color: var(--fg); }
+
+.theme-toggle {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-right: -6px; /* optically align the icon with the column edge */
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+.theme-toggle:hover { color: var(--fg); }
+.theme-toggle svg { display: block; }
+
+/* --------------------------------------------------------------- hero */
+
+/* Longhand on purpose: these elements also carry .wrap, whose horizontal
+   padding a `padding` shorthand would silently reset to 0. */
+.hero { padding-top: 80px; }
+
+.hero h1 {
+  font-size: 40px;
+  font-weight: 600;
+  margin: 0 0 20px;
+}
+
+.hero p {
+  margin: 0 0 18px;
+  color: var(--fg);
+  max-width: 62ch;
+}
+
+.hero p.subdued { color: var(--fg-muted); }
+.hero p:last-of-type { margin-bottom: 0; }
+
+/* --------------------------------------------------------------- link row */
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.links a {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--fg-muted);
+  text-decoration-color: var(--hairline);
+}
+.links a:hover { color: var(--fg); text-decoration-color: currentColor; }
+/* inline-block stops the underline running under the arrow */
+.links a::before,
+.entry-link .screen-only::before { content: '→'; display: inline-block; margin-right: 6px; color: var(--fg-faint); }
+
+/* --------------------------------------------------------------- sections */
+
+/* Same gap as between resume sections on /work. */
+.section { padding-top: 40px; }
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--hairline);
+  margin-bottom: 4px;
+}
+
+.section-head a {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--fg-muted);
+  text-decoration: none;
+}
+.section-head a:hover { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+
+/* --------------------------------------------------------------- post list */
+
+.post-list { margin: 0; padding: 0; list-style: none; }
+
+.post-list li { border-bottom: 1px solid var(--hairline); }
+
+.post-item {
+  display: grid;
+  grid-template-columns: 104px 1fr;
+  gap: 16px;
+  align-items: baseline;
+  padding: 14px 0;
+  text-decoration: none;
+  color: var(--fg);
+}
+.post-item:hover { color: var(--fg); text-decoration: none; }
+
+.post-item time {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--fg-faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.post-item .title {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--fg-heading);
+}
+.post-item:hover .title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+.post-item .excerpt {
+  display: block;
+  font-size: 14px;
+  color: var(--fg-muted);
+  font-weight: 400;
+  margin-top: 2px;
+}
+
+/* --------------------------------------------------------------- article */
+
+.article { padding-top: 80px; }
+
+.article-head { margin-bottom: 40px; }
+
+.article-head h1 {
+  font-size: 36px;
+  font-weight: 600;
+  margin: 12px 0 0;
+}
+
+.article-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--fg-faint);
+}
+.article-meta .dot { color: var(--fg-faint); }
+.article-meta + h1 { margin-top: 12px; }
+
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.tag {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--fg-muted);
+  border: 1px solid var(--hairline);
+  padding: 1px 6px;
+}
+
+.prose { font-size: 17px; line-height: 1.7; }
+
+.prose > * + * { margin-top: 22px; }
+
+.prose h2 {
+  font-size: 22px;
+  font-weight: 600;
+  margin-top: 48px;
+  margin-bottom: -4px;
+}
+
+.prose h3 {
+  font-size: 17px;
+  font-weight: 600;
+  margin-top: 36px;
+  margin-bottom: -6px;
+}
+
+/* Lists. Proportions follow @tailwindcss/typography: items sit much closer
+   together (8px) than paragraphs (22px), so a list reads as one unit, and
+   markers are lighter than the text. Native markers styled via ::marker,
+   not hidden: Safari stops announcing a list to screen readers when its
+   markers are removed. */
+.prose ul,
+.prose ol { padding-left: 24px; }
+.prose li { padding-left: 6px; }
+.prose li + li,
+.prose li > ul,
+.prose li > ol { margin-top: 8px; }
+
+.prose ul { list-style-type: square; }
+.prose ul > li::marker { color: var(--fg-faint); font-size: 0.85em; }
+.prose ul ul { list-style-type: '–'; }
+.prose ul ul > li { padding-left: 10px; }
+
+.prose ol > li::marker {
+  color: var(--fg-faint);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A lead-in line ("Steps:") binds to the list it introduces. */
+.prose > p + ul,
+.prose > p + ol { margin-top: 12px; }
+
+/* Loose lists (blank lines between items) wrap items in <p>. */
+.prose li > p { margin: 0; }
+.prose li > p + p { margin-top: 8px; }
+
+.prose blockquote {
+  margin-left: 0;
+  margin-right: 0;
+  padding: 2px 0 2px 18px;
+  border-left: 1px solid var(--hairline);
+  color: var(--fg-muted);
+}
+
+.prose code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: var(--surface);
+  padding: 2px 5px;
+  /* keep the padding on both halves when code wraps across lines */
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.prose pre {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  padding: 16px;
+  overflow-x: auto;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.prose pre { tab-size: 4; }
+
+/* GFM task lists: a drawn checkbox replaces the bullet, matching the site's
+   square, hairline language. Done items recede. */
+.prose li:has(> input[type='checkbox']) {
+  list-style-type: none;
+  padding-left: 0;
+  margin-left: -24px;
+}
+.prose li > input[type='checkbox'] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin: 0 10px 0 0;
+  vertical-align: -2px;
+  border: 1px solid var(--fg-faint);
+  border-radius: 0;
+  background: transparent center / 10px 10px no-repeat;
+}
+.prose li > input[type='checkbox']:checked {
+  border-color: var(--fg);
+  background-color: var(--fg);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 5.2 4 7.6 8.5 2.4' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='square'/%3E%3C/svg%3E");
+}
+.dark .prose li > input[type='checkbox']:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 5.2 4 7.6 8.5 2.4' fill='none' stroke='%23141415' stroke-width='1.6' stroke-linecap='square'/%3E%3C/svg%3E");
+}
+.prose li:has(> input[type='checkbox']:checked) { color: var(--fg-muted); }
+
+.prose del { color: var(--fg-muted); }
+
+.prose sup a { text-decoration: none; padding: 0 1px; }
+
+.prose .footnotes {
+  margin-top: 56px;
+  font-size: 14px;
+  color: var(--fg-muted);
+}
+.prose .footnotes hr { margin: 0 0 20px; }
+.prose .footnotes ol { padding-left: 18px; }
+.prose .footnotes p { margin: 0; }
+
+.prose pre code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: inherit;
+}
+
+.prose figure { margin: 32px 0; }
+.prose figcaption {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--fg-faint);
+  margin-top: 8px;
+}
+
+.prose .table-wrap { overflow-x: auto; }
+
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.prose th, .prose td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--hairline);
+}
+.prose th { white-space: nowrap; } /* wide tables scroll instead of crushing headers */
+.prose th {
+  font-weight: 500;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--fg-muted);
+}
+
+.article-foot {
+  margin-top: 64px;
+  padding-top: 20px;
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.article-foot a { color: var(--fg-muted); text-decoration: none; }
+.article-foot a:hover { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+
+/* --------------------------------------------------------------- resume */
+
+.resume { padding-top: 80px; }
+
+.resume-head h1 {
+  font-size: 40px;
+  font-weight: 600;
+  margin: 0 0 20px;
+}
+.resume-head p { margin: 0; max-width: 62ch; }
+.resume-head .subdued { color: var(--fg-muted); }
+
+.resume-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 28px;
+}
+.resume-actions .links { margin: 0; }
+
+.pdf-button {
+  border: 1px solid var(--hairline);
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 4px 10px;
+  text-decoration: none;
+}
+.pdf-button:hover { color: var(--fg); border-color: var(--fg-faint); text-decoration: none; }
+
+/* Screen: one column. The column wrappers dissolve and `order` sets the
+   reading order. Print (below) turns the wrappers into two columns. */
+.resume-body { display: flex; flex-direction: column; }
+.resume-main, .resume-side { display: contents; }
+.resume-education  { order: 1; }
+.resume-experience { order: 2; }
+.resume-projects   { order: 3; }
+.resume-skills     { order: 4; }
+
+.resume-section { margin-top: 40px; }
+
+.resume-section > h2.label {
+  margin: 0 0 4px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--hairline);
+  font-family: var(--font-mono);
+  letter-spacing: 0.08em;
+}
+
+.resume-entry { padding: 20px 0; }
+.resume-section > h2 + .resume-entry { padding-top: 14px; }
+.resume-entry:last-child { padding-bottom: 0; }
+.resume-entry + .resume-entry { border-top: 1px solid var(--hairline); }
+
+.resume-entry h3 {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+.entry-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+.entry-link {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--fg-muted);
+  text-decoration: none;
+}
+.entry-link:hover { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+.resume-entry .org-note { font-weight: 400; color: var(--fg-muted); }
+
+.resume-meta {
+  margin: 4px 0 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--fg-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.resume-entry ul {
+  margin: 12px 0 0;
+  padding-left: 20px;
+  list-style-type: square;
+  font-size: 15px;
+}
+.resume-entry li { padding-left: 4px; }
+.resume-entry li + li { margin-top: 6px; }
+.resume-entry li::marker { color: var(--fg-faint); font-size: 0.85em; }
+.resume-entry strong { font-weight: 600; color: var(--fg-heading); }
+
+.skills {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 0;
+  font-size: 15px;
+}
+.skills > div {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  gap: 16px;
+}
+.skills dt {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--fg-muted);
+  padding-top: 2px;
+}
+.skills dd { margin: 0; }
+
+/* --------------------------------------------------------------- footer */
+
+.site-footer {
+  margin-top: 96px;
+  border-top: 1px solid var(--hairline);
+  padding: 24px 0 56px;
+}
+
+.site-footer .wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--fg-faint);
+}
+
+.site-footer a { color: var(--fg-muted); text-decoration: none; }
+.site-footer a:hover { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+
+/* --------------------------------------------------------------- responsive */
+
+/* Smallest phones (320px): the faint ".dev" yields so the nav and toggle fit. */
+@media (max-width: 360px) {
+  .wordmark .slash { display: none; }
+}
+
+@media (max-width: 600px) {
+  .site-nav { gap: 14px; }
+  .hero { padding-top: 48px; }
+  .hero h1 { font-size: 32px; }
+  .article { padding-top: 48px; }
+  .article-head h1 { font-size: 27px; }
+  .resume { padding-top: 48px; }
+  .resume-head h1 { font-size: 32px; }
+  .skills { gap: 10px; }
+  .skills > div { grid-template-columns: 1fr; gap: 0; }
+  .post-item {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+  .site-footer .wrap { flex-direction: column; align-items: flex-start; gap: 8px; }
+}
+
+/* --------------------------------------------------------------- navigation */
+
+/* ClientRouter swaps <main> with a short crossfade; header and footer persist. */
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: 120ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none !important; }
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+}
+.skip-link:focus {
+  left: var(--gutter);
+  top: 8px;
+  background: var(--bg);
+  padding: 4px 8px;
+  border: 1px solid var(--hairline);
+  z-index: 10;
+}
+
+.empty {
+  color: var(--fg-muted);
+  padding: 14px 0;
+}
+
+/* --------------------------------------------------------------- print */
+
+.print-only { display: none; }
+.pdf-masthead { display: none; }
+
+/* Printing gives a plain, light, A4 document: no site chrome, black text,
+   two columns. `pnpm resume:pdf` prints /work this way to public/resume.pdf. */
+@page { size: A4; margin: 11mm 16mm 12mm; }
+
+@media print {
+  :root, .dark {
+    --bg: #ffffff;
+    --fg: #111111;
+    --fg-heading: #111111;
+    --fg-muted: #444444;
+    --fg-faint: #666666;
+    --link: #2563eb; /* links stay the site's blue: in a PDF they're clickable */
+    --hairline: #d4d4d4;
+  }
+
+  body { font-size: 10pt; line-height: 1.45; }
+  .site-header, .site-footer, .skip-link, .pdf-button { display: none; }
+  .wrap { max-width: none; padding: 0; }
+  a { text-decoration: none; }
+
+  .resume { padding-top: 0; }
+
+  .pdf-masthead {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding-bottom: 2mm;
+    margin-bottom: 5mm;
+    border-bottom: 1px solid var(--hairline);
+    font-family: var(--font-mono);
+    font-size: 7.5pt;
+    letter-spacing: 0.02em;
+    color: var(--fg-faint);
+  }
+  .pdf-masthead .wordmark { font-size: 8.5pt; }
+
+  .resume-head h1 { font-size: 22pt; margin-bottom: 4px; }
+  .resume-actions { margin-top: 8px; }
+  .links { gap: 4px 12px; flex-wrap: nowrap; }
+  .links a { font-size: 8pt; color: var(--link); white-space: nowrap; }
+  .links a::before { margin-right: 4px; }
+  .screen-only { display: none; }
+  .print-only { display: inline; }
+
+  /* Experience on the left; education, skills and projects on the right. */
+  .resume-body {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 0 7mm;
+    align-items: start;
+    margin-top: 4mm;
+  }
+  .resume-main, .resume-side { display: block; }
+
+  .resume-section { margin-top: 0; }
+  .resume-section + .resume-section { margin-top: 5mm; }
+  .resume-section > h2.label { padding-bottom: 3px; break-after: avoid; }
+  .resume-entry { padding: 6px 0; break-inside: avoid; }
+  .resume-section > h2 + .resume-entry { padding-top: 5px; } /* matches .skills below */
+  .resume-entry:last-child { padding-bottom: 0; }
+  .resume-entry h3 { font-size: 10.5pt; }
+  /* On paper the company description takes its own line. */
+  .org-note { display: block; }
+  .org-sep { display: none; }
+  .resume-meta { font-size: 8pt; margin-top: 1px; }
+  .resume-entry ul { margin-top: 3px; padding-left: 14px; font-size: 9pt; line-height: 1.4; }
+  .resume-entry li { padding-left: 2px; }
+  .resume-entry li + li { margin-top: 2px; }
+
+  /* The side column is narrow: the project link goes under its title, and
+     each skill area runs inline into its list. */
+  .entry-title { display: block; }
+  .entry-link { display: block; font-size: 7pt; color: var(--link); white-space: nowrap; }
+  .entry-link .print-only::before { content: '→'; margin-right: 4px; color: var(--fg-faint); }
+  .skills { margin-top: 5px; gap: 3px; font-size: 9pt; line-height: 1.4; }
+  .skills > div { display: block; }
+  .skills dt, .skills dd { display: inline; }
+  .skills dt { font-size: 7.5pt; padding-top: 0; margin-right: 4px; text-transform: uppercase; letter-spacing: 0.06em; }
+}

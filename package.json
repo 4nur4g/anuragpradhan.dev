@@ -1,0 +1,12 @@
+{
+  "name": "anuragpradhan-dev",
+  "private": true,
+  "packageManager": "pnpm@10.33.2",
+  "scripts": {
+    "infra:typecheck": "pnpm --filter anuragpradhan-infra typecheck",
+    "infra:plan:staging": "pnpm --filter anuragpradhan-infra plan:staging",
+    "infra:deploy:staging": "pnpm --filter anuragpradhan-infra deploy:staging",
+    "infra:plan:prod": "pnpm --filter anuragpradhan-infra plan:prod",
+    "infra:deploy:prod": "pnpm --filter anuragpradhan-infra deploy:prod"
+  }
+}

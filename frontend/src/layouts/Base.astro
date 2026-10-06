@@ -1,0 +1,148 @@
+---
+import { Font } from "astro:assets";
+import { CF_BEACON_TOKEN, SITE_URL } from "astro:env/server";
+import { ClientRouter } from "astro:transitions";
+import "../styles/global.css";
+import "../styles/code.css";
+
+interface Props {
+  title?: string;
+  description?: string;
+  /** Set on post pages for OpenGraph article metadata. */
+  article?: { publishedAt: string; tags: string[] };
+}
+
+const SITE_NAME = "Anurag Pradhan";
+const {
+  title,
+  description = "Engineer. Notes on backend systems, Go, and infrastructure.",
+  article,
+} = Astro.props;
+
+const fullTitle = title ? `${title} — ${SITE_NAME}` : SITE_NAME;
+const canonical = new URL(Astro.url.pathname, SITE_URL).href;
+const path = Astro.url.pathname;
+const current = (href: string) => (href === "/" ? path === "/" : path.startsWith(href)) ? "page" : undefined;
+
+// Short browser cache so a new post shows up within a minute, no rebuild.
+Astro.response.headers.set("Cache-Control", "public, max-age=60, stale-while-revalidate=600");
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate" type="application/rss+xml" title={SITE_NAME} href="/rss.xml" />
+    <meta name="color-scheme" content="light dark" />
+
+    <meta property="og:site_name" content={SITE_NAME} />
+    <meta property="og:title" content={title ?? SITE_NAME} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:type" content={article ? "article" : "website"} />
+    {article && <meta property="article:published_time" content={article.publishedAt} />}
+    {article?.tags.map((tag) => <meta property="article:tag" content={tag} />)}
+    <meta name="twitter:card" content="summary" />
+
+    <Font cssVariable="--font-inter" preload />
+    <Font cssVariable="--font-funnel" preload />
+
+    {/* Theme before first paint, and again after every client-side swap (the
+        swap replaces <html>'s attributes, which would drop .dark). */}
+    <script is:inline>
+      (() => {
+        if (window.__themeBound) return;
+        window.__themeBound = true;
+        const apply = () => {
+          let theme = null;
+          try { theme = localStorage.getItem("theme"); } catch {}
+          if (!theme) theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+          document.documentElement.classList.toggle("dark", theme === "dark");
+        };
+        apply();
+        document.addEventListener("astro:after-swap", apply);
+      })();
+    </script>
+
+    <ClientRouter fallback="swap" />
+
+    {CF_BEACON_TOKEN && (
+      <script
+        is:inline
+        defer
+        src="https://static.cloudflareinsights.com/beacon.min.js"
+        data-cf-beacon={JSON.stringify({ token: CF_BEACON_TOKEN })}
+      ></script>
+    )}
+  </head>
+  <body>
+    <a class="skip-link" href="#content">Skip to content</a>
+
+    <header class="site-header" transition:persist>
+      <div class="wrap">
+        <a class="wordmark" href="/">anuragpradhan<span class="slash">.dev</span></a>
+        <nav class="site-nav" aria-label="Main">
+          <a href="/work" aria-current={current("/work")}>work</a>
+          <button class="theme-toggle" type="button" aria-label="Switch colour theme">
+            {/* Half-filled circle: one icon for both directions. */}
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.25" />
+              <path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor" />
+            </svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main id="content" transition:animate="fade">
+      <slot />
+    </main>
+
+    <footer class="site-footer" transition:persist>
+      <div class="wrap">
+        <span>© {new Date().getUTCFullYear()} Anurag Pradhan</span>
+        <span><a href="https://github.com/4nur4g">source</a></span>
+      </div>
+    </footer>
+
+    {/* ClientRouter re-runs inline body scripts on navigation; the guard
+        keeps this to one set of listeners (two would cancel each other out).
+        The header persists across navigations, so aria-current is refreshed
+        after each swap. */}
+    <script is:inline>
+      (() => {
+        if (window.__siteUiBound) return;
+        window.__siteUiBound = true;
+        const label = () => {
+          const btn = document.querySelector(".theme-toggle");
+          if (!btn) return;
+          const next = document.documentElement.classList.contains("dark") ? "light" : "dark";
+          btn.setAttribute("aria-label", `Switch to ${next} theme`);
+          btn.setAttribute("title", `Switch to ${next} theme`);
+        };
+        const syncNav = () => {
+          const path = location.pathname;
+          document.querySelectorAll(".site-nav a").forEach((a) => {
+            const href = a.getAttribute("href");
+            const on = href === "/" ? path === "/" : path.startsWith(href);
+            on ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+          });
+        };
+        document.addEventListener("click", (e) => {
+          if (!(e.target instanceof Element) || !e.target.closest(".theme-toggle")) return;
+          const dark = document.documentElement.classList.toggle("dark");
+          try { localStorage.setItem("theme", dark ? "dark" : "light"); } catch {}
+          label();
+        });
+        document.addEventListener("astro:page-load", () => { label(); syncNav(); });
+        label();
+      })();
+    </script>
+
+  </body>
+</html>

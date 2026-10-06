@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Writing — Anurag Pradhan</title>
+<meta name="description" content="Essays and notes on backend systems, Go, and infrastructure.">
+<link rel="stylesheet" href="style.css">
+<script>
+  (function () {
+    try {
+      var t = localStorage.getItem('theme');
+      if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      if (t === 'dark') document.documentElement.classList.add('dark');
+    } catch (e) {}
+  })();
+</script>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="wordmark" href="index.html">anuragpradhan<span class="slash">.dev</span></a>
+    <nav class="site-nav">
+      <a href="blog.html" aria-current="page">blog</a>
+      <a href="#">about</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle colour theme">dark</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero wrap">
+    <h1>Writing</h1>
+    <p class="subdued">
+      Notes on backend systems, Go, and infrastructure — written mostly so I stop
+      re-deriving the same things.
+    </p>
+  </section>
+
+  <section class="section wrap">
+    <div class="year-head">2026</div>
+    <ul class="post-list">
+      <li>
+        <a class="post-item" href="post.html">
+          <time datetime="2026-09-12">Sep 12</time>
+          <span>
+            <span class="title">Serving markdown from object storage without regretting it</span>
+            <span class="excerpt">A small Go service, R2, and the caching layer that made it boring.</span>
+          </span>
+        </a>
+      </li>
+      <li>
+        <a class="post-item" href="post.html">
+          <time datetime="2026-07-30">Jul 30</time>
+          <span>
+            <span class="title">Postgres connection pools are not a mystery</span>
+            <span class="excerpt">Why your pool is exhausted and the three numbers that explain it.</span>
+          </span>
+        </a>
+      </li>
+      <li>
+        <a class="post-item" href="post.html">
+          <time datetime="2026-06-04">Jun 4</time>
+          <span>
+            <span class="title">Shipping a static site that isn't static</span>
+            <span class="excerpt">Server rendering when you have exactly one writer and no CMS.</span>
+          </span>
+        </a>
+      </li>
+      <li>
+        <a class="post-item" href="post.html">
+          <time datetime="2026-04-18">Apr 18</time>
+          <span>
+            <span class="title">Reading the Go scheduler traces, finally</span>
+            <span class="excerpt">Notes from a week spent staring at goroutine stalls.</span>
+          </span>
+        </a>
+      </li>
+    </ul>
+
+    <div class="year-head">2025</div>
+    <ul class="post-list">
+      <li>
+        <a class="post-item" href="post.html">
+          <time datetime="2025-11-22">Nov 22</time>
+          <span>
+            <span class="title">A migration tool is just a for-loop with opinions</span>
+            <span class="excerpt">What I wanted from golang-migrate and what I settled for.</span>
+          </span>
+        </a>
+      </li>
+      <li>
+        <a class="post-item" href="post.html">
+          <time datetime="2025-08-09">Aug 9</time>
+          <span>
+            <span class="title">Docker images that build in under ten seconds</span>
+            <span class="excerpt">Layer ordering is the whole trick, and I kept getting it wrong.</span>
+          </span>
+        </a>
+      </li>
+    </ul>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span>© 2026 Anurag Pradhan</span>
+    <span><a href="#">rss</a> · <a href="https://github.com/">source</a></span>
+  </div>
+</footer>
+
+<script>
+  (function () {
+    var btn = document.querySelector('.theme-toggle');
+    var sync = function () {
+      btn.textContent = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+    };
+    sync();
+    btn.addEventListener('click', function () {
+      var isDark = document.documentElement.classList.toggle('dark');
+      try { localStorage.setItem('theme', isDark ? 'dark' : 'light'); } catch (e) {}
+      sync();
+    });
+  })();
+</script>
+
+</body>
+</html>
