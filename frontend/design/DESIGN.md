@@ -218,3 +218,17 @@ header/footer re-paint.
   `aria-current`, copy buttons) runs on first load and again on `astro:after-swap`, because
   `astro:page-load` did not fire on the initial load in Astro 7.3 during testing.
 - External links and the RSS link are full navigations, as they should be.
+
+## Link previews
+
+Hovering a link in the text (mouse only) shows a small card after 400ms: a mono
+label (the path, or the site's name), the title, and up to three lines of
+description. Square, hairline border, `--bg-elevated`, text only: no images
+from other sites. It sits under the link, flips above near the bottom of the
+screen, and stays inside the text column. Not shown for the nav, the post list
+(it already shows titles and summaries), the contact links, downloads, or
+in-page `#` links. Add `data-no-preview` to an element to opt its links out.
+
+Pages on this site are previewed from their own `<meta>` tags. Other sites go
+through `/link-preview?url=…` (`src/lib/link-preview.ts`), which fetches only
+public https addresses and returns text.

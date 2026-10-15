@@ -3,38 +3,63 @@ import PostList from "../components/PostList.astro";
 import Base from "../layouts/Base.astro";
 import { listPosts } from "../lib/api";
 import { resume } from "../lib/resume";
+import { SITE_URL } from "astro:env/server";
 
 const posts = await listPosts();
+
+const NOW_UPDATED = "Oct 2026";
+
+// Who the site is about, for search engines. sameAs mirrors the rel="me" links.
+const person = {
+  "@context": "https://schema.org",
+  "@type": "Person",
+  name: "Anurag Pradhan",
+  url: new URL("/", SITE_URL).href,
+  jobTitle: "Software Engineer",
+  worksFor: { "@type": "Organization", name: "Clueso", url: "https://clueso.io" },
+  sameAs: resume.links.filter((l) => !l.href.startsWith("mailto:")).map((l) => l.href),
+};
 ---
 
-<Base>
-  {/* DRAFT COPY — written for review; edit freely. */}
-  <section class="hero wrap">
-    <h1>Anurag Pradhan</h1>
-    <p>
-      I build backend systems at <a href="https://clueso.io">Clueso</a>: Go services, the
-      infrastructure around them, and the tooling that keeps them boring.
+<Base jsonLd={person}>
+  {/* DRAFT COPY — written for review; edit freely. Classes are an h-card
+      (indieweb.org/h-card), so readers and tools can tell who the site is. */}
+  <section class="hero wrap h-card">
+    <h1 class="p-name">Anurag Pradhan</h1>
+    <p class="p-note">
+      I'm a software engineer at <a class="p-org" href="https://clueso.io">Clueso</a>. I work
+      wherever the problem is: Python and Go services, React, a Chrome extension, and the
+      infrastructure under all of it.
     </p>
     <p class="subdued">
-      This site is where I write down the problems that were harder than they looked.
+      Before software, I spent two years preparing for India's civil services, and I'm still a
+      generalist. This site is where I write down the problems that were harder than they looked.
     </p>
 
-    {/* Same contact links as /resume; edit them in src/lib/resume.ts. */}
+    {/* Same contact links as /resume; edit them in src/lib/resume.ts. rel="me"
+        tells other sites these profiles are mine. */}
     <ul class="links">
-      {resume.links.map((l) => <li><a href={l.href}>{l.label}</a></li>)}
+      {resume.links.map((l) => (
+        <li>
+          {l.href.startsWith("mailto:")
+            ? <a class="u-email" href={l.href}>{l.label}</a>
+            : <a rel="me" href={l.href}>{l.label}</a>}
+        </li>
+      ))}
     </ul>
   </section>
 
-  {/* What you're working on right now. Short, dated in spirit; update it when it stops being true. */}
+  {/* What you're working on right now (nownownow.com). Update NOW_UPDATED with
+      the text, so readers can tell how fresh it is. */}
   <section class="section wrap">
     <div class="section-head">
-      <h2 class="label">Now</h2>
+      <h2 class="label">Now <span class="now-date">· {NOW_UPDATED}</span></h2>
       <a href="/journey">journey →</a>
     </div>
     <p class="now">
-      Building the backend at Clueso, including the pipeline that turns screen recordings into
-      finished videos, and the infrastructure that keeps it up. Reading about Postgres internals,
-      slowly.
+      Making new projects at Clueso open in seconds instead of a minute and a half, and building
+      the queue for the browsers our AI agents drive. Outside work: this site, and a homelab on a
+      Mac mini.
     </p>
   </section>
 

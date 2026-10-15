@@ -7,7 +7,9 @@ export const GET: APIRoute = async () => {
   const posts = await listPosts();
   const response = await rss({
     title: "Anurag Pradhan",
-    description: "Notes on backend systems, Go, and infrastructure.",
+    description: "Notes on the problems that were harder than they looked.",
+    // Match the canonical URLs (no trailing slash), or readers see duplicates.
+    trailingSlash: false,
     site: SITE_URL,
     items: posts.map((post) => ({
       title: post.title,

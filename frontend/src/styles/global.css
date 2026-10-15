@@ -103,7 +103,7 @@ p, li, blockquote, .excerpt { text-wrap: pretty; }
 
 /* 12. A visible, on-brand keyboard focus ring. */
 :focus-visible {
-  outline: 1.5px solid var(--link);
+  outline: 2px solid var(--link); /* 2px: WCAG 2.4.13's minimum */
   outline-offset: 3px;
 }
 
@@ -287,6 +287,8 @@ h1, h2, h3, h4 {
   text-decoration: none;
 }
 .section-head a:hover { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+
+.now-date { text-transform: none; letter-spacing: 0.02em; }
 
 .now {
   margin: 14px 0 0;
@@ -798,6 +800,70 @@ h1, h2, h3, h4 {
 
 .timeline-entry .links { margin-top: 10px; }
 
+/* --------------------------------------------------------------- link preview */
+
+/* The hover card for links (script in Base.astro). Square and hairline like
+   the code blocks; text only, so a preview never pulls in another site's
+   images. Ignores the pointer: it's a glance, not a place to click. */
+.link-preview {
+  position: fixed;
+  z-index: 50;
+  width: min(320px, calc(100vw - 24px));
+  padding: 12px 14px 13px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--hairline);
+  box-shadow: 0 8px 24px -12px rgb(0 0 0 / 0.18);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-3px);
+  transition: opacity 140ms ease, transform 140ms ease, visibility 0s linear 140ms;
+}
+.link-preview[data-side='above'] { transform: translateY(3px); }
+.link-preview.is-open {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 140ms ease, transform 140ms ease;
+}
+.dark .link-preview { box-shadow: 0 8px 24px -12px rgb(0 0 0 / 0.6); }
+
+.link-preview > * { margin: 0; }
+
+.link-preview-site {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: var(--fg-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.link-preview-title {
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--fg-heading);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.link-preview-text {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--fg-muted);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
 /* --------------------------------------------------------------- footer */
 
 .site-footer {
@@ -863,6 +929,7 @@ h1, h2, h3, h4 {
 
 @media (prefers-reduced-motion: reduce) {
   .theme-toggle svg { transition: none; }
+  .link-preview, .link-preview.is-open { transition: none; transform: none; }
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) { animation: none !important; }

@@ -12,14 +12,17 @@ interface Props {
   article?: { publishedAt: string; tags: string[] };
   /** Share card, 1200×630. Posts pass their own; everything else gets the site card. */
   image?: string;
+  /** schema.org data for search engines (Person, BlogPosting). */
+  jsonLd?: Record<string, unknown>;
 }
 
 const SITE_NAME = "Anurag Pradhan";
 const {
   title,
-  description = "Engineer. Notes on backend systems, Go, and infrastructure.",
+  description = "Software engineer at Clueso. Notes on the problems that were harder than they looked.",
   article,
   image,
+  jsonLd,
 } = Astro.props;
 
 const fullTitle = title ? `${title} — ${SITE_NAME}` : SITE_NAME;
@@ -59,6 +62,9 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, stale-while-rev
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content={title ?? SITE_NAME} />
     <meta name="twitter:card" content="summary_large_image" />
+
+    {/* "<" escaped so a title can't close the script tag. */}
+    {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, "\\u003c")} />}
 
     <Font cssVariable="--font-inter" preload />
     <Font cssVariable="--font-funnel" preload />
@@ -183,6 +189,124 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, stale-while-rev
             head.append(btn);
           });
         };
+
+        // Link previews: hover a link in the text and, after a beat, a small
+        // card shows where it goes. Pages on this site are read from the page
+        // itself (usually already prefetched by the hover); other sites go
+        // through /link-preview. Mouse only: there's no hover on touch, and the
+        // card adds nothing a screen reader doesn't already get from the link.
+        const previews = () => {
+          if (!matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+          const SKIP = ".post-list, .post-nav, .links, .resume-actions, .article-foot, .anchor, .footnotes, [data-no-preview]";
+          const cache = new Map();
+          let card, timer, current;
+
+          const target = (el) => {
+            const a = el instanceof Element ? el.closest("main a[href]") : null;
+            if (!a || a.closest(SKIP) || a.hasAttribute("download")) return null;
+            const url = new URL(a.href, location.href);
+            if (!/^https?:$/.test(url.protocol)) return null;
+            if (url.origin === location.origin && url.pathname === location.pathname) return null; // #fragments
+            if (/\.(pdf|xml|png|jpe?g|gif|svg|webp|zip)$/i.test(url.pathname)) return null;
+            return { a, url };
+          };
+
+          const load = (url) => {
+            const key = url.origin === location.origin ? url.pathname : url.href;
+            if (!cache.has(key)) {
+              const p = url.origin === location.origin
+                ? fetch(url.pathname).then((r) => (r.ok ? r.text() : "")).then((html) => {
+                    const doc = new DOMParser().parseFromString(html, "text/html");
+                    const m = (k) => doc.querySelector(`meta[property="${k}"], meta[name="${k}"]`)?.content || "";
+                    const date = m("article:published_time");
+                    const title = m("og:title");
+                    return title && {
+                      site: url.pathname,
+                      title,
+                      description: m("description"),
+                      meta: date ? new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : "",
+                    };
+                  })
+                : fetch(`/link-preview?url=${encodeURIComponent(url.href)}`).then((r) => (r.status === 200 ? r.json() : null));
+              cache.set(key, p.catch(() => null));
+            }
+            return cache.get(key);
+          };
+
+          const el = (tag, cls, text) => {
+            const n = document.createElement(tag);
+            n.className = cls;
+            n.textContent = text;
+            return n;
+          };
+
+          const hide = () => {
+            clearTimeout(timer);
+            current = null;
+            card?.classList.remove("is-open");
+          };
+
+          const show = (a, url, data, x) => {
+            if (current !== a) return;
+            if (!card) {
+              card = document.createElement("div");
+              card.className = "link-preview";
+              card.setAttribute("aria-hidden", "true");
+            }
+            if (!card.isConnected) document.body.append(card);
+            // Unreachable sites still get a card: where the link goes is the
+            // one thing worth knowing before you click.
+            const site = data?.site || url.hostname.replace(/^www\./, "");
+            const head = el("p", "link-preview-site", site);
+            if (data?.meta) head.append(el("span", "link-preview-meta", ` · ${data.meta}`));
+            const parts = [head];
+            if (data?.title) parts.push(el("p", "link-preview-title", data.title));
+            if (data?.description) parts.push(el("p", "link-preview-text", data.description));
+            if (!data) parts.push(el("p", "link-preview-text", url.href.replace(/^https?:\/\//, "")));
+            card.replaceChildren(...parts);
+
+            // Under the line of the link the pointer is on (a link can wrap),
+            // flipped above when there's no room, kept inside the viewport.
+            const rects = [...a.getClientRects()];
+            const r = rects.find((r) => x >= r.left && x <= r.right) || rects[0];
+            const gap = 8, edge = 12;
+            card.style.left = "0px";
+            card.style.top = "0px";
+            const w = card.offsetWidth, h = card.offsetHeight;
+            // Kept inside the text column when it fits, so a link at the
+            // column's right edge doesn't throw the card out into the margin.
+            const col = a.closest(".wrap");
+            const cs = col && getComputedStyle(col);
+            const cr = col?.getBoundingClientRect();
+            const lo = cr ? cr.left + parseFloat(cs.paddingLeft) : edge;
+            const hi = cr ? cr.right - parseFloat(cs.paddingRight) : innerWidth - edge;
+            const fits = hi - lo >= w;
+            const left = Math.min(Math.max(fits ? lo : edge, r.left), (fits ? hi : innerWidth - edge) - w);
+            const below = r.bottom + gap + h <= innerHeight - edge;
+            card.style.left = `${left}px`;
+            card.style.top = `${below ? r.bottom + gap : r.top - gap - h}px`;
+            card.dataset.side = below ? "below" : "above";
+            card.classList.add("is-open");
+          };
+
+          document.addEventListener("mouseover", (e) => {
+            const t = target(e.target);
+            if (!t || t.a === current) return;
+            hide();
+            current = t.a;
+            const x = e.clientX;
+            // A pause before showing, so sweeping the mouse across text is quiet.
+            timer = setTimeout(() => load(t.url).then((data) => show(t.a, t.url, data, x)), 400);
+          });
+          document.addEventListener("mouseout", (e) => {
+            if (current && !current.contains(e.relatedTarget)) hide();
+          });
+          document.addEventListener("mousedown", hide);
+          document.addEventListener("keydown", (e) => { if (e.key === "Escape") hide(); });
+          addEventListener("scroll", hide, { passive: true });
+          document.addEventListener("astro:before-swap", hide);
+        };
+        previews();
 
         // Run now for the first page, and after every client-side swap.
         // Each step is idempotent, so a page that triggers both is fine.

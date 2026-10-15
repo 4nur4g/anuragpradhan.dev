@@ -1,6 +1,7 @@
 ---
 import NotFound from "../../components/NotFound.astro";
 import Base from "../../layouts/Base.astro";
+import { SITE_URL } from "astro:env/server";
 import { formatDateLong, getPost, isoDate, listPosts } from "../../lib/api";
 
 const slug = Astro.params.slug ?? "";
@@ -11,6 +12,19 @@ if (!post) Astro.response.status = 404;
 const i = posts.findIndex((p) => p.slug === slug);
 const newer = i > 0 ? posts[i - 1] : undefined;
 const older = i >= 0 ? posts[i + 1] : undefined;
+
+// No dateModified: the publisher bumps updated_at on every run, edited or not.
+const postLd = post && {
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  headline: post.title,
+  description: post.description || undefined,
+  datePublished: post.published_at,
+  url: new URL(`/blog/${post.slug}`, SITE_URL).href,
+  image: post.og_image ? new URL(post.og_image, SITE_URL).href : undefined,
+  keywords: post.tags.length ? post.tags.join(", ") : undefined,
+  author: { "@type": "Person", name: "Anurag Pradhan", url: new URL("/", SITE_URL).href },
+};
 ---
 
 {post ? (
@@ -19,6 +33,7 @@ const older = i >= 0 ? posts[i + 1] : undefined;
     description={post.description || undefined}
     article={{ publishedAt: post.published_at, tags: post.tags }}
     image={post.og_image || undefined}
+    jsonLd={postLd}
   >
     <article class="article wrap">
       <header class="article-head">
