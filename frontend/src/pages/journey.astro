@@ -1,0 +1,45 @@
+---
+import Base from "../layouts/Base.astro";
+import { journey } from "../lib/journey";
+
+// Draft entries are visible while editing (`pnpm dev`) and nowhere else.
+const entries = journey.entries.filter((e) => import.meta.env.DEV || !e.draft);
+---
+
+<Base title="Journey" description="How Anurag Pradhan got here: work, projects, and detours, in order.">
+  <article class="journey wrap">
+    <header class="journey-head">
+      <h1>Journey</h1>
+      <p class="subdued">{journey.intro}</p>
+      {/* The resume is for recruiters; it's one click away, not in the nav. */}
+      <div class="resume-actions">
+        <a class="entry-link" href="/resume"><span class="screen-only">resume</span></a>
+        <a
+          class="pdf-button"
+          href="/resume.pdf"
+          download="Anurag-Pradhan-Resume.pdf"
+          data-astro-reload
+          data-astro-prefetch="false"
+        >resume.pdf</a>
+      </div>
+    </header>
+
+    <ol class="timeline">
+      {entries.map((e) => (
+        <li class="timeline-entry" data-draft={e.draft ? "" : undefined}>
+          <p class="timeline-when">{e.when}</p>
+          <div>
+            <p class="label">{e.kind}</p>
+            <h2>{e.title}</h2>
+            {e.text.map((t) => <p>{t}</p>)}
+            {e.links && (
+              <ul class="links">
+                {e.links.map((l) => <li><a class="entry-link" href={l.href}><span class="screen-only">{l.label}</span></a></li>)}
+              </ul>
+            )}
+          </div>
+        </li>
+      ))}
+    </ol>
+  </article>
+</Base>

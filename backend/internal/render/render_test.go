@@ -80,6 +80,77 @@ func TestCodeHighlighting(t *testing.T) {
 	if !strings.Contains(html, "plain text") {
 		t.Errorf("unlabelled block lost:\n%s", html)
 	}
+	for _, want := range []string{
+		`<div class="code-block" data-lang="go"><div class="code-head"><span class="code-lang">go</span></div><pre class="chroma"><code>`,
+		`data-lang="text"`, // a block with no language is labelled plainly
+		"</code></pre></div>",
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("missing %q in:\n%s", want, html)
+		}
+	}
+}
+
+func TestCodeLanguageIsEscaped(t *testing.T) {
+	html, err := New("").HTML("p", []byte("```\"><x\nhi\n```\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(html, "<x") {
+		t.Errorf("language label not escaped:\n%s", html)
+	}
+}
+
+func TestImageDimensions(t *testing.T) {
+	html, err := New("https://cdn.example.com").HTML("my-post", []byte("![a](d.3f2a9c1d.png?w=680&h=220)\n\n![b](e.png?w=0&h=x)\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`src="https://cdn.example.com/images/my-post/d.3f2a9c1d.png"`,
+		`width="680"`, `height="220"`,
+		`src="https://cdn.example.com/images/my-post/e.png"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("missing %q in:\n%s", want, html)
+		}
+	}
+	if strings.Contains(html, "?w=") || strings.Contains(html, `width="0"`) {
+		t.Errorf("size hint leaked or invalid size used:\n%s", html)
+	}
+}
+
+func TestFigureFromTitle(t *testing.T) {
+	html, err := New("").HTML("p", []byte("![alt](a.png \"How <it> flows\")\n\ntext ![alt](b.png \"t\") more\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`<figure><img src="/images/p/a.png" alt="alt"`, "<figcaption>How &lt;it&gt; flows</figcaption></figure>", `<p>text <img src="/images/p/b.png"`} {
+		if !strings.Contains(html, want) {
+			t.Errorf("missing %q in:\n%s", want, html)
+		}
+	}
+	if strings.Contains(html, "<p><figure>") || strings.Contains(html, `title="How`) {
+		t.Errorf("figure nested in <p>, or caption duplicated as a title:\n%s", html)
+	}
+}
+
+func TestHeadingAnchors(t *testing.T) {
+	html, err := New("").HTML("p", []byte("# Title\n\n## Code\n\n### Sub part\n\n#### Deep\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`<h2 id="code">Code<a class="anchor" href="#code" aria-label="Link to this section">#</a></h2>`,
+		`href="#sub-part"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("missing %q in:\n%s", want, html)
+		}
+	}
+	if strings.Contains(html, `href="#title"`) || strings.Contains(html, `href="#deep"`) {
+		t.Errorf("only h2 and h3 get anchors:\n%s", html)
+	}
 }
 
 func TestWriteThemeCSS(t *testing.T) {

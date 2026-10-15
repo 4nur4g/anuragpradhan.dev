@@ -11,13 +11,15 @@
   --fg:           #111111;
   --fg-heading:   #111111;
   --fg-muted:     #6b6b6b;
-  --fg-faint:     #9a9a9a;
+  --fg-faint:     #767676; /* 4.5:1 on --bg: the lightest grey that still passes AA */
   --link:         #2563eb;
   --link-hover:   #1e40af;
   --accent:       #5ac8fa;
   --hairline:     #e0e0e0;
   --surface:      #f7f7f7;
   --selection:    #dcebfc;
+  --scrollbar:       #d4d4d4;
+  --scrollbar-hover: #a8a8a8;
 
   /* --font-funnel and --font-inter come from Astro's Fonts API (self-hosted). */
   --font-display: var(--font-funnel);
@@ -28,21 +30,27 @@
   /* 592px of text: ~70–75 characters a line at the 17px prose size. */
   --measure: 640px;
   --gutter: 24px;
+
+  color-scheme: light;
 }
 
 .dark {
   --bg:           #141415;
   --bg-elevated:  #1a1a1c;
   --fg:           #cdcbcb;
-  --fg-heading:   #ffffff;
+  --fg-heading:   #f2f1f1;
   --fg-muted:     #8f8d93;
-  --fg-faint:     #6a6870;
+  --fg-faint:     #85838a; /* 4.9:1 on --bg */
   --link:         #7fb0ff;
   --link-hover:   #a8caff;
   --accent:       #5ac8fa;
-  --hairline:     #2a2a2c;
-  --surface:      #1c1c1e;
+  --hairline:     #2e2e31;
+  --surface:      #212125;
   --selection:    #1f3350;
+  --scrollbar:       #343437;
+  --scrollbar-hover: #4f4e54;
+
+  color-scheme: dark;
 }
 
 /* --------------------------------------------------------------- reset */
@@ -70,6 +78,24 @@ body {
 body > main { flex: 1; }
 
 ::selection { background: var(--selection); }
+
+/* Thin, quiet scrollbars that follow the theme toggle, not the OS. */
+html { scrollbar-color: var(--scrollbar) transparent; }
+* { scrollbar-width: thin; }
+
+/* Older Safari: no scrollbar-color support. */
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar);
+    border: 3px solid transparent;
+    border-radius: 10px;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover { background-color: var(--scrollbar-hover); }
+  ::-webkit-scrollbar-corner { background: transparent; }
+}
 
 /* 4. No orphans or lopsided headings. */
 h1, h2, h3, h4 { text-wrap: balance; }
@@ -161,14 +187,16 @@ h1, h2, h3, h4 {
 .site-nav {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 12px;
 }
 
+/* Padding, not size, makes the tap targets ~40px; the header looks unchanged. */
 .site-nav a {
   font-family: var(--font-mono);
   font-size: 13px;
   color: var(--fg-muted);
   text-decoration: none;
+  padding: 10px 4px;
 }
 .site-nav a:hover { color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
 .site-nav a[aria-current='page'] { color: var(--fg); }
@@ -177,17 +205,20 @@ h1, h2, h3, h4 {
   appearance: none;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  margin-right: -6px; /* optically align the icon with the column edge */
+  width: 40px;
+  height: 40px;
+  margin-right: -12px; /* optically align the icon with the column edge */
   padding: 0;
   background: transparent;
   border: 0;
   color: var(--fg-muted);
   cursor: pointer;
 }
+.theme-toggle { transition: color 120ms ease; }
 .theme-toggle:hover { color: var(--fg); }
-.theme-toggle svg { display: block; }
+/* The half-filled circle turns over with the theme. */
+.theme-toggle svg { display: block; transition: transform 320ms cubic-bezier(0.2, 0, 0, 1); }
+.dark .theme-toggle svg { transform: rotate(180deg); }
 
 /* --------------------------------------------------------------- hero */
 
@@ -228,13 +259,13 @@ h1, h2, h3, h4 {
   text-decoration-color: var(--hairline);
 }
 .links a:hover { color: var(--fg); text-decoration-color: currentColor; }
-/* inline-block stops the underline running under the arrow */
-.links a::before,
+/* inline-block stops the underline running under the arrow. Only standalone
+   links get one; a row of them would read as bullets. */
 .entry-link .screen-only::before { content: '→'; display: inline-block; margin-right: 6px; color: var(--fg-faint); }
 
 /* --------------------------------------------------------------- sections */
 
-/* Same gap as between resume sections on /work. */
+/* Same gap as between resume sections on /resume. */
 .section { padding-top: 40px; }
 
 .section-head {
@@ -247,6 +278,8 @@ h1, h2, h3, h4 {
   margin-bottom: 4px;
 }
 
+.section-head .label { margin: 0; line-height: inherit; }
+
 .section-head a {
   font-family: var(--font-mono);
   font-size: 12px;
@@ -254,6 +287,12 @@ h1, h2, h3, h4 {
   text-decoration: none;
 }
 .section-head a:hover { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+
+.now {
+  margin: 14px 0 0;
+  max-width: 62ch;
+  color: var(--fg-muted);
+}
 
 /* --------------------------------------------------------------- post list */
 
@@ -323,16 +362,8 @@ h1, h2, h3, h4 {
 .article-meta .dot { color: var(--fg-faint); }
 .article-meta + h1 { margin-top: 12px; }
 
-.tags { display: flex; flex-wrap: wrap; gap: 6px; }
-
-.tag {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  color: var(--fg-muted);
-  border: 1px solid var(--hairline);
-  padding: 1px 6px;
-}
+/* Plain text: tags aren't links, so they shouldn't look like buttons. */
+.tags { color: var(--fg-faint); }
 
 .prose { font-size: 17px; line-height: 1.7; }
 
@@ -351,6 +382,25 @@ h1, h2, h3, h4 {
   margin-top: 36px;
   margin-bottom: -6px;
 }
+
+/* Room above a heading reached by its #link, so it doesn't sit on the edge. */
+.prose :is(h2, h3) { scroll-margin-top: 32px; }
+
+/* The "#" link the renderer appends to each h2/h3: there when you reach for it. */
+.prose .anchor {
+  margin-left: 0.4em;
+  font-family: var(--font-mono);
+  font-size: 0.75em;
+  font-weight: 400;
+  color: var(--fg-faint);
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity 120ms ease, color 120ms ease;
+}
+.prose :is(h2, h3):hover .anchor,
+.prose .anchor:focus-visible { opacity: 1; }
+.prose .anchor:hover { color: var(--link); }
+@media (hover: none) { .prose .anchor { opacity: 1; } }
 
 /* Lists. Proportions follow @tailwindcss/typography: items sit much closer
    together (8px) than paragraphs (22px), so a list reads as one unit, and
@@ -396,7 +446,7 @@ h1, h2, h3, h4 {
   font-family: var(--font-mono);
   font-size: 0.85em;
   background: var(--surface);
-  padding: 2px 5px;
+  padding: 1px 4px;
   /* keep the padding on both halves when code wraps across lines */
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
@@ -412,6 +462,48 @@ h1, h2, h3, h4 {
 }
 
 .prose pre { tab-size: 4; }
+
+/* Code blocks: the renderer frames each <pre> with a header naming its
+   language; the site's script adds a copy button there. The header stays put
+   while long lines scroll underneath it. */
+.prose .code-block {
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+}
+.prose .code-block pre {
+  margin: 0;
+  border: 0;
+  background: transparent;
+}
+.prose .code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 32px;
+  padding: 0 4px 0 16px;
+  border-bottom: 1px solid var(--hairline);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--fg-faint);
+}
+.prose .copy {
+  appearance: none;
+  padding: 6px 12px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  letter-spacing: inherit;
+  color: var(--fg-faint);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease, color 120ms ease;
+}
+.prose .code-block:hover .copy,
+.prose .copy:focus-visible { opacity: 1; }
+.prose .copy:hover { color: var(--fg); }
+@media (hover: none) { .prose .copy { opacity: 1; } }
 
 /* GFM task lists: a drawn checkbox replaces the bullet, matching the site's
    square, hairline language. Done items recede. */
@@ -489,6 +581,31 @@ h1, h2, h3, h4 {
   letter-spacing: 0.04em;
   color: var(--fg-muted);
 }
+
+/* Older / newer: the way onward from the end of a post. */
+.post-nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin-top: 64px;
+  padding-top: 20px;
+  border-top: 1px solid var(--hairline);
+}
+.post-nav a {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-decoration: none;
+  color: var(--fg-heading);
+}
+.post-nav-newer { grid-column: 2; text-align: right; }
+.post-nav-title { font-size: 15px; font-weight: 500; line-height: 1.4; }
+.post-nav a:hover .post-nav-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+.post-nav + .article-foot { margin-top: 40px; }
 
 .article-foot {
   margin-top: 64px;
@@ -582,7 +699,8 @@ h1, h2, h3, h4 {
   text-decoration: none;
 }
 .entry-link:hover { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
-.resume-entry .org-note { font-weight: 400; color: var(--fg-muted); }
+/* What the company does: its own quiet line, so the role heading never wraps into it. */
+.resume-entry .org-note { margin: 2px 0 0; font-size: 15px; color: var(--fg-muted); }
 
 .resume-meta {
   margin: 4px 0 0;
@@ -622,6 +740,64 @@ h1, h2, h3, h4 {
 }
 .skills dd { margin: 0; }
 
+/* --------------------------------------------------------------- journey */
+
+.journey { padding-top: 80px; }
+
+.journey-head h1 {
+  font-size: 40px;
+  font-weight: 600;
+  margin: 0 0 20px;
+}
+.journey-head p { margin: 0; max-width: 62ch; }
+.journey-head .subdued { color: var(--fg-muted); }
+
+/* Same grid as the post list: a date column, then the entry. */
+.timeline {
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--hairline);
+}
+
+.timeline-entry {
+  display: grid;
+  grid-template-columns: 104px 1fr;
+  gap: 16px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+/* Dev only (drafts never reach a build): a reminder it still has TODOs. */
+.timeline-entry[data-draft] { opacity: 0.55; }
+
+.timeline-when {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--fg-faint);
+  font-variant-numeric: tabular-nums;
+  padding-top: 2px;
+}
+
+.timeline-entry .label { margin: 0; line-height: 1.6; }
+
+.timeline-entry h2 {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 2px 0 0;
+}
+
+.timeline-entry p:not(.label, .timeline-when) {
+  margin: 8px 0 0;
+  max-width: 62ch;
+  font-size: 15px;
+  color: var(--fg-muted);
+}
+
+.timeline-entry .links { margin-top: 10px; }
+
 /* --------------------------------------------------------------- footer */
 
 .site-footer {
@@ -640,6 +816,7 @@ h1, h2, h3, h4 {
   color: var(--fg-faint);
 }
 
+.footer-links { display: flex; gap: 16px; }
 .site-footer a { color: var(--fg-muted); text-decoration: none; }
 .site-footer a:hover { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
 
@@ -658,6 +835,9 @@ h1, h2, h3, h4 {
   .article-head h1 { font-size: 27px; }
   .resume { padding-top: 48px; }
   .resume-head h1 { font-size: 32px; }
+  .journey { padding-top: 48px; }
+  .journey-head h1 { font-size: 32px; }
+  .timeline-entry { grid-template-columns: 1fr; gap: 3px; }
   .skills { gap: 10px; }
   .skills > div { grid-template-columns: 1fr; gap: 0; }
   .post-item {
@@ -665,6 +845,14 @@ h1, h2, h3, h4 {
     gap: 3px;
   }
   .site-footer .wrap { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .post-nav { grid-template-columns: 1fr; gap: 20px; }
+  .post-nav-newer { grid-column: auto; text-align: left; }
+  /* Long lines are the norm on a phone: fade the edge so it reads as scrollable. */
+  .prose pre {
+    tab-size: 2;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+            mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  }
 }
 
 /* --------------------------------------------------------------- navigation */
@@ -674,6 +862,7 @@ h1, h2, h3, h4 {
 ::view-transition-new(root) { animation-duration: 120ms; }
 
 @media (prefers-reduced-motion: reduce) {
+  .theme-toggle svg { transition: none; }
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) { animation: none !important; }
@@ -692,6 +881,15 @@ h1, h2, h3, h4 {
   z-index: 10;
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .empty {
   color: var(--fg-muted);
   padding: 14px 0;
@@ -703,7 +901,7 @@ h1, h2, h3, h4 {
 .pdf-masthead { display: none; }
 
 /* Printing gives a plain, light, A4 document: no site chrome, black text,
-   two columns. `pnpm resume:pdf` prints /work this way to public/resume.pdf. */
+   two columns. `pnpm resume:pdf` prints /resume this way to public/resume.pdf. */
 @page { size: A4; margin: 11mm 16mm 12mm; }
 
 @media print {
@@ -742,7 +940,6 @@ h1, h2, h3, h4 {
   .resume-actions { margin-top: 8px; }
   .links { gap: 4px 12px; flex-wrap: nowrap; }
   .links a { font-size: 8pt; color: var(--link); white-space: nowrap; }
-  .links a::before { margin-right: 4px; }
   .screen-only { display: none; }
   .print-only { display: inline; }
 
@@ -763,9 +960,7 @@ h1, h2, h3, h4 {
   .resume-section > h2 + .resume-entry { padding-top: 5px; } /* matches .skills below */
   .resume-entry:last-child { padding-bottom: 0; }
   .resume-entry h3 { font-size: 10.5pt; }
-  /* On paper the company description takes its own line. */
-  .org-note { display: block; }
-  .org-sep { display: none; }
+  .resume-entry .org-note { font-size: 9pt; margin-top: 1px; }
   .resume-meta { font-size: 8pt; margin-top: 1px; }
   .resume-entry ul { margin-top: 3px; padding-left: 14px; font-size: 9pt; line-height: 1.4; }
   .resume-entry li { padding-left: 2px; }

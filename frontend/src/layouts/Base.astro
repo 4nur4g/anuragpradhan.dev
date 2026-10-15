@@ -10,6 +10,8 @@ interface Props {
   description?: string;
   /** Set on post pages for OpenGraph article metadata. */
   article?: { publishedAt: string; tags: string[] };
+  /** Share card, 1200×630. Posts pass their own; everything else gets the site card. */
+  image?: string;
 }
 
 const SITE_NAME = "Anurag Pradhan";
@@ -17,10 +19,12 @@ const {
   title,
   description = "Engineer. Notes on backend systems, Go, and infrastructure.",
   article,
+  image,
 } = Astro.props;
 
 const fullTitle = title ? `${title} — ${SITE_NAME}` : SITE_NAME;
 const canonical = new URL(Astro.url.pathname, SITE_URL).href;
+const ogImage = new URL(image || "/og-default.png", SITE_URL).href;
 const path = Astro.url.pathname;
 const current = (href: string) => (href === "/" ? path === "/" : path.startsWith(href)) ? "page" : undefined;
 
@@ -37,8 +41,11 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, stale-while-rev
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="alternate" type="application/rss+xml" title={SITE_NAME} href="/rss.xml" />
     <meta name="color-scheme" content="light dark" />
+    {/* Browser chrome on phones; the theme script below keeps it in step with the toggle. */}
+    <meta name="theme-color" content="#ffffff" />
 
     <meta property="og:site_name" content={SITE_NAME} />
     <meta property="og:title" content={title ?? SITE_NAME} />
@@ -47,7 +54,11 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, stale-while-rev
     <meta property="og:type" content={article ? "article" : "website"} />
     {article && <meta property="article:published_time" content={article.publishedAt} />}
     {article?.tags.map((tag) => <meta property="article:tag" content={tag} />)}
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={title ?? SITE_NAME} />
+    <meta name="twitter:card" content="summary_large_image" />
 
     <Font cssVariable="--font-inter" preload />
     <Font cssVariable="--font-funnel" preload />
@@ -63,6 +74,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, stale-while-rev
           try { theme = localStorage.getItem("theme"); } catch {}
           if (!theme) theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
           document.documentElement.classList.toggle("dark", theme === "dark");
+          document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#141415" : "#ffffff");
         };
         apply();
         document.addEventListener("astro:after-swap", apply);
@@ -87,7 +99,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, stale-while-rev
       <div class="wrap">
         <a class="wordmark" href="/">anuragpradhan<span class="slash">.dev</span></a>
         <nav class="site-nav" aria-label="Main">
-          <a href="/work" aria-current={current("/work")}>work</a>
+          <a href="/journey" aria-current={current("/journey")}>journey</a>
           <button class="theme-toggle" type="button" aria-label="Switch colour theme">
             {/* Half-filled circle: one icon for both directions. */}
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
@@ -106,7 +118,10 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, stale-while-rev
     <footer class="site-footer" transition:persist>
       <div class="wrap">
         <span>© {new Date().getUTCFullYear()} Anurag Pradhan</span>
-        <span><a href="https://github.com/4nur4g">source</a></span>
+        <span class="footer-links">
+          <a href="/rss.xml" data-astro-reload>rss</a>
+          <a href="https://github.com/4nur4g">source</a>
+        </span>
       </div>
     </footer>
 
@@ -137,10 +152,44 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, stale-while-rev
           if (!(e.target instanceof Element) || !e.target.closest(".theme-toggle")) return;
           const dark = document.documentElement.classList.toggle("dark");
           try { localStorage.setItem("theme", dark ? "dark" : "light"); } catch {}
+          document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#141415" : "#ffffff");
           label();
         });
-        document.addEventListener("astro:page-load", () => { label(); syncNav(); });
-        label();
+
+        // A copy button in each code block's header. The header and its
+        // language label come from the server; only the button needs JS.
+        const addCopyButtons = () => {
+          if (!navigator.clipboard) return;
+          document.querySelectorAll(".code-block").forEach((block) => {
+            const head = block.querySelector(".code-head");
+            const pre = block.querySelector("pre");
+            if (!head || !pre || head.querySelector(".copy")) return;
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "copy";
+            btn.textContent = "copy";
+            btn.setAttribute("aria-label", "Copy code to clipboard");
+            let timer;
+            btn.addEventListener("click", async () => {
+              try {
+                await navigator.clipboard.writeText(pre.innerText.replace(/\n$/, ""));
+                btn.textContent = "copied";
+              } catch {
+                btn.textContent = "failed";
+              }
+              clearTimeout(timer);
+              timer = setTimeout(() => { btn.textContent = "copy"; }, 1500);
+            });
+            head.append(btn);
+          });
+        };
+
+        // Run now for the first page, and after every client-side swap.
+        // Each step is idempotent, so a page that triggers both is fine.
+        const refresh = () => { label(); syncNav(); addCopyButtons(); };
+        document.addEventListener("astro:after-swap", refresh);
+        document.addEventListener("astro:page-load", refresh);
+        refresh();
       })();
     </script>
 

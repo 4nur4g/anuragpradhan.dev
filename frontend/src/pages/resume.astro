@@ -4,6 +4,9 @@ import { resume, type Bullet } from "../lib/resume";
 
 // `pnpm resume:pdf` renders the page when it prints, so this is the PDF's date.
 const updated = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric" }).format(new Date());
+
+// Draft entries are visible while editing (`pnpm dev`) and nowhere else.
+const experience = resume.experience.filter((role) => import.meta.env.DEV || !role.draft);
 ---
 
 <Base title="Resume" description={`Resume of ${resume.name}: experience, projects, and skills.`}>
@@ -11,7 +14,7 @@ const updated = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeri
     {/* Paper only: the site header in miniature, so the PDF reads as part of
         the site and points back to the live version. */}
     <div class="pdf-masthead">
-      <a class="wordmark" href={`${resume.site}/work`}>anuragpradhan<span class="slash">.dev</span></a>
+      <a class="wordmark" href={`${resume.site}/resume`}>anuragpradhan<span class="slash">.dev</span></a>
       <span>resume · updated {updated}</span>
     </div>
     <header class="resume-head">
@@ -40,11 +43,10 @@ const updated = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeri
       <div class="resume-main">
         <section class="resume-section resume-experience">
           <h2 class="label">Experience</h2>
-          {resume.experience.map((role) => (
+          {experience.map((role) => (
             <div class="resume-entry">
-              <h3>
-                {role.title}, {role.org}{role.orgNote && <span class="org-note"><span class="org-sep">, </span>{role.orgNote}</span>}
-              </h3>
+              <h3>{role.title}, {role.org}</h3>
+              {role.orgNote && <p class="org-note">{role.orgNote}</p>}
               <p class="resume-meta">{role.start} – {role.end} · {role.location}</p>
               {role.bullets.length > 0 && (
                 <ul>

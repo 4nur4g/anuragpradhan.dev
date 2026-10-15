@@ -110,14 +110,16 @@ plain text, no highlighting
 ## Images
 
 Images sit next to the post and are referenced with a relative path. The publisher uploads
-them; in production they're served from `cdn.anuragpradhan.dev`.
+them, records their size so the page doesn't jump as they load, and in production they're
+served from `cdn.anuragpradhan.dev`. An image on its own line with a title becomes a figure,
+and the title becomes its caption.
 
-![How a page request flows: the reader hits web, web asks the api, the api reads metadata from Postgres and the body from R2](./images/architecture.svg)
+![How a page request flows: the reader hits web, web asks the api, the api reads metadata from Postgres and the body from R2](./images/architecture.svg "One request, start to finish.")
 
 ### Smaller headings
 
-Third-level headings exist for sub-sections. Every heading gets an anchor, so you can link
-straight to [the code section](#code).
+Third-level headings exist for sub-sections. Every heading gets an anchor, shown as a `#`
+when you hover it, so you can link straight to [the code section](#code).
 
 ---
 

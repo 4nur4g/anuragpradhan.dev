@@ -1,8 +1,12 @@
 // Infrastructure for anuragpradhan.dev.
 //
 //   pnpm deploy:staging   R2 staging bucket + keys → backend/.env.r2
-//   pnpm deploy:prod      R2 production bucket, CDN domain, analytics,
-//                         Railway project (Postgres, api, web), apex domain
+//   pnpm deploy:prod      R2 production bucket, CDN domain, a database on the shared Postgres,
+//                         api and web services, apex domain
+//
+// The Railway project and Postgres belong to the shared stack
+// (shared.run.ts); deploy that first. This stack adds its services to that
+// project, so the API reaches Postgres over the private network.
 //
 // State lives in Cloudflare (Cloudflare.state()), not on this laptop.
 
@@ -20,6 +24,8 @@ import * as Redacted from "effect/Redacted";
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { PostgresDatabase } from "./postgres-database.ts";
+import type { SharedOutputs } from "./shared.run.ts";
 
 const DOMAIN = "anuragpradhan.dev";
 const CDN_DOMAIN = `cdn.${DOMAIN}`;
@@ -145,27 +151,44 @@ export default Alchemy.Stack(
     const apiKeys = yield* bucketKeys("ApiReadKey", accountId, BUCKETS.prod, "read");
     const publisherKeys = yield* bucketKeys("PublisherKey", accountId, BUCKETS.prod, "write");
 
-    // Web Analytics for a gray-clouded (DNS-only) host: we embed the token ourselves.
-    const analytics = yield* Cloudflare.Rum.Site("Analytics", { host: DOMAIN });
+    // Web Analytics for a gray-clouded (DNS-only) host: we embed the token
+    // ourselves. Cloudflare's Web Analytics API refuses API tokens even with
+    // Account Settings Edit, so the site is added once in the dashboard and
+    // its token passed in. Until it's set, the site runs without the beacon.
+    const beaconToken = yield* Config.option(Config.NonEmptyString("CF_BEACON_TOKEN"));
 
-    const project = yield* Railway.Project("Site", { name: "anuragpradhan-dev" });
+    const shared = yield* Output.stackRef<SharedOutputs>("Shared", { stage: "prod" });
 
-    const db = yield* Railway.Postgres("Db", {
-      project,
-      image: "ghcr.io/railwayapp-templates/postgres-ssl:18",
+    // This site's own database and role on the shared server.
+    const dbPassword = yield* Alchemy.Random("DbPassword");
+    const db = yield* PostgresDatabase("Db", {
+      adminUrl: shared.pipe(Output.map((s) => s.postgresAdminUrl)),
+      privateHost: shared.pipe(Output.map((s) => s.postgresPrivateHost)),
+      publicHost: shared.pipe(Output.map((s) => s.postgresPublicHost)),
+      publicPort: shared.pipe(Output.map((s) => s.postgresPublicPort)),
+      name: "anuragpradhan_dev",
+      password: dbPassword.text,
     });
+
+    // The shared stack's project, which this stack doesn't own: destroying
+    // this stack removes only its own services. Railway's providers read
+    // nothing from a project but these two ids.
+    const project = {
+      projectId: shared.pipe(Output.map((s) => s.projectId)),
+      environmentId: shared.pipe(Output.map((s) => s.environmentId)),
+    } as unknown as Railway.Project;
 
     // Railway builds each Dockerfile from the uploaded directory.
     const api = yield* Railway.Service("Api", {
       project,
-      name: "api",
+      name: "anuragpradhan-api",
       context: "../backend",
       port: API_PORT,
       publicDomain: false,
       healthcheckPath: "/healthz",
       env: {
         PORT: String(API_PORT),
-        DATABASE_URL: Railway.ref(db, "DATABASE_URL"),
+        DATABASE_URL: db.pipe(Output.map((d) => d.privateUrl)),
         R2_ACCOUNT_ID: accountId,
         R2_ENDPOINT: endpoint,
         R2_BUCKET: bucket.bucketName,
@@ -180,21 +203,22 @@ export default Alchemy.Stack(
 
     const web = yield* Railway.Service("Web", {
       project,
-      name: "web",
+      name: "anuragpradhan-web",
       // The repo root, because the pnpm lockfile lives there.
       // frontend/Dockerfile.dockerignore keeps the upload to what the build needs.
       context: "..",
       dockerfilePath: "frontend/Dockerfile",
       port: WEB_PORT,
-      // Doesn't touch the API, so a slow API never fails web's health check.
-      healthcheckPath: "/robots.txt",
+      // frontend/src/pages/healthz.ts. Railway rejects paths with a dot,
+      // such as /robots.txt.
+      healthcheckPath: "/healthz",
       env: {
         PORT: String(WEB_PORT),
         HOST: "::",
         // Read from the API's own output, never hardcoded.
         API_URL: Output.interpolate`http://${api.dnsName}:${API_PORT}`,
         SITE_URL: `https://${DOMAIN}`,
-        CF_BEACON_TOKEN: analytics.siteToken,
+        ...(Option.isSome(beaconToken) ? { CF_BEACON_TOKEN: beaconToken.value } : {}),
       },
     });
 
@@ -218,13 +242,32 @@ export default Alchemy.Stack(
         proxied: false, // DNS only, so Railway can issue the certificate
         comment: "anuragpradhan.dev → Railway web (managed by Alchemy)",
       });
+
+      // Railway's ownership check. Unlike the CNAME target, Alchemy reports
+      // this one, so it's never copied by hand.
+      yield* Cloudflare.DNS.Record("ApexVerify", {
+        zoneId: zone.zoneId,
+        name: apex.verificationDnsHost.pipe(
+          Output.map((host) => {
+            const h = host ?? "_railway-verify";
+            return h === DOMAIN || h.endsWith(`.${DOMAIN}`) ? h : `${h}.${DOMAIN}`;
+          }),
+        ),
+        type: "TXT",
+        content: apex.verificationToken.pipe(
+          Output.map((token) =>
+            token?.startsWith("railway-verify=") ? token : `railway-verify=${token ?? ""}`,
+          ),
+        ),
+        comment: "Railway domain verification for anuragpradhan.dev (managed by Alchemy)",
+      });
     }
 
     // The publisher runs on the laptop against prod.
     const envFile = yield* WriteEnvFile({
       path: "../backend/.env.r2.production",
       vars: {
-        DATABASE_URL: db.publicConnectionUri,
+        DATABASE_URL: db.pipe(Output.map((d) => d.publicUrl)),
         R2_ACCOUNT_ID: accountId,
         R2_ENDPOINT: endpoint,
         R2_BUCKET: bucket.bucketName,

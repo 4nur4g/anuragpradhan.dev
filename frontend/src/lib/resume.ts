@@ -1,8 +1,9 @@
-// Resume content. /work renders it (and the homepage uses `links`); edit here,
+// Resume content. /resume renders it (and the homepage uses `links`); edit here,
 // not in the pages. Then run `pnpm resume:pdf` to refresh public/resume.pdf.
 
 export interface Bullet {
-  /** Bolded lead-in phrase, read as the bullet's headline. */
+  /** Bolded lead-in phrase, read as the bullet's headline. Use it on one
+   *  bullet per entry at most: bold everywhere is bold nowhere. */
   lead?: string;
   text: string;
 }
@@ -10,12 +11,15 @@ export interface Bullet {
 export interface Role {
   title: string;
   org: string;
-  /** Short context after the org name, e.g. what the company does. */
+  /** One line on what the company does, shown under the role. */
   orgNote?: string;
   start: string;
   end: string;
   location: string;
   bullets: Bullet[];
+  /** Shown only by the dev server, never in a build or the PDF. For an entry
+   *  that still has TODOs in it. */
+  draft?: boolean;
 }
 
 export interface Project {
@@ -57,7 +61,8 @@ export interface Resume {
 export const resume: Resume = {
   name: "Anurag Pradhan",
   site: "https://anuragpradhan.dev",
-  tagline: "Transforming ideas into impactful, cutting-edge full-stack applications.",
+  // DRAFT — edit freely.
+  tagline: "Full-stack engineer in Bengaluru. Go and TypeScript, and the infrastructure between them.",
   links: [
     { label: "email", href: "mailto:anuragp936@gmail.com", print: "anuragp936@gmail.com" },
     { label: "github", href: "https://github.com/4nur4g", print: "github.com/4nur4g" },
@@ -67,25 +72,38 @@ export const resume: Resume = {
 
   experience: [
     {
-      title: "Full Stack Developer",
-      org: "Edgro",
-      orgNote: "a non-banking financial company (NBFC)",
-      start: "Jun 2025",
+      title: "Software Engineer",
+      org: "Clueso",
+      orgNote: "AI platform for product videos and guides",
+      start: "Nov 2025",
       end: "Present",
       location: "Bengaluru, India",
       bullets: [
         {
-          lead: "Drove key initiatives",
-          text: "including the Customer Journey Dashboard, Loan Management System (LMS) integration, authentication and communications workflows, and telemetry/observability systems.",
+          lead: "Led the rebuild of the guide editor's storage engine,",
+          text: "from whole-document saves to server-authoritative patches; migrated ~379k guides in one night with no data lost.",
         },
         {
-          lead: "Led end-to-end delivery",
-          text: "across backend, frontend, and DevOps, keeping the product infrastructure scalable and cohesive.",
+          text: "Built the real-time layer from scratch: a Go WebSocket service on Redis Streams, plus a codegen CLI (one proto → Python, TypeScript, Go) so others add streams without touching Go.",
         },
         {
-          lead: "Built Edgro as a product engineer,",
-          text: "contributing across the full stack with a tech-agnostic, ownership-driven approach.",
+          text: "Cut project creation from a 77–90 s wait to seconds by replacing four duplicated pipelines with one streaming stage graph. Reviewed 200+ PRs.",
         },
+      ],
+    },
+    {
+      title: "Full Stack Developer",
+      org: "Edgro",
+      orgNote: "Non-banking financial company (NBFC)",
+      start: "Jun 2025",
+      end: "Oct 2025",
+      location: "Bengaluru, India",
+      bullets: [
+        {
+          lead: "Built the Customer Journey Dashboard and the loan management integration,",
+          text: "plus the auth, messaging, and observability systems behind them.",
+        },
+        { text: "Owned delivery end to end across backend, frontend, and DevOps." },
       ],
     },
     {
@@ -96,42 +114,32 @@ export const resume: Resume = {
       location: "Gurugram, India",
       bullets: [
         {
-          lead: "Led full-stack development",
-          text: "with Node.js, Express, Go, Gin, SQL, MongoDB, React, Next.js, and React Native — reducing development time by 30%, accelerating feature rollouts, and cutting response times by 46% (900 ms → 500 ms).",
+          lead: "Cut API response times by 46% (900 ms → 500 ms)",
+          text: "and development time by 30%, across Node.js/Express, Go/Gin, SQL, MongoDB, React, Next.js, and React Native.",
         },
         {
-          lead: "Delivered high-impact features",
-          text: "including a full-stack SV/RM WhatsApp app, RM Access Control (+33% revenue), Communication Preferences, PBP Inspection, Renewals, Tasks, and a Productivity Tracker, increasing user engagement by 44%.",
+          text: "Shipped a WhatsApp app for sales managers, RM Access Control (+33% revenue), Renewals, Tasks, and a Productivity Tracker, raising engagement by 44%.",
         },
         {
-          lead: "Fortified security:",
-          text: "eliminated IDOR vulnerabilities to prevent 99.9% of unauthorized data access, and engineered an API key management system to curb credential misuse.",
+          text: "Eliminated IDOR vulnerabilities, preventing 99.9% of unauthorized data access, and built an API key management system to curb credential misuse.",
         },
-        {
-          lead: "Developed an AI assistant platform,",
-          text: "using LLMs, LangGraph, and LangChain to architect conversational AI agents.",
-        },
-        { lead: "Earned the Rising Star Award", text: "for outstanding performance." },
+        { text: "Built an AI assistant platform on LLMs with LangGraph and LangChain. Won Rising Star, Employee of the Quarter, and Innovator awards." },
       ],
     },
     {
       title: "Full Stack Developer",
       org: "Fantiger",
-      orgNote: "a Web 3.0 music NFT startup",
+      orgNote: "Web 3.0 music NFT startup",
       start: "Oct 2022",
       end: "Mar 2023",
       location: "Noida, India",
       bullets: [
         {
-          text: "Developed features for Fantiger's Next.js/React web app (100K+ users), cutting release cycles by 32%. Built an Android app in Kotlin (10K+ downloads in 4 months), growing the mobile user base by 60%.",
+          lead: "Made data reporting 56% faster",
+          text: "by rewriting MongoDB queries (900 ms → 400 ms), and built REST APIs and cron jobs in Node.js/Express serving 50K+ monthly requests at 99.9% uptime.",
         },
         {
-          lead: "Boosted data reporting efficiency by 56%",
-          text: "with complex MongoDB queries (900 ms → 400 ms), and built REST APIs and cron jobs in Node.js/Express serving 50K+ monthly requests at 99.9% uptime.",
-        },
-        {
-          lead: "Launched high-impact features",
-          text: "— music token dashboard, candlestick charts, artist page, Android authentication — growing user interaction by 44%.",
+          text: "Shipped features for the Next.js/React web app (100K+ users), cutting release cycles by 32%, and built the Android app in Kotlin (10K+ downloads in 4 months), growing the mobile user base by 60%.",
         },
       ],
     },
@@ -143,17 +151,13 @@ export const resume: Resume = {
       stack: ["Go", "WebSockets", "Kafka", "Node/Express", "React", "Docker Compose"],
       bullets: [
         {
-          lead: "Engineered a full-stack WhatsApp chat platform",
-          text: "handling 10,000+ concurrent customers and 100+ support managers on a single official WhatsApp number, reducing latency by 61% and raising customer satisfaction ratings by 33%.",
+          lead: "Serves 10,000+ concurrent customers",
+          text: "and 100+ support managers on one official WhatsApp number; latency fell 61% and customer satisfaction ratings rose 33%.",
         },
         {
-          lead: "Split it into microservices",
-          text: "— backend servers, socket server, room worker, message worker, and frontend — increasing scalability by 56% and improving maintainability.",
+          text: "Split into microservices (backend servers, socket server, room worker, message worker, and frontend), improving scalability by 56% and keeping each part maintainable.",
         },
-        {
-          lead: "Containerized each service",
-          text: "with Docker and orchestrated them with Docker Compose, halving deployment time.",
-        },
+        { text: "Each service runs in Docker, orchestrated with Docker Compose, which halved deployment time." },
       ],
     },
     {
@@ -162,13 +166,10 @@ export const resume: Resume = {
       stack: ["React", "Vite", "Material UI"],
       bullets: [
         {
-          lead: "Built the 2048 game",
-          text: "with React, Vite, and Material UI, with grid-size options, reset/replay, and colour-coded feedback. Deployed on GitHub Pages.",
+          lead: "A two-pointer move algorithm",
+          text: "cut computational overhead by 70% for smoother play.",
         },
-        {
-          lead: "Optimized the move logic",
-          text: "with a two-pointer algorithm, cutting computational overhead by 70% for smoother gameplay.",
-        },
+        { text: "Grid-size options, reset and replay, and colour-coded feedback. Deployed on GitHub Pages." },
       ],
     },
   ],

@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "plan:shared": "alchemy plan shared.run.ts --stage prod",
+    "deploy:shared": "alchemy deploy shared.run.ts --stage prod",
     "plan:staging": "alchemy plan --stage staging",
     "deploy:staging": "alchemy deploy --stage staging",
     "plan:prod": "alchemy plan --stage prod",
@@ -12,10 +14,12 @@
   "dependencies": {
     "@effect/platform-node": "4.0.1",
     "alchemy": "2.0.0-beta.80",
-    "effect": "4.0.1"
+    "effect": "4.0.1",
+    "pg": "8.23.1"
   },
   "devDependencies": {
     "@types/node": "26.6.4",
+    "@types/pg": "8.23.1",
     "typescript": "7.0.2"
   }
 }

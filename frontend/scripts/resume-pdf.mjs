@@ -1,4 +1,4 @@
-// Prints /work to public/resume.pdf. Run `pnpm resume:pdf` after editing
+// Prints /resume to public/resume.pdf. Run `pnpm resume:pdf` after editing
 // src/lib/resume.ts, check the PDF, and commit it.
 //
 // Starts the built server (`pnpm resume:pdf` builds first) on a spare port,
@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const out = fileURLToPath(new URL("../public/resume.pdf", import.meta.url));
 const port = 4399;
-const url = `http://127.0.0.1:${port}/work`;
+const url = `http://127.0.0.1:${port}/resume`;
 
 function findChrome() {
   const candidates = [

@@ -1,10 +1,16 @@
 ---
 import NotFound from "../../components/NotFound.astro";
 import Base from "../../layouts/Base.astro";
-import { formatDateLong, getPost, isoDate } from "../../lib/api";
+import { formatDateLong, getPost, isoDate, listPosts } from "../../lib/api";
 
-const post = await getPost(Astro.params.slug ?? "");
+const slug = Astro.params.slug ?? "";
+const [post, posts] = await Promise.all([getPost(slug), listPosts()]);
 if (!post) Astro.response.status = 404;
+
+// The list is newest first, so the next entry is the older post.
+const i = posts.findIndex((p) => p.slug === slug);
+const newer = i > 0 ? posts[i - 1] : undefined;
+const older = i >= 0 ? posts[i + 1] : undefined;
 ---
 
 {post ? (
@@ -12,6 +18,7 @@ if (!post) Astro.response.status = 404;
     title={post.title}
     description={post.description || undefined}
     article={{ publishedAt: post.published_at, tags: post.tags }}
+    image={post.og_image || undefined}
   >
     <article class="article wrap">
       <header class="article-head">
@@ -26,12 +33,27 @@ if (!post) Astro.response.status = 404;
       {/* Rendered and sanitised by the Go API (raw HTML in markdown is dropped). */}
       <div class="prose" set:html={post.content_html} />
 
+      {(older || newer) && (
+        <nav class="post-nav" aria-label="More posts">
+          {older ? (
+            <a class="post-nav-older" href={`/blog/${older.slug}`}>
+              <span class="label">← Older</span>
+              <span class="post-nav-title">{older.title}</span>
+            </a>
+          ) : null}
+          {newer && (
+            <a class="post-nav-newer" href={`/blog/${newer.slug}`}>
+              <span class="label">Newer →</span>
+              <span class="post-nav-title">{newer.title}</span>
+            </a>
+          )}
+        </nav>
+      )}
+
       <footer class="article-foot">
         <a href="/">← home</a>
         {post.tags.length > 0 && (
-          <span class="tags" aria-label="Tags">
-            {post.tags.map((tag) => <span class="tag">{tag}</span>)}
-          </span>
+          <span class="tags"><span class="visually-hidden">Tags: </span>{post.tags.join(" · ")}</span>
         )}
       </footer>
     </article>

@@ -8,27 +8,39 @@ const posts = await listPosts();
 ---
 
 <Base>
-  {/* PLACEHOLDER COPY — replace with your own words. */}
+  {/* DRAFT COPY — written for review; edit freely. */}
   <section class="hero wrap">
     <h1>Anurag Pradhan</h1>
     <p>
-      I build software at <a href="https://clueso.io">Clueso</a>. Mostly backend systems,
-      developer tooling, and the occasional weekend thing that gets out of hand.
+      I build backend systems at <a href="https://clueso.io">Clueso</a>: Go services, the
+      infrastructure around them, and the tooling that keeps them boring.
     </p>
     <p class="subdued">
-      I write here about the problems that were harder than they looked — infrastructure,
-      Go, and what actually breaks in production.
+      This site is where I write down the problems that were harder than they looked.
     </p>
 
-    {/* Same contact links as /work; edit them in src/lib/resume.ts. */}
+    {/* Same contact links as /resume; edit them in src/lib/resume.ts. */}
     <ul class="links">
       {resume.links.map((l) => <li><a href={l.href}>{l.label}</a></li>)}
     </ul>
   </section>
 
+  {/* What you're working on right now. Short, dated in spirit; update it when it stops being true. */}
   <section class="section wrap">
     <div class="section-head">
-      <span class="label">Writing</span>
+      <h2 class="label">Now</h2>
+      <a href="/journey">journey →</a>
+    </div>
+    <p class="now">
+      Building the backend at Clueso, including the pipeline that turns screen recordings into
+      finished videos, and the infrastructure that keeps it up. Reading about Postgres internals,
+      slowly.
+    </p>
+  </section>
+
+  <section class="section wrap">
+    <div class="section-head">
+      <h2 class="label">Writing</h2>
     </div>
     {posts.length > 0 ? <PostList posts={posts} /> : <p class="empty">Nothing published yet.</p>}
   </section>

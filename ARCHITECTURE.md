@@ -14,7 +14,7 @@ downloading as little as possible. Every choice below follows from that.
 |---|---|---|
 | Frontend | **Astro** (SSR, `@astrojs/node`) | Server-renders every page and ships no framework runtime; the only JS is the theme script and the small `<ClientRouter />` for reload-free navigation. React islands remain available if interactivity is ever needed — none is today. |
 | API | **Go + Gin** | Small, fast, single static binary. Gin because it's the conventional choice and the routing needs are trivial. |
-| Database | **Postgres** (Railway managed) | Post metadata only. |
+| Database | **Postgres** (Railway) | Post metadata only. One server in the shared Railway project, which future projects also deploy into; this site has its own database and role on it. |
 | Object storage | **Cloudflare R2** | S3-compatible, no egress fees. Staging and production buckets. |
 | Hosting | **Railway** | Three services from one repo, managed Postgres, TLS handled. |
 
@@ -45,6 +45,7 @@ Checked 2026-10-05. Pin these in `go.mod` / `package.json` and bump deliberately
 | `go.yaml.in/yaml/v3` | v3.0.5 | frontmatter (the maintained successor to `gopkg.in/yaml.v3`) |
 | `github.com/yuin/goldmark` | v1.8.6 | markdown → HTML |
 | `github.com/alecthomas/chroma/v2` | v2.27.0 | syntax highlighting |
+| `golang.org/x/image` | v0.46.0 | publisher only — draws OpenGraph cards (fonts embedded in `internal/og/fonts`, OFL), reads WebP sizes |
 | `github.com/air-verse/air` | v1.67.4 | **dev only** — live reload |
 
 ### Dependencies — deliberately few
@@ -284,12 +285,12 @@ no build flag.
 
 | Variable | Local / staging | Production |
 |---|---|---|
-| `DATABASE_URL` | local Postgres | Railway variable reference to the Postgres service |
+| `DATABASE_URL` | local Postgres | this site's role on the shared Postgres: private network for `api`, public TCP proxy for the laptop publisher |
 | `R2_BUCKET` | `anuragpradhan-dev-staging` | `anuragpradhan-dev-production` |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_ENDPOINT` | read-write key, generated into `backend/.env.r2` | `api`: read-only key. Publisher: read-write key in `backend/.env.r2.production` |
 | `API_URL` (frontend) | `http://localhost:8080` | `http://<api dnsName>:8080`, wired from the `api` service output |
 | `SITE_URL` (frontend) | `http://localhost:4321` | `https://anuragpradhan.dev` |
-| `CF_BEACON_TOKEN` (frontend) | unset | Web Analytics site token, from infra |
+| `CF_BEACON_TOKEN` (frontend) | unset | Web Analytics site token, added in the Cloudflare dashboard and passed in through `infra/.env` |
 | `SITE_TIMEZONE` (api) | `Asia/Kolkata` | `Asia/Kolkata` |
 | `ASSET_BASE` (api) | `/assets` (the site relays images from the private bucket via the API; browsers never call the API) | `https://cdn.anuragpradhan.dev` |
 
@@ -354,8 +355,11 @@ The publisher CLI doesn't need Air — it's a one-shot command, so `go run ./cmd
 
 ## 8. Production on Railway
 
-Declared in `infra/alchemy.run.ts` and deployed with `pnpm deploy:prod`. Full runbook in
-[`infra/README.md`](./infra/README.md). One Railway project, three services:
+Declared in `infra/shared.run.ts` (`pnpm deploy:shared`) and `infra/alchemy.run.ts`
+(`pnpm deploy:prod`). Full runbook in [`infra/README.md`](./infra/README.md). One Railway
+project, `apps`, shared by every site: the shared stack owns it and Postgres, and this site's
+stack adds two services, named `anuragpradhan-web` and `anuragpradhan-api` because service names
+are unique per project (`web` and `api` below):
 
 1. **`web`** — `frontend/Dockerfile`, built from the **repo root** (the pnpm lockfile lives
    there; `frontend/Dockerfile.dockerignore` keeps the upload to ~300 KB). At build time only,
@@ -364,12 +368,15 @@ Declared in `infra/alchemy.run.ts` and deployed with `pnpm deploy:prod`. Full ru
    domain `anuragpradhan.dev`. Must bind `HOST=::` and honour Railway's injected `PORT`.
 2. **`api`** — Dockerfile in `backend/`. Multi-stage: `golang:1.27-alpine` builds a static binary,
    final stage is `gcr.io/distroless/static`. Not publicly exposed; reachable at
-   `api.railway.internal:8080`. Must listen on `[::]:8080` — Railway private networking resolves
+   `anuragpradhan-api.railway.internal:8080`. Must listen on `[::]:8080` — Railway private networking resolves
    to IPv6 (new environments are dual-stack, legacy ones IPv6-only), and a server bound to
    `0.0.0.0` will be unreachable.
-3. **Postgres 18** — Railway's `postgres-ssl:18` image. `DATABASE_URL` reaches `api` as a
-   Railway variable reference. A public TCP proxy exists only so the publisher can write from
-   the laptop.
+3. **Postgres 18**, owned by the shared stack so future projects can use the same server.
+   Railway's `postgres-ssl:18` image. This site gets its own database and login role
+   (`anuragpradhan_dev`), created by the site stack at deploy time; the role can't connect to
+   other projects' databases. `api` connects over the private network
+   (`postgres.railway.internal`). A public TCP proxy (`sslmode=require`) exists only for the
+   laptop: the deploy that creates the database, and the publisher.
 
 Alchemy uploads `backend/` and the repo root, and Railway builds each Dockerfile, so **a deploy is
 `pnpm deploy:prod`, not a `git push`**. Alchemy's GitHub Action can take this over later. Railway

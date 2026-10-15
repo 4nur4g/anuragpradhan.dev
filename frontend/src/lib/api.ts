@@ -10,6 +10,8 @@ export interface Post {
   reading_time: number;
   published_at: string;
   updated_at: string;
+  /** Share card URL; "" for posts published before cards existed. */
+  og_image: string;
 }
 
 export interface PostWithContent extends Post {

@@ -69,12 +69,17 @@ pnpm infra:typecheck
 
 See [`infra/README.md`](./infra/README.md). In short: enable R2 in the Cloudflare dashboard, then run
 `pnpm exec alchemy profile edit --add Cloudflare` (and `--add Railway`) from `infra/`. After that,
-`pnpm infra:deploy:staging` and `pnpm infra:deploy:prod`.
+`pnpm infra:deploy:staging`, `pnpm infra:deploy:shared` (the shared Railway project and its
+Postgres), and `pnpm infra:deploy:prod`.
 
 ## Before going live
 
-- Replace the **placeholder copy** on the homepage (`frontend/src/pages/index.astro`). It's marked
-  `PLACEHOLDER`. Resume content lives in `frontend/src/lib/resume.ts`. After editing it, run
+- Review the **draft copy** on the homepage (`frontend/src/pages/index.astro`, hero and "Now") and
+  the resume tagline. Both are marked `DRAFT`. Fill in the Clueso role in `resume.ts`; it is
+  marked `draft: true` and stays hidden outside `pnpm dev` until you remove the flag. Resume content lives in `frontend/src/lib/resume.ts`. After editing it, run
   `pnpm resume:pdf` in `frontend/` (needs Chrome, or set `CHROME_PATH`), check
   `public/resume.pdf`, and commit it.
+- Rewrite the **journey** in `frontend/src/lib/journey.ts` in your own words. The entries are drafts
+  written from the resume; the ones with TODOs are marked `draft: true` and show (dimmed) only in
+  `pnpm dev`.
 - Write a real first post. `posts/hello-world.md` is a placeholder draft.

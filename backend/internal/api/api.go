@@ -68,10 +68,11 @@ type postJSON struct {
 	ReadingTime int        `json:"reading_time"`
 	PublishedAt *time.Time `json:"published_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
+	OGImage     string     `json:"og_image"`
 	ContentHTML string     `json:"content_html,omitempty"`
 }
 
-func toJSON(p store.Post) postJSON {
+func (s *Server) toJSON(p store.Post) postJSON {
 	tags := p.Tags
 	if tags == nil {
 		tags = []string{}
@@ -83,9 +84,14 @@ func toJSON(p store.Post) postJSON {
 		t := p.PublishedAt.UTC()
 		published = &t
 	}
+	var ogImage string
+	if p.OGKey != "" {
+		ogImage = s.renderer.AssetURL(p.OGKey)
+	}
 	return postJSON{
 		Slug: p.Slug, Title: p.Title, Description: p.Description, Tags: tags,
 		ReadingTime: p.ReadingTime, PublishedAt: published, UpdatedAt: p.UpdatedAt.UTC(),
+		OGImage: ogImage,
 	}
 }
 
@@ -108,7 +114,7 @@ func (s *Server) listPosts(c *gin.Context) {
 	}
 	out := make([]postJSON, len(posts))
 	for i, p := range posts {
-		out[i] = toJSON(p)
+		out[i] = s.toJSON(p)
 	}
 	c.JSON(http.StatusOK, out)
 }
@@ -142,7 +148,7 @@ func (s *Server) getPost(c *gin.Context) {
 		s.cache.put(slug, p.UpdatedAt, html)
 	}
 
-	out := toJSON(p)
+	out := s.toJSON(p)
 	out.ContentHTML = html
 	c.JSON(http.StatusOK, out)
 }

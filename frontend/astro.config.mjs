@@ -26,6 +26,9 @@ export default defineConfig({
 
   integrations: [bundleServerDependencies()],
 
+  // The resume lived at /work before /journey took over the nav.
+  redirects: { "/work": "/resume" },
+
   // No dev toolbar: it isn't needed here and only ever appeared in `astro dev`.
   devToolbar: { enabled: false },
 
@@ -50,6 +53,9 @@ export default defineConfig({
       name: "Inter",
       cssVariable: "--font-inter",
       weights: [400, 500, 600],
+      // Upright only: the provider otherwise adds three italic files (~150 KB)
+      // that every page preloads. Rare <em> gets a synthesized slant.
+      styles: ["normal"],
       subsets: ["latin"],
       fallbacks: ["ui-sans-serif", "system-ui", "sans-serif"],
     },

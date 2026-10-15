@@ -13,7 +13,8 @@ export const GET: APIRoute = async () => {
     `<?xml version="1.0" encoding="UTF-8"?>`,
     `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`,
     url("/"),
-    url("/work"),
+    url("/journey"),
+    url("/resume"),
     ...posts.map((p) => url(`/blog/${p.slug}`, isoDate(p.updated_at))),
     `</urlset>`,
   ].join("\n");

@@ -64,7 +64,7 @@ func (f *fakeBucket) Open(ctx context.Context, key string) (storage.Object, erro
 func setup() (*fakeStore, *fakeBucket, http.Handler) {
 	when := time.Date(2026, 9, 12, 0, 0, 0, 0, time.UTC)
 	st := &fakeStore{posts: []store.Post{
-		{Slug: "hello", Title: "Hello", R2Key: "posts/hello.md", PublishedAt: &when, UpdatedAt: when},
+		{Slug: "hello", Title: "Hello", R2Key: "posts/hello.md", PublishedAt: &when, UpdatedAt: when, OGKey: "images/hello/og.abcd1234.png"},
 		{Slug: "orphan", Title: "Orphan", R2Key: "posts/orphan.md", PublishedAt: &when, UpdatedAt: when},
 	}}
 	b := &fakeBucket{objects: map[string][]byte{
@@ -98,6 +98,12 @@ func TestListPosts(t *testing.T) {
 	}
 	if tags, ok := got[0]["tags"].([]any); !ok || tags == nil {
 		t.Errorf("tags should be [] not null: %v", got[0]["tags"])
+	}
+	if got[0]["og_image"] != "https://cdn.test/images/hello/og.abcd1234.png" {
+		t.Errorf("og_image = %v", got[0]["og_image"])
+	}
+	if got[1]["og_image"] != "" {
+		t.Errorf("post without a card should have og_image \"\", got %v", got[1]["og_image"])
 	}
 }
 

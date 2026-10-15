@@ -20,10 +20,13 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"anuragpradhan.dev/backend/internal/config"
 	"anuragpradhan.dev/backend/internal/frontmatter"
+	"anuragpradhan.dev/backend/internal/imagesize"
+	"anuragpradhan.dev/backend/internal/og"
 	"anuragpradhan.dev/backend/internal/render"
 	"anuragpradhan.dev/backend/internal/storage"
 	"anuragpradhan.dev/backend/internal/store"
@@ -75,7 +78,7 @@ func run(env string, dryRun bool, paths []string) error {
 
 	if dryRun {
 		for _, p := range posts {
-			fmt.Printf("[dry-run] %-11s %-40s %d image(s) → %s\n", p.meta.Status, p.meta.Slug, len(p.images), env)
+			fmt.Printf("[dry-run] %-11s %-40s %d image(s) + og card → %s\n", p.meta.Status, p.meta.Slug, len(p.images), env)
 		}
 		return nil
 	}
@@ -103,7 +106,7 @@ func run(env string, dryRun bool, paths []string) error {
 		if err := publish(ctx, bucket, db, p); err != nil {
 			return fmt.Errorf("%s: %w", p.path, err)
 		}
-		fmt.Printf("published %-11s %-40s %d image(s) → %s (%s)\n",
+		fmt.Printf("published %-11s %-40s %d image(s) + og card → %s (%s)\n",
 			p.meta.Status, p.meta.Slug, len(p.images), env, cfg.R2.Bucket)
 	}
 	return nil
@@ -114,6 +117,7 @@ type post struct {
 	meta   frontmatter.Meta
 	body   []byte
 	images []image
+	og     image // the post's share card, uploaded beside its images
 }
 
 type image struct {
@@ -148,8 +152,17 @@ func load(path string) (post, error) {
 		// Name the upload after its content, so an edited image gets a new
 		// URL instead of being masked by browser and CDN caches.
 		name := hashedName(dest, data)
-		body = bytes.ReplaceAll(body, []byte("]("+dest), []byte("]("+name))   // inline: ![alt](dest)
-		body = bytes.ReplaceAll(body, []byte("]: "+dest), []byte("]: "+name)) // reference: [id]: dest
+
+		// Carry the image's size to the renderer as a query hint, which it
+		// turns into width/height attributes and strips from the URL.
+		ref := name
+		if w, h, ok := imagesize.Size(data, filepath.Ext(dest)); ok {
+			ref += "?w=" + strconv.Itoa(w) + "&h=" + strconv.Itoa(h)
+		} else {
+			fmt.Fprintf(os.Stderr, "publish: %s: can't read the size of %s; it may shift the page as it loads\n", path, dest)
+		}
+		body = bytes.ReplaceAll(body, []byte("]("+dest), []byte("]("+ref))   // inline: ![alt](dest)
+		body = bytes.ReplaceAll(body, []byte("]: "+dest), []byte("]: "+ref)) // reference: [id]: dest
 
 		key := render.ImageKey(meta.Slug, name)
 		if uploaded[key] {
@@ -164,7 +177,24 @@ func load(path string) (post, error) {
 		p.images = append(p.images, image{key: key, contentType: ct, data: data})
 	}
 	p.body = body
+
+	card, err := og.Render(og.Card{Title: meta.Title, Subtitle: subtitle(meta)})
+	if err != nil {
+		return post{}, fmt.Errorf("og card: %w", err)
+	}
+	p.og = image{key: render.ImageKey(meta.Slug, hashedName("og.png", card)), contentType: "image/png", data: card}
 	return p, nil
+}
+
+// subtitle is the card's second line: the description, else the date.
+func subtitle(m frontmatter.Meta) string {
+	if m.Description != "" {
+		return m.Description
+	}
+	if m.PublishedAt != nil {
+		return m.PublishedAt.Format("Jan 2, 2006")
+	}
+	return ""
 }
 
 // hashedName turns "./images/diagram.png" into "diagram.3f2a9c1d.png", using
@@ -181,7 +211,7 @@ func hashedName(dest string, data []byte) string {
 // references yet — harmless, and fixed by re-running — never a visible post
 // pointing at a missing body.
 func publish(ctx context.Context, bucket *storage.Client, db *store.Store, p post) error {
-	for _, img := range p.images {
+	for _, img := range append(p.images, p.og) {
 		if err := bucket.Put(ctx, img.key, img.contentType, img.data); err != nil {
 			return err
 		}
@@ -201,6 +231,7 @@ func publish(ctx context.Context, bucket *storage.Client, db *store.Store, p pos
 		ReadingTime: readingTime(p.body),
 		Status:      p.meta.Status,
 		PublishedAt: p.meta.PublishedAt,
+		OGKey:       p.og.key,
 	})
 }
 

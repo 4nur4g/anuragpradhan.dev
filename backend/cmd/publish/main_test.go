@@ -1,6 +1,9 @@
 package main
 
 import (
+	"bytes"
+	stdimage "image"
+	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
@@ -72,5 +75,37 @@ func TestReadingTime(t *testing.T) {
 	}
 	if got := readingTime([]byte(strings.Repeat("w ", 401))); got != 3 {
 		t.Errorf("401 words = %d, want 3", got)
+	}
+}
+
+func TestLoadEncodesImageDimensions(t *testing.T) {
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, stdimage.NewRGBA(stdimage.Rect(0, 0, 3, 2))); err != nil {
+		t.Fatal(err)
+	}
+	path := writePost(t, t.TempDir(), "![d](./diagram.png)\n", map[string]string{"diagram.png": buf.String()})
+	p, err := load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(p.body), ".png?w=3&h=2)") {
+		t.Errorf("size hint missing from body:\n%s", p.body)
+	}
+	if strings.Contains(p.images[0].key, "?") {
+		t.Errorf("size hint leaked into the object key %q", p.images[0].key)
+	}
+}
+
+func TestLoadGeneratesOGCard(t *testing.T) {
+	p, err := load(writePost(t, t.TempDir(), "Body.\n", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	k := p.og.key
+	if !strings.HasPrefix(k, "images/my-post/og.") || !strings.HasSuffix(k, ".png") || len(k) != len("images/my-post/og.12345678.png") {
+		t.Errorf("og key = %q, want images/my-post/og.<8 hex>.png", k)
+	}
+	if p.og.contentType != "image/png" || !bytes.HasPrefix(p.og.data, []byte("\x89PNG")) {
+		t.Errorf("og card is not a PNG (%s)", p.og.contentType)
 	}
 }

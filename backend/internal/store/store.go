@@ -32,6 +32,8 @@ type Post struct {
 	Status      string
 	PublishedAt *time.Time
 	UpdatedAt   time.Time
+	// OGKey is the bucket key of the post's share card; "" if it has none.
+	OGKey string
 }
 
 // Store wraps a connection pool.
@@ -101,7 +103,7 @@ func (s *Store) Migrate() error {
 	return nil
 }
 
-const columns = `slug, title, description, tags, r2_key, reading_time, status, published_at, updated_at`
+const columns = `slug, title, description, tags, r2_key, reading_time, status, published_at, updated_at, og_key`
 
 // visible is the single definition of "on the site": published, and its date
 // has arrived on the author's wall clock. $1 is the author's time zone:
@@ -112,7 +114,7 @@ const visible = `status = 'published' AND published_at <= (now() AT TIME ZONE $1
 func scan(row pgx.Row) (Post, error) {
 	var p Post
 	err := row.Scan(&p.Slug, &p.Title, &p.Description, &p.Tags, &p.R2Key,
-		&p.ReadingTime, &p.Status, &p.PublishedAt, &p.UpdatedAt)
+		&p.ReadingTime, &p.Status, &p.PublishedAt, &p.UpdatedAt, &p.OGKey)
 	return p, err
 }
 
@@ -153,8 +155,8 @@ func (s *Store) Upsert(ctx context.Context, p Post) error {
 		p.Tags = []string{} // pgx sends a nil slice as NULL; the column is NOT NULL
 	}
 	_, err := s.pool.Exec(ctx, `
-		INSERT INTO posts (slug, title, description, tags, r2_key, reading_time, status, published_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())
+		INSERT INTO posts (slug, title, description, tags, r2_key, reading_time, status, published_at, og_key, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
 		ON CONFLICT (slug) DO UPDATE SET
 			title        = EXCLUDED.title,
 			description  = EXCLUDED.description,
@@ -163,8 +165,9 @@ func (s *Store) Upsert(ctx context.Context, p Post) error {
 			reading_time = EXCLUDED.reading_time,
 			status       = EXCLUDED.status,
 			published_at = EXCLUDED.published_at,
+			og_key       = EXCLUDED.og_key,
 			updated_at   = now()`,
-		p.Slug, p.Title, p.Description, p.Tags, p.R2Key, p.ReadingTime, p.Status, p.PublishedAt)
+		p.Slug, p.Title, p.Description, p.Tags, p.R2Key, p.ReadingTime, p.Status, p.PublishedAt, p.OGKey)
 	if err != nil {
 		return fmt.Errorf("upsert %s: %w", p.Slug, err)
 	}
