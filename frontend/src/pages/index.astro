@@ -24,7 +24,7 @@ const person = {
       are an h-card (indieweb.org/h-card), so readers and tools can tell who
       the site is. */}
   <section class="hero wrap">
-    {/* A visiting card: name and one line, contact links along the bottom. */}
+    {/* The intro: name and one line, contact links along the bottom. */}
     <div class="intro-card h-card">
       <canvas class="intro-map" aria-hidden="true"></canvas>
       <h1 class="p-name">Anurag Pradhan</h1>
@@ -47,10 +47,10 @@ const person = {
     </div>
   </section>
 
-  <section class="section wrap">
-    <div class="section-head">
-      <h2 class="label">Writing</h2>
-    </div>
+  <section class="section section-flush wrap">
+    {/* No visible heading: the list sits right under the intro's bottom rule.
+        Screen readers still get one. */}
+    <h2 class="visually-hidden">Writing</h2>
     {posts.length > 0 ? <PostList posts={posts} /> : <p class="empty">Nothing published yet.</p>}
   </section>
 </Base>

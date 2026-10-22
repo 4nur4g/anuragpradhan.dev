@@ -88,9 +88,19 @@ and single orphaned words. Keyboard focus shows a 1.5px ring in `--link` with a 
 - Single centred column, `max-width: 640px`, `padding: 0 24px`. That's 592px of text, about 70–75
   characters a line at the 17px article size, the comfortable reading range. At 720px, lines ran
   to about 89 characters.
+- The column's outer edges are drawn as 1px `--rule` lines, running the
+  full height of the page (`body::before`) and crossing the header and footer rules, so the
+  column reads as a sheet of paper with a 24px margin inside. The rules across the column (list
+  rows, `hr`, the post and article foot) reach out 24px to meet them; their content doesn't move.
+  Every break, wherever a rule meets a column edge (header, footer, the intro's rules, list rows,
+  `hr`), carries a corner mark: a 1.5px tick in `--corner` (`--hairline` at 40%, a
+  touch above the rules) running 5px along the edge each way and 5px in along the rule, like
+  the corner protectors on a mounted print. Edges and marks are hidden below 720px, where they'd sit on the screen's edges, and in print.
 - `border-radius: 0` everywhere. No exceptions in this design.
-- **No shadows at all.** Separation is done with 1px `--hairline` rules.
-- Vertical rhythm: 56px header, **80px above every page title** (the same on all pages, so nothing
+- **No shadows at all.** Separation is done with 1px rules in `--rule`: `--hairline` at 30%, so every
+  line on the page (rules, borders, the column's edges) is drawn at the same faint weight. In print
+  `--rule` is `--hairline` at full strength.
+- Vertical rhythm: 56px header, **56px above every page title** (48px on phones; the same on all pages, so nothing
   jumps during client-side navigation), 56px between sections, 96px before the footer.
 - The body is a flex column, so on short pages the footer stays at the bottom of the window.
 
@@ -99,16 +109,18 @@ and single orphaned words. Keyboard focus shows a 1.5px ring in `--link` with a 
 **Header** — 56px tall, hairline bottom border. Wordmark `anuragpradhan.dev` in mono at left
 (the `.dev` in `--fg-faint`, hidden below 360px so everything fits on a 320px phone); `about`
 (→ `/about`) and the theme toggle at right. The resume isn't in the nav; `/about` links to it. There's no separate post index: the homepage lists
-every post under "Writing". The toggle is a 16px half-filled circle in the nav's colour, with
+every post right under the intro, its first row on the intro's bottom rule, with no visible heading (a visually hidden "Writing" h2 keeps
+the outline). The toggle is a 16px half-filled circle in the nav's colour, with
 no box, in a 40px hit area; it turns over (180°, 320ms) when the theme flips, and stays still
 under reduced motion. Nav links get vertical padding for ~40px tap targets. The toggle's
 `aria-label`/`title` name the theme it switches *to*.
 
 **Intro card** (`.intro-card`) — opens both the homepage and `/about`, in the same spot, so
-moving between them keeps the page's shape. A visiting card: a square hairline box on
-`--bg-elevated`, no shadow; an h1 (32px), the bio, and a row of links along the bottom under a
-hairline (`.intro-card-foot`). On `/about` the h1 is "About" and the row is `→ resume` and the
-PDF button.
+moving between them keeps the page's shape. Not a box: a band ruled above and below across the
+full column, edge to edge, with its text on the page's margin like everything else; an h1
+(32px), the bio, and a row of links along the bottom
+(`.intro-card-foot`), with no rule above it: it belongs to the intro. On `/about` the h1 is "About" and the row is `→ resume` and the PDF
+button. Its rules carry corner marks at the column's edges, like every other break (see Layout).
 
 In the card's top-right corner, a small topographic map (`.intro-map`, `src/lib/intro-map.ts`)
 fades out of the edge: hairline contours around a hill just off the corner, every fifth line a
@@ -122,10 +134,11 @@ as bullets. A faint `→` is kept for a *standalone* link (`→ resume`, `→ gi
 word is underlined, never the arrow.
 
 **Section head** — flex row: an 11px uppercase mono label at left (an `<h2>`, for the page outline), an optional "all posts →" at
-right, hairline underneath.
+right. No rule underneath: a title belongs to what follows it, and a rule would cut it off. (The
+same goes for the resume's section labels on screen; the printed resume keeps them.)
 
 **Post list item** — a two-column grid, 104px date column plus flexible title column, 14px vertical
-padding, hairline between items. Date is 12px mono in `--fg-faint` with tabular numerals; title is
+padding, a rule between items and none after the last: rules separate, they don't close. Date is 12px mono in `--fg-faint` with tabular numerals; title is
 15px/500 in `--fg-heading`; a 14px muted excerpt sits underneath. The whole row is the link; only
 the title underlines on hover. Below 600px the grid collapses to a single stacked column.
 
@@ -175,9 +188,9 @@ under 600px.
 
 | Route | Content |
 |---|---|
-| `/` | Hero (name, one-line bio, links) + "Writing" list of every published post, newest first. |
+| `/` | Hero (name, one-line bio, links) + a list of every published post (no visible heading), newest first. |
 | `/blog/[slug]` | Full article: eyebrow, title, meta row, prose body, article foot. |
-| `/about` | Intro card: h1 "About", two paragraphs of bio (second in `--fg-muted`), then `→ resume` and the PDF button along the bottom. Below it a "Journey" section: a muted intro line, then a timeline rendered from `src/lib/journey.ts`, newest first: roles, projects, education and milestones, each a short paragraph in the reader's voice rather than resume bullets. Same grid as the post list (104px `when` column, then a kind label, title, text, optional `→` links). `/journey`, its old address, redirects here. An entry marked `draft: true` shows (dimmed) only in `pnpm dev`. |
+| `/about` | Intro card: h1 "About", two paragraphs of bio (second in `--fg-muted`), then `→ resume` and the PDF button along the bottom. Below it a "Journey" section: a muted intro line, then a timeline rendered from `src/lib/journey.ts`, newest first: roles, projects, education and milestones, each a short paragraph in the reader's voice rather than resume bullets. Same grid as the post list (104px `when` column, then a kind label, title, text, optional `→` links), with a rule above the first entry and between entries, none after the last. `/journey`, its old address, redirects here. An entry marked `draft: true` shows (dimmed) only in `pnpm dev`. |
 | `/resume` | Web resume rendered from `src/lib/resume.ts`: education, experience, projects, skills, in one column. Its print styles give a light, one-page A4 layout: header across the top, experience left, everything else right. `pnpm resume:pdf` prints that to `public/resume.pdf` (committed), which the "resume.pdf" button downloads. A role marked `draft: true` in `resume.ts` shows only in `pnpm dev`, never in a build or the PDF. |
 | `/rss.xml`, `/sitemap.xml`, `/robots.txt` | Generated, not designed. |
 

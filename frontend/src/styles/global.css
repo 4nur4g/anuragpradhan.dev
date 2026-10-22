@@ -16,6 +16,10 @@
   --link-hover:   #1e40af;
   --accent:       #5ac8fa;
   --hairline:     #e0e0e0;
+  /* Every rule and border is drawn in this: the hairline grey at 30%. */
+  --rule:         color-mix(in srgb, var(--hairline) 30%, transparent);
+  /* Corner marks where rules meet the column's edges: a touch above --rule. */
+  --corner:       color-mix(in srgb, var(--hairline) 40%, transparent);
   --surface:      #f7f7f7;
   --selection:    #dcebfc;
   --scrollbar:       #d4d4d4;
@@ -73,6 +77,26 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  position: relative;
+}
+
+/* The column's outer edges, as hairlines running the full height of the
+   page, so it reads as a sheet of paper with a gutter of margin inside. They
+   cross the header and footer rules. */
+body::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto;
+  left: 50%;
+  width: min(100%, var(--measure));
+  transform: translateX(-50%);
+  border-inline: 1px solid var(--rule);
+  box-sizing: border-box;
+  pointer-events: none;
+}
+/* Narrower than this, they'd sit on the screen's own edges. */
+@media (max-width: 720px) {
+  body::before { display: none; }
 }
 
 body > main { flex: 1; }
@@ -123,7 +147,7 @@ a:hover { color: var(--link-hover); text-decoration-color: currentColor; }
 
 hr {
   border: 0;
-  border-top: 1px solid var(--hairline);
+  border-top: 1px solid var(--rule);
   margin: 48px 0;
 }
 
@@ -164,7 +188,7 @@ h1, h2, h3, h4 {
 /* --------------------------------------------------------------- header */
 
 .site-header {
-  border-bottom: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--rule);
 }
 
 .site-header .wrap {
@@ -226,16 +250,16 @@ h1, h2, h3, h4 {
 
 /* Longhand on purpose: these elements also carry .wrap, whose horizontal
    padding a `padding` shorthand would silently reset to 0. */
-.hero { padding-top: 80px; }
+.hero { padding-top: 56px; }
 
-/* The intro card that opens the homepage and /about, in the same spot on
-   both. Square and hairline, like the code blocks and link previews. No
-   shadow: it sits on the page rather than floating over it. */
+/* The intro that opens the homepage and /about, in the same spot on both.
+   Not a box: a band ruled above and below across the full column, edge to
+   edge, with its text on the page's own margin. */
 .intro-card {
   position: relative;
-  border: 1px solid var(--hairline);
-  background: var(--bg-elevated);
-  padding: 32px 32px 0;
+  margin-inline: calc(-1 * var(--gutter));
+  padding: 32px var(--gutter) 0;
+  border-block: 1px solid var(--rule);
 }
 /* A small topographic map fading out of the top-right corner, drawn by
    src/lib/intro-map.ts. The card's content sits above it. */
@@ -259,11 +283,10 @@ h1, h2, h3, h4 {
 .intro-card p { margin: 0 0 18px; color: var(--fg); max-width: 62ch; }
 .intro-card p.subdued { color: var(--fg-muted); }
 .intro-card p:last-of-type { margin-bottom: 0; }
-/* A row of links along the card's bottom edge, under a hairline. */
+/* A row of links along the intro's bottom edge. */
 .intro-card .intro-card-foot {
-  margin: 28px -32px 0;
-  padding: 14px 32px;
-  border-top: 1px solid var(--hairline);
+  margin-top: 20px;
+  padding-bottom: 24px;
 }
 
 /* --------------------------------------------------------------- link row */
@@ -292,6 +315,8 @@ h1, h2, h3, h4 {
 
 /* Same gap as between resume sections on /resume. */
 .section { padding-top: 40px; }
+/* A section with no visible heading starts on the rule above it. */
+.section-flush { padding-top: 0; }
 
 .section-head {
   display: flex;
@@ -299,7 +324,6 @@ h1, h2, h3, h4 {
   justify-content: space-between;
   gap: 16px;
   padding-bottom: 10px;
-  border-bottom: 1px solid var(--hairline);
   margin-bottom: 4px;
 }
 
@@ -317,7 +341,8 @@ h1, h2, h3, h4 {
 
 .post-list { margin: 0; padding: 0; list-style: none; }
 
-.post-list li { border-bottom: 1px solid var(--hairline); }
+/* Rules separate rows; none after the last. */
+.post-list li + li { border-top: 1px solid var(--rule); }
 
 .post-item {
   display: grid;
@@ -359,7 +384,7 @@ h1, h2, h3, h4 {
 
 /* --------------------------------------------------------------- article */
 
-.article { padding-top: 80px; }
+.article { padding-top: 56px; }
 
 .article-head { margin-bottom: 40px; }
 
@@ -457,7 +482,7 @@ h1, h2, h3, h4 {
   margin-left: 0;
   margin-right: 0;
   padding: 2px 0 2px 18px;
-  border-left: 1px solid var(--hairline);
+  border-left: 1px solid var(--rule);
   color: var(--fg-muted);
 }
 
@@ -473,7 +498,7 @@ h1, h2, h3, h4 {
 
 .prose pre {
   background: var(--surface);
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--rule);
   padding: 16px;
   overflow-x: auto;
   font-size: 13px;
@@ -486,7 +511,7 @@ h1, h2, h3, h4 {
    language; the site's script adds a copy button there. The header stays put
    while long lines scroll underneath it. */
 .prose .code-block {
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--rule);
   background: var(--surface);
 }
 .prose .code-block pre {
@@ -501,7 +526,7 @@ h1, h2, h3, h4 {
   gap: 12px;
   height: 32px;
   padding: 0 4px 0 16px;
-  border-bottom: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--rule);
   font-family: var(--font-mono);
   font-size: 11px;
   letter-spacing: 0.04em;
@@ -590,7 +615,7 @@ h1, h2, h3, h4 {
 .prose th, .prose td {
   text-align: left;
   padding: 8px 10px;
-  border-bottom: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--rule);
 }
 .prose th { white-space: nowrap; } /* wide tables scroll instead of crushing headers */
 .prose th {
@@ -608,7 +633,7 @@ h1, h2, h3, h4 {
   gap: 24px;
   margin-top: 64px;
   padding-top: 20px;
-  border-top: 1px solid var(--hairline);
+  border-top: 1px solid var(--rule);
 }
 .post-nav a {
   display: flex;
@@ -629,7 +654,7 @@ h1, h2, h3, h4 {
 .article-foot {
   margin-top: 64px;
   padding-top: 20px;
-  border-top: 1px solid var(--hairline);
+  border-top: 1px solid var(--rule);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -643,7 +668,7 @@ h1, h2, h3, h4 {
 
 /* --------------------------------------------------------------- resume */
 
-.resume { padding-top: 80px; }
+.resume { padding-top: 56px; }
 
 .resume-head h1 {
   font-size: 40px;
@@ -664,7 +689,7 @@ h1, h2, h3, h4 {
 .resume-actions .links { margin: 0; }
 
 .pdf-button {
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--rule);
   color: var(--fg-muted);
   font-family: var(--font-mono);
   font-size: 12px;
@@ -687,7 +712,6 @@ h1, h2, h3, h4 {
 .resume-section > h2.label {
   margin: 0 0 4px;
   padding-bottom: 10px;
-  border-bottom: 1px solid var(--hairline);
   font-family: var(--font-mono);
   letter-spacing: 0.08em;
 }
@@ -695,7 +719,7 @@ h1, h2, h3, h4 {
 .resume-entry { padding: 20px 0; }
 .resume-section > h2 + .resume-entry { padding-top: 14px; }
 .resume-entry:last-child { padding-bottom: 0; }
-.resume-entry + .resume-entry { border-top: 1px solid var(--hairline); }
+.resume-entry + .resume-entry { border-top: 1px solid var(--rule); }
 
 .resume-entry h3 {
   font-family: var(--font-sans);
@@ -761,7 +785,7 @@ h1, h2, h3, h4 {
 
 /* --------------------------------------------------------------- about */
 
-.about { padding-top: 80px; }
+.about { padding-top: 56px; }
 
 
 .journey-intro {
@@ -775,7 +799,7 @@ h1, h2, h3, h4 {
   margin: 24px 0 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--hairline);
+  border-top: 1px solid var(--rule);
 }
 
 .timeline-entry {
@@ -783,8 +807,9 @@ h1, h2, h3, h4 {
   grid-template-columns: 104px 1fr;
   gap: 16px;
   padding: 20px 0;
-  border-bottom: 1px solid var(--hairline);
 }
+/* Rules separate entries; none after the last. */
+.timeline-entry + .timeline-entry { border-top: 1px solid var(--rule); }
 /* Dev only (drafts never reach a build): a reminder it still has TODOs. */
 .timeline-entry[data-draft] { opacity: 0.55; }
 
@@ -827,7 +852,7 @@ h1, h2, h3, h4 {
   width: min(320px, calc(100vw - 24px));
   padding: 12px 14px 13px;
   background: var(--bg-elevated);
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--rule);
   box-shadow: 0 8px 24px -12px rgb(0 0 0 / 0.18);
   pointer-events: none;
   opacity: 0;
@@ -884,7 +909,7 @@ h1, h2, h3, h4 {
 
 .site-footer {
   margin-top: 96px;
-  border-top: 1px solid var(--hairline);
+  border-top: 1px solid var(--rule);
   padding: 24px 0 56px;
 }
 
@@ -912,10 +937,10 @@ h1, h2, h3, h4 {
 @media (max-width: 600px) {
   .site-nav { gap: 14px; }
   .hero { padding-top: 48px; }
-  .intro-card { padding: 24px 20px 0; }
+  .intro-card { padding-top: 24px; }
   .intro-map { width: 180px; height: 112px; }
   .intro-card h1 { font-size: 28px; }
-  .intro-card .intro-card-foot { margin: 24px -20px 0; padding: 12px 20px; }
+  .intro-card .intro-card-foot { margin-top: 18px; padding-bottom: 20px; }
   .article { padding-top: 48px; }
   .article-head h1 { font-size: 27px; }
   .resume { padding-top: 48px; }
@@ -936,6 +961,79 @@ h1, h2, h3, h4 {
     tab-size: 2;
     -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
             mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  }
+}
+
+/* Where the column's edges are drawn, the rules that run across the column
+   reach out to meet them; the content stays where it was. */
+@media screen and (min-width: 721px) {
+  .post-list li,
+  .post-nav,
+  .article-foot,
+  .resume-entry + .resume-entry,
+  .timeline,
+  .timeline-entry {
+    margin-inline: calc(-1 * var(--gutter));
+    padding-inline: var(--gutter);
+  }
+  hr,
+  .prose .footnotes hr { margin-inline: calc(-1 * var(--gutter)); }
+
+  /* Corner marks at every break: wherever a rule meets a column edge, a
+     short, slightly heavier tick runs 5px along the edge both ways and 5px
+     in along the rule, like the corner protectors on a mounted print.
+     ::before marks a rule along the top of its element, ::after one along
+     the bottom. */
+  .site-header, .site-footer, .post-list li, .post-nav, .article-foot,
+  .resume-entry, .timeline, .timeline-entry, hr { position: relative; }
+
+  .site-header::after,
+  .site-footer::before,
+  .intro-card::before,
+  .intro-card::after,
+  .post-list li + li::before,
+  .post-nav::before,
+  .article-foot::before,
+  .resume-entry + .resume-entry::before,
+  .timeline::before,
+  .timeline-entry + .timeline-entry::before,
+  hr::before {
+    --arm: 5px;
+    --weight: 1.5px;
+    --ink: linear-gradient(var(--corner), var(--corner));
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    /* Centred on the rule, which sits just outside the padding box. */
+    height: calc(2 * var(--arm) + 1px);
+    pointer-events: none;
+    background:
+      var(--ink) left top     / var(--weight) 100%,
+      var(--ink) left center  / var(--arm) var(--weight),
+      var(--ink) right top    / var(--weight) 100%,
+      var(--ink) right center / var(--arm) var(--weight);
+    background-repeat: no-repeat;
+  }
+  .site-footer::before,
+  .intro-card::before,
+  .post-list li + li::before,
+  .post-nav::before,
+  .article-foot::before,
+  .resume-entry + .resume-entry::before,
+  .timeline::before,
+  .timeline-entry + .timeline-entry::before,
+  hr::before { top: calc(-1 * var(--arm) - 1px); }
+  .site-header::after,
+  .intro-card::after { bottom: calc(-1 * var(--arm) - 1px); }
+  /* The header and footer rules run edge to edge; their marks sit on the
+     column, like body::before. */
+  .site-header::after,
+  .site-footer::before {
+    left: 50%;
+    right: auto;
+    width: min(100%, var(--measure));
+    transform: translateX(-50%);
   }
 }
 
@@ -962,7 +1060,7 @@ h1, h2, h3, h4 {
   top: 8px;
   background: var(--bg);
   padding: 4px 8px;
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--rule);
   z-index: 10;
 }
 
@@ -998,11 +1096,13 @@ h1, h2, h3, h4 {
     --fg-faint: #666666;
     --link: #2563eb; /* links stay the site's blue: in a PDF they're clickable */
     --hairline: #d4d4d4;
+    --rule: var(--hairline); /* full strength on paper */
   }
 
   body { font-size: 10pt; line-height: 1.45; }
-  .site-header, .site-footer, .skip-link, .pdf-button, .intro-map { display: none; }
+  .site-header, .site-footer, .skip-link, .pdf-button, .intro-map, body::before { display: none; }
   .wrap { max-width: none; padding: 0; }
+  .intro-card { margin-inline: 0; padding-inline: 0; } /* no gutter to reach into on paper */
   a { text-decoration: none; }
 
   .resume { padding-top: 0; }
@@ -1013,7 +1113,7 @@ h1, h2, h3, h4 {
     justify-content: space-between;
     padding-bottom: 2mm;
     margin-bottom: 5mm;
-    border-bottom: 1px solid var(--hairline);
+    border-bottom: 1px solid var(--rule);
     font-family: var(--font-mono);
     font-size: 7.5pt;
     letter-spacing: 0.02em;
@@ -1040,7 +1140,7 @@ h1, h2, h3, h4 {
 
   .resume-section { margin-top: 0; }
   .resume-section + .resume-section { margin-top: 5mm; }
-  .resume-section > h2.label { padding-bottom: 3px; break-after: avoid; }
+  .resume-section > h2.label { padding-bottom: 3px; border-bottom: 1px solid var(--rule); break-after: avoid; }
   .resume-entry { padding: 6px 0; break-inside: avoid; }
   .resume-section > h2 + .resume-entry { padding-top: 5px; } /* matches .skills below */
   .resume-entry:last-child { padding-bottom: 0; }
