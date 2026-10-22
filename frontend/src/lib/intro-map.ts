@@ -194,3 +194,33 @@ export function startIntroMap(canvas: HTMLCanvasElement): () => void {
     mo.disconnect();
   };
 }
+
+declare global {
+  interface Window { __introMapBound?: boolean }
+}
+
+/**
+ * Runs the map on whichever page has one, across client-side navigation.
+ * Each page with an intro card calls this; the guard keeps it to one set of
+ * listeners, since every page's script runs the first time it's visited.
+ */
+export function bindIntroMap() {
+  if (window.__introMapBound) return;
+  window.__introMapBound = true;
+  let current: HTMLCanvasElement | null = null;
+  let stop: (() => void) | undefined;
+  const start = () => {
+    const canvas = document.querySelector<HTMLCanvasElement>("canvas.intro-map");
+    if (canvas === current) return; // already running on this page
+    stop?.();
+    current = canvas;
+    stop = canvas ? startIntroMap(canvas) : undefined;
+  };
+  document.addEventListener("astro:page-load", start);
+  document.addEventListener("astro:before-swap", () => {
+    stop?.();
+    stop = undefined;
+    current = null;
+  });
+  start();
+}

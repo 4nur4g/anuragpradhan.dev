@@ -54,3 +54,8 @@ const person = {
     {posts.length > 0 ? <PostList posts={posts} /> : <p class="empty">Nothing published yet.</p>}
   </section>
 </Base>
+
+<script>
+  import { bindIntroMap } from "../lib/intro-map";
+  bindIntroMap();
+</script>

@@ -59,3 +59,8 @@ const entries = journey.entries.filter((e) => import.meta.env.DEV || !e.draft);
     </section>
   </article>
 </Base>
+
+<script>
+  import { bindIntroMap } from "../lib/intro-map";
+  bindIntroMap();
+</script>
