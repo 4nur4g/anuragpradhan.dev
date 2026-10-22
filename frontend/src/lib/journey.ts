@@ -1,4 +1,4 @@
-// Journey content. /journey renders it; edit here, not in the page.
+// The Journey section of /about renders this; edit here, not in the page.
 //
 // Not the resume: this is the story in your own words, and it can hold what a
 // resume leaves out (the move from biotech, side projects, the homelab, this

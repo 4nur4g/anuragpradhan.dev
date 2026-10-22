@@ -79,8 +79,10 @@ body > main { flex: 1; }
 
 ::selection { background: var(--selection); }
 
-/* Thin, quiet scrollbars that follow the theme toggle, not the OS. */
-html { scrollbar-color: var(--scrollbar) transparent; }
+/* Thin, quiet scrollbars that follow the theme toggle, not the OS. The gutter is
+   always reserved, so short and long pages center identically and nothing jumps
+   sideways between them. (Overlay scrollbars take no space, so it's a no-op there.) */
+html { scrollbar-color: var(--scrollbar) transparent; scrollbar-gutter: stable; }
 * { scrollbar-width: thin; }
 
 /* Older Safari: no scrollbar-color support. */
@@ -226,20 +228,24 @@ h1, h2, h3, h4 {
    padding a `padding` shorthand would silently reset to 0. */
 .hero { padding-top: 80px; }
 
-.hero h1 {
-  font-size: 40px;
-  font-weight: 600;
-  margin: 0 0 20px;
+/* The intro card that opens the homepage and /about, in the same spot on
+   both. Square and hairline, like the code blocks and link previews. No
+   shadow: it sits on the page rather than floating over it. */
+.intro-card {
+  border: 1px solid var(--hairline);
+  background: var(--bg-elevated);
+  padding: 32px 32px 0;
 }
-
-.hero p {
-  margin: 0 0 18px;
-  color: var(--fg);
-  max-width: 62ch;
+.intro-card h1 { font-size: 32px; font-weight: 600; margin: 0 0 12px; }
+.intro-card p { margin: 0 0 18px; color: var(--fg); max-width: 62ch; }
+.intro-card p.subdued { color: var(--fg-muted); }
+.intro-card p:last-of-type { margin-bottom: 0; }
+/* A row of links along the card's bottom edge, under a hairline. */
+.intro-card .intro-card-foot {
+  margin: 28px -32px 0;
+  padding: 14px 32px;
+  border-top: 1px solid var(--hairline);
 }
-
-.hero p.subdued { color: var(--fg-muted); }
-.hero p:last-of-type { margin-bottom: 0; }
 
 /* --------------------------------------------------------------- link row */
 
@@ -287,14 +293,6 @@ h1, h2, h3, h4 {
   text-decoration: none;
 }
 .section-head a:hover { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
-
-.now-date { text-transform: none; letter-spacing: 0.02em; }
-
-.now {
-  margin: 14px 0 0;
-  max-width: 62ch;
-  color: var(--fg-muted);
-}
 
 /* --------------------------------------------------------------- post list */
 
@@ -742,21 +740,20 @@ h1, h2, h3, h4 {
 }
 .skills dd { margin: 0; }
 
-/* --------------------------------------------------------------- journey */
+/* --------------------------------------------------------------- about */
 
-.journey { padding-top: 80px; }
+.about { padding-top: 80px; }
 
-.journey-head h1 {
-  font-size: 40px;
-  font-weight: 600;
-  margin: 0 0 20px;
+
+.journey-intro {
+  margin: 14px 0 0;
+  max-width: 62ch;
+  color: var(--fg-muted);
 }
-.journey-head p { margin: 0; max-width: 62ch; }
-.journey-head .subdued { color: var(--fg-muted); }
 
 /* Same grid as the post list: a date column, then the entry. */
 .timeline {
-  margin: 40px 0 0;
+  margin: 24px 0 0;
   padding: 0;
   list-style: none;
   border-top: 1px solid var(--hairline);
@@ -783,7 +780,7 @@ h1, h2, h3, h4 {
 
 .timeline-entry .label { margin: 0; line-height: 1.6; }
 
-.timeline-entry h2 {
+.timeline-entry h3 {
   font-family: var(--font-sans);
   font-size: 16px;
   font-weight: 600;
@@ -896,13 +893,14 @@ h1, h2, h3, h4 {
 @media (max-width: 600px) {
   .site-nav { gap: 14px; }
   .hero { padding-top: 48px; }
-  .hero h1 { font-size: 32px; }
+  .intro-card { padding: 24px 20px 0; }
+  .intro-card h1 { font-size: 28px; }
+  .intro-card .intro-card-foot { margin: 24px -20px 0; padding: 12px 20px; }
   .article { padding-top: 48px; }
   .article-head h1 { font-size: 27px; }
   .resume { padding-top: 48px; }
   .resume-head h1 { font-size: 32px; }
-  .journey { padding-top: 48px; }
-  .journey-head h1 { font-size: 32px; }
+  .about { padding-top: 48px; }
   .timeline-entry { grid-template-columns: 1fr; gap: 3px; }
   .skills { gap: 10px; }
   .skills > div { grid-template-columns: 1fr; gap: 0; }

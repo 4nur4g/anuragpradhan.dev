@@ -26,8 +26,8 @@ export default defineConfig({
 
   integrations: [bundleServerDependencies()],
 
-  // The resume lived at /work before /journey took over the nav.
-  redirects: { "/work": "/resume" },
+  // Old addresses: the resume lived at /work, and /about was /journey.
+  redirects: { "/work": "/resume", "/journey": "/about" },
 
   // No dev toolbar: it isn't needed here and only ever appeared in `astro dev`.
   devToolbar: { enabled: false },

@@ -7,8 +7,6 @@ import { SITE_URL } from "astro:env/server";
 
 const posts = await listPosts();
 
-const NOW_UPDATED = "Oct 2026";
-
 // Who the site is about, for search engines. sameAs mirrors the rel="me" links.
 const person = {
   "@context": "https://schema.org",
@@ -22,45 +20,30 @@ const person = {
 ---
 
 <Base jsonLd={person}>
-  {/* DRAFT COPY — written for review; edit freely. Classes are an h-card
-      (indieweb.org/h-card), so readers and tools can tell who the site is. */}
-  <section class="hero wrap h-card">
-    <h1 class="p-name">Anurag Pradhan</h1>
-    <p class="p-note">
-      I'm a software engineer at <a class="p-org" href="https://clueso.io">Clueso</a>. I work
-      wherever the problem is: Python and Go services, React, a Chrome extension, and the
-      infrastructure under all of it.
-    </p>
-    <p class="subdued">
-      Before software, I spent two years preparing for India's civil services, and I'm still a
-      generalist. This site is where I write down the problems that were harder than they looked.
-    </p>
+  {/* DRAFT COPY — edit freely. The longer version lives on /about. Classes
+      are an h-card (indieweb.org/h-card), so readers and tools can tell who
+      the site is. */}
+  <section class="hero wrap">
+    {/* A visiting card: name and one line, contact links along the bottom. */}
+    <div class="intro-card h-card">
+      <h1 class="p-name">Anurag Pradhan</h1>
+      <p class="p-note">
+        Software engineer at <a class="p-org" href="https://clueso.io">Clueso</a>. This is where I
+        write down the problems that were harder than they looked.
+      </p>
 
-    {/* Same contact links as /resume; edit them in src/lib/resume.ts. rel="me"
-        tells other sites these profiles are mine. */}
-    <ul class="links">
-      {resume.links.map((l) => (
-        <li>
-          {l.href.startsWith("mailto:")
-            ? <a class="u-email" href={l.href}>{l.label}</a>
-            : <a rel="me" href={l.href}>{l.label}</a>}
-        </li>
-      ))}
-    </ul>
-  </section>
-
-  {/* What you're working on right now (nownownow.com). Update NOW_UPDATED with
-      the text, so readers can tell how fresh it is. */}
-  <section class="section wrap">
-    <div class="section-head">
-      <h2 class="label">Now <span class="now-date">· {NOW_UPDATED}</span></h2>
-      <a href="/journey">journey →</a>
+      {/* Same contact links as /resume; edit them in src/lib/resume.ts. rel="me"
+          tells other sites these profiles are mine. */}
+      <ul class="links intro-card-foot">
+        {resume.links.map((l) => (
+          <li>
+            {l.href.startsWith("mailto:")
+              ? <a class="u-email" href={l.href}>{l.label}</a>
+              : <a rel="me" href={l.href}>{l.label}</a>}
+          </li>
+        ))}
+      </ul>
     </div>
-    <p class="now">
-      Making new projects at Clueso open in seconds instead of a minute and a half, and building
-      the queue for the browsers our AI agents drive. Outside work: this site, and a homelab on a
-      Mac mini.
-    </p>
   </section>
 
   <section class="section wrap">
