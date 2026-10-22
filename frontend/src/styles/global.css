@@ -232,10 +232,29 @@ h1, h2, h3, h4 {
    both. Square and hairline, like the code blocks and link previews. No
    shadow: it sits on the page rather than floating over it. */
 .intro-card {
+  position: relative;
   border: 1px solid var(--hairline);
   background: var(--bg-elevated);
   padding: 32px 32px 0;
 }
+/* A small topographic map fading out of the top-right corner, drawn by
+   src/lib/intro-map.ts. The card's content sits above it. */
+.intro-map {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 240px;
+  height: 150px;
+  pointer-events: none;
+  mask-image: radial-gradient(ellipse 100% 100% at 100% 0%, #000 25%, transparent 75%);
+  --contour:       rgb(17 17 17 / 0.13);
+  --contour-index: rgb(17 17 17 / 0.24);
+}
+.dark .intro-map {
+  --contour:       rgb(205 203 203 / 0.14);
+  --contour-index: rgb(205 203 203 / 0.26);
+}
+.intro-card > :not(.intro-map) { position: relative; }
 .intro-card h1 { font-size: 32px; font-weight: 600; margin: 0 0 12px; }
 .intro-card p { margin: 0 0 18px; color: var(--fg); max-width: 62ch; }
 .intro-card p.subdued { color: var(--fg-muted); }
@@ -894,6 +913,7 @@ h1, h2, h3, h4 {
   .site-nav { gap: 14px; }
   .hero { padding-top: 48px; }
   .intro-card { padding: 24px 20px 0; }
+  .intro-map { width: 180px; height: 112px; }
   .intro-card h1 { font-size: 28px; }
   .intro-card .intro-card-foot { margin: 24px -20px 0; padding: 12px 20px; }
   .article { padding-top: 48px; }
@@ -981,7 +1001,7 @@ h1, h2, h3, h4 {
   }
 
   body { font-size: 10pt; line-height: 1.45; }
-  .site-header, .site-footer, .skip-link, .pdf-button { display: none; }
+  .site-header, .site-footer, .skip-link, .pdf-button, .intro-map { display: none; }
   .wrap { max-width: none; padding: 0; }
   a { text-decoration: none; }
 

@@ -110,6 +110,12 @@ moving between them keeps the page's shape. A visiting card: a square hairline b
 hairline (`.intro-card-foot`). On `/about` the h1 is "About" and the row is `→ resume` and the
 PDF button.
 
+In the card's top-right corner, a small topographic map (`.intro-map`, `src/lib/intro-map.ts`)
+fades out of the edge: hairline contours around a hill just off the corner, every fifth line a
+shade darker as on a survey map, slowly changing. It's the site's one piece of motion, kept to
+one spot. A 240×150 canvas (180×112 on phones) at 30fps that stops off screen or in a hidden tab;
+one still frame under reduced motion; hidden in print.
+
 **Hero** — the homepage's intro card: h1 name, one line of bio (the longer version is on `/about`), and along the bottom,
 under a hairline, a horizontal link row of mono words with hairline underlines. No arrows in a row of links: four arrows read
 as bullets. A faint `→` is kept for a *standalone* link (`→ resume`, `→ github`), where only the

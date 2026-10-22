@@ -10,6 +10,7 @@ const entries = journey.entries.filter((e) => import.meta.env.DEV || !e.draft);
   <article class="about wrap">
     {/* DRAFT COPY — written for review; edit freely. */}
     <header class="intro-card">
+      <canvas class="intro-map" aria-hidden="true"></canvas>
       <h1>About</h1>
       <p>
         I'm a software engineer at <a href="https://clueso.io">Clueso</a>. I work wherever the
