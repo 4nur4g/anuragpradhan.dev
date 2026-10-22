@@ -106,7 +106,9 @@ and single orphaned words. Keyboard focus shows a 1.5px ring in `--link` with a 
 
 ## 4. Components
 
-**Header** — 56px tall, hairline bottom border. Wordmark `anuragpradhan.dev` in mono at left
+**Header** — 56px tall, hairline bottom border, sticky: it stays at the top on `--bg` while the page
+scrolls under it (the column's edges run through it), and `scroll-padding-top` keeps `#heading`
+links from landing underneath. Wordmark `anuragpradhan.dev` in mono at left
 (the `.dev` in `--fg-faint`, hidden below 360px so everything fits on a 320px phone); `about`
 (→ `/about`) and the theme toggle at right. The resume isn't in the nav; `/about` links to it. There's no separate post index: the homepage lists
 every post right under the intro, its first row on the intro's bottom rule, with no visible heading (a visually hidden "Writing" h2 keeps

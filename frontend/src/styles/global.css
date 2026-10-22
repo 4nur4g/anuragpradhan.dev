@@ -93,6 +93,7 @@ body::before {
   border-inline: 1px solid var(--rule);
   box-sizing: border-box;
   pointer-events: none;
+  z-index: 6; /* over the sticky header, so the edges run through it */
 }
 /* Narrower than this, they'd sit on the screen's own edges. */
 @media (max-width: 720px) {
@@ -107,6 +108,8 @@ body > main { flex: 1; }
    always reserved, so short and long pages center identically and nothing jumps
    sideways between them. (Overlay scrollbars take no space, so it's a no-op there.) */
 html { scrollbar-color: var(--scrollbar) transparent; scrollbar-gutter: stable; }
+/* In-page links (#heading) land below the sticky header, not under it. */
+html { scroll-padding-top: 72px; }
 * { scrollbar-width: thin; }
 
 /* Older Safari: no scrollbar-color support. */
@@ -187,7 +190,12 @@ h1, h2, h3, h4 {
 
 /* --------------------------------------------------------------- header */
 
+/* Sticky, on the page's own background so text scrolls away under it. */
 .site-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--bg);
   border-bottom: 1px solid var(--rule);
 }
 
@@ -984,7 +992,7 @@ h1, h2, h3, h4 {
      in along the rule, like the corner protectors on a mounted print.
      ::before marks a rule along the top of its element, ::after one along
      the bottom. */
-  .site-header, .site-footer, .post-list li, .post-nav, .article-foot,
+  .site-footer, .post-list li, .post-nav, .article-foot,
   .resume-entry, .timeline, .timeline-entry, hr { position: relative; }
 
   .site-header::after,
