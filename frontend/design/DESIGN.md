@@ -93,11 +93,11 @@ and single orphaned words. Keyboard focus shows a 1.5px ring in `--link` with a 
   column reads as a sheet of paper with a 24px margin inside. The rules across the column (list
   rows, `hr`, the post and article foot) reach out 24px to meet them; their content doesn't move.
   Every break, wherever a rule meets a column edge (header, footer, the intro's rules, list rows,
-  `hr`), carries a corner mark: a 1.5px tick in `--corner` (`--hairline` at 40%, a
+  `hr`), carries a corner mark: a 1.5px tick in `--corner` (`--hairline` at 50%, a
   touch above the rules) running 5px along the edge each way and 5px in along the rule, like
   the corner protectors on a mounted print. Edges and marks are hidden below 720px, where they'd sit on the screen's edges, and in print.
 - `border-radius: 0` everywhere. No exceptions in this design.
-- **No shadows at all.** Separation is done with 1px rules in `--rule`: `--hairline` at 30%, so every
+- **No shadows at all.** Separation is done with 1px rules in `--rule`: `--hairline` at 40%, so every
   line on the page (rules, borders, the column's edges) is drawn at the same faint weight. In print
   `--rule` is `--hairline` at full strength.
 - Vertical rhythm: 56px header, **56px above every page title** (48px on phones; the same on all pages, so nothing

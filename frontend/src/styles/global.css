@@ -16,10 +16,10 @@
   --link-hover:   #1e40af;
   --accent:       #5ac8fa;
   --hairline:     #e0e0e0;
-  /* Every rule and border is drawn in this: the hairline grey at 30%. */
-  --rule:         color-mix(in srgb, var(--hairline) 30%, transparent);
+  /* Every rule and border is drawn in this: the hairline grey at 40%. */
+  --rule:         color-mix(in srgb, var(--hairline) 40%, transparent);
   /* Corner marks where rules meet the column's edges: a touch above --rule. */
-  --corner:       color-mix(in srgb, var(--hairline) 40%, transparent);
+  --corner:       color-mix(in srgb, var(--hairline) 50%, transparent);
   --surface:      #f7f7f7;
   --selection:    #dcebfc;
   --scrollbar:       #d4d4d4;
