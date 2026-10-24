@@ -315,6 +315,13 @@ h1, h2, h3, h4 {
   text-decoration-color: var(--hairline);
 }
 .links a:hover { color: var(--fg); text-decoration-color: currentColor; }
+/* The homepage's row of icon-only links. Padding makes 28px tap targets; the
+   negative margins keep the icons on the text's left edge and the card's
+   spacing as it was. */
+.contact-icons { gap: 4px 6px; margin-left: -6px; }
+.contact-icons a { display: block; padding: 6px; margin-block: -6px; transition: color 120ms ease; }
+.contact-icon { display: block; }
+
 /* inline-block stops the underline running under the arrow. Only standalone
    links get one; a row of them would read as bullets. */
 .entry-link .screen-only::before { content: '→'; display: inline-block; margin-right: 6px; color: var(--fg-faint); }

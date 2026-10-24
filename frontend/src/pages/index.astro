@@ -1,4 +1,5 @@
 ---
+import ContactIcon from "../components/ContactIcon.astro";
 import PostList from "../components/PostList.astro";
 import Base from "../layouts/Base.astro";
 import { listPosts } from "../lib/api";
@@ -33,14 +34,14 @@ const person = {
         write down the problems that were harder than they looked.
       </p>
 
-      {/* Same contact links as /resume; edit them in src/lib/resume.ts. rel="me"
-          tells other sites these profiles are mine. */}
-      <ul class="links intro-card-foot">
+      {/* Same contact links as /resume, as icons; edit them in src/lib/resume.ts.
+          rel="me" tells other sites these profiles are mine. */}
+      <ul class="links contact-icons intro-card-foot">
         {resume.links.map((l) => (
           <li>
             {l.href.startsWith("mailto:")
-              ? <a class="u-email" href={l.href}>{l.label}</a>
-              : <a rel="me" href={l.href}>{l.label}</a>}
+              ? <a class="u-email" href={l.href} aria-label={l.name} title={l.name}><ContactIcon label={l.label} /></a>
+              : <a rel="me" href={l.href} aria-label={l.name} title={l.name}><ContactIcon label={l.label} /></a>}
           </li>
         ))}
       </ul>

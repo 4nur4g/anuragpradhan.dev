@@ -131,7 +131,10 @@ one spot. A 240×150 canvas (180×112 on phones) at 30fps that stops off screen 
 one still frame under reduced motion; hidden in print.
 
 **Hero** — the homepage's intro card: h1 name, one line of bio (the longer version is on `/about`), and along the bottom,
-under a hairline, a horizontal link row of mono words with hairline underlines. No arrows in a row of links: four arrows read
+a row of contact icons (`src/components/ContactIcon.astro`): Tabler's outline email, GitHub,
+LinkedIn and X marks at 16px with a 1px stroke, in `--fg-muted`, named for screen readers by
+`aria-label`. `/resume` keeps the same links as mono words, because the PDF needs the URLs
+written out. No arrows in a row of links: four arrows read
 as bullets. A faint `→` is kept for a *standalone* link (`→ resume`, `→ github`), where only the
 word is underlined, never the arrow.
 

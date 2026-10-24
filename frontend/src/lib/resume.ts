@@ -32,6 +32,8 @@ export interface Project {
 
 export interface Link {
   label: string;
+  /** Proper name, read out for the homepage's icon-only links. */
+  name: string;
   href: string;
   /** What the PDF shows instead of the label. */
   print: string;
@@ -64,10 +66,10 @@ export const resume: Resume = {
   // DRAFT — edit freely.
   tagline: "Full-stack engineer in Bengaluru. Go and TypeScript, and the infrastructure between them.",
   links: [
-    { label: "email", href: "mailto:anuragp936@gmail.com", print: "anuragp936@gmail.com" },
-    { label: "github", href: "https://github.com/4nur4g", print: "github.com/4nur4g" },
-    { label: "linkedin", href: "https://www.linkedin.com/in/anurag-pradhan", print: "linkedin.com/in/anurag-pradhan" },
-    { label: "x", href: "https://x.com/apesgreentree", print: "x.com/apesgreentree" },
+    { label: "email", name: "Email", href: "mailto:anuragp936@gmail.com", print: "anuragp936@gmail.com" },
+    { label: "github", name: "GitHub", href: "https://github.com/4nur4g", print: "github.com/4nur4g" },
+    { label: "linkedin", name: "LinkedIn", href: "https://www.linkedin.com/in/anurag-pradhan", print: "linkedin.com/in/anurag-pradhan" },
+    { label: "x", name: "X", href: "https://x.com/apesgreentree", print: "x.com/apesgreentree" },
   ],
 
   experience: [
