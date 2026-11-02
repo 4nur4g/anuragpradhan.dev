@@ -6,5 +6,5 @@ import { logoutCookie } from "../lib/admin";
 export const POST: APIRoute = () =>
   new Response(null, {
     status: 303,
-    headers: { Location: "/", "Set-Cookie": logoutCookie(), "Clear-Site-Data": '"cache"' },
+    headers: { Location: "/", "Set-Cookie": logoutCookie() },
   });

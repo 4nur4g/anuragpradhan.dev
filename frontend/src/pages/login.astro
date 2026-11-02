@@ -20,13 +20,11 @@ if (Astro.request.method === "POST") {
   if (result.ok) {
     return new Response(null, {
       status: 303,
-      headers: {
-        Location: "/",
-        "Set-Cookie": result.cookie,
-        // Drop the browser's minute-long copies of public pages, so admin
-        // controls show at once.
-        "Clear-Site-Data": '"cache"',
-      },
+      // To /admin, which is never cached: the browser may still hold a
+      // public copy of other pages for up to a minute (src/lib/cache.ts).
+      // Not Clear-Site-Data, which can stall Chrome's redirect for a long
+      // while as it empties the cache.
+      headers: { Location: "/admin", "Set-Cookie": result.cookie },
     });
   }
   error = result.error;
@@ -37,8 +35,8 @@ if (Astro.request.method === "POST") {
 <Base title="Log in" adminStyles>
   <section class="hero wrap">
     <h1>Log in</h1>
-    {/* data-astro-reload: a full page load, so the new cookie and the
-        cleared cache apply to everything after it. */}
+    {/* data-astro-reload: a full page load, so the new cookie applies to
+        everything after it. */}
     <form class="admin-form login-form" method="post" data-astro-reload>
       {error && <p class="form-error" role="alert">{error}</p>}
       <label>
