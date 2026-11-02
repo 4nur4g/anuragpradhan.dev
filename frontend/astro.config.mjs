@@ -32,13 +32,19 @@ export default defineConfig({
   // No dev toolbar: it isn't needed here and only ever appeared in `astro dev`.
   devToolbar: { enabled: false },
 
-  // All three are read when the server starts, not baked in at build time:
-  // on Railway they only exist at runtime.
+  // All are read when the server starts, not baked in at build time: on
+  // Railway they only exist at runtime.
   env: {
     schema: {
       API_URL: envField.string({ context: "server", access: "secret", default: "http://localhost:8080" }),
       SITE_URL: envField.string({ context: "server", access: "secret", default: "http://localhost:4321" }),
       CF_BEACON_TOKEN: envField.string({ context: "server", access: "secret", optional: true }),
+      // The editor (src/lib/admin.ts). Unless all four are set, /login and
+      // /admin don't exist.
+      ADMIN_USERNAME: envField.string({ context: "server", access: "secret", optional: true }),
+      ADMIN_PASSWORD_HASH: envField.string({ context: "server", access: "secret", optional: true }),
+      SESSION_SECRET: envField.string({ context: "server", access: "secret", optional: true, min: 32 }),
+      ADMIN_API_TOKEN: envField.string({ context: "server", access: "secret", optional: true, min: 32 }),
     },
   },
 

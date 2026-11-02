@@ -8,7 +8,9 @@
     "resume:pdf": "astro build && node scripts/resume-pdf.mjs",
     "preview": "astro preview",
     "check": "astro check",
-    "start": "node ./dist/server/entry.mjs"
+    "start": "node ./dist/server/entry.mjs",
+    "test": "node --test src/lib/*.test.ts",
+    "admin:hash-password": "node scripts/hash-password.ts"
   },
   "dependencies": {
     "@astrojs/node": "11.1.6",

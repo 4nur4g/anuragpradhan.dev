@@ -1,0 +1,51 @@
+---
+// Not linked from anywhere: visit it directly. Without admin configured it
+// doesn't exist. See src/lib/auth.ts for how sessions work.
+import Base from "../layouts/Base.astro";
+import { adminEnabled, login } from "../lib/admin";
+
+if (!adminEnabled) return Astro.rewrite("/404");
+if (Astro.locals.admin) return Astro.redirect("/admin", 303);
+
+let error = "";
+let username = "";
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  username = String(form.get("username") ?? "");
+  const result = await login(username, String(form.get("password") ?? ""));
+  if (result.ok) {
+    return new Response(null, {
+      status: 303,
+      headers: {
+        Location: "/",
+        "Set-Cookie": result.cookie,
+        // Drop the browser's minute-long copies of public pages, so admin
+        // controls show at once.
+        "Clear-Site-Data": '"cache"',
+      },
+    });
+  }
+  error = result.error;
+  Astro.response.status = 401;
+}
+---
+
+<Base title="Log in">
+  <section class="hero wrap">
+    <h1>Log in</h1>
+    {/* data-astro-reload: a full page load, so the new cookie and the
+        cleared cache apply to everything after it. */}
+    <form class="admin-form login-form" method="post" data-astro-reload>
+      {error && <p class="form-error" role="alert">{error}</p>}
+      <label>
+        <span>Username</span>
+        <input name="username" autocomplete="username" required value={username} autofocus={!username} />
+      </label>
+      <label>
+        <span>Password</span>
+        <input name="password" type="password" autocomplete="current-password" required autofocus={!!username} />
+      </label>
+      <button class="button" type="submit">Log in</button>
+    </form>
+  </section>
+</Base>
