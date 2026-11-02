@@ -7,6 +7,8 @@
 #   R2_ENDPOINT=http://localhost:9090 R2_BUCKET=blog R2_ACCESS_KEY_ID=x R2_SECRET_ACCESS_KEY=x \
 #     go run ./cmd/publish ../posts/*.md
 #   open http://localhost:4321
+#
+# The editor: http://localhost:4321/login as admin / local-admin-password.
 
 services:
   db:
@@ -36,6 +38,7 @@ services:
       R2_ACCESS_KEY_ID: local
       R2_SECRET_ACCESS_KEY: local
       ASSET_BASE: /assets
+      ADMIN_API_TOKEN: &admin-token local-admin-api-token-0123456789abcdef
     ports: ["8080:8080"]
     depends_on:
       db: { condition: service_healthy }
@@ -48,5 +51,10 @@ services:
     environment:
       API_URL: http://api:8080
       SITE_URL: http://localhost:4321
+      # Local only. Production's come from infra/.env and Alchemy.
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD_HASH: "scrypt:32768:8:1:9Zz_DFrzSXFSEaN3KQytGw:iARK9KpMmAJrS7YysygxWTxh6Z9Gp9Gywve3Ymtwv3w"
+      SESSION_SECRET: local-session-secret-0123456789abcdef0123
+      ADMIN_API_TOKEN: *admin-token
     ports: ["4321:4321"]
     depends_on: [api]

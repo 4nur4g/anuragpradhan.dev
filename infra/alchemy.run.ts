@@ -2,7 +2,8 @@
 //
 //   pnpm deploy:staging   R2 staging bucket + keys → backend/.env.r2
 //   pnpm deploy:prod      R2 production bucket, CDN domain, a database on the shared Postgres,
-//                         api and web services, apex domain, edge caching; then purges
+//                         api and web services, apex domain, edge caching, the editor's
+//                         secrets and rate limit; then purges
 //                         cached pages (see package.json)
 //
 // The Railway project and Postgres belong to the shared stack
@@ -172,6 +173,37 @@ export default Alchemy.Stack(
             browserTtl: { mode: "respect_origin" },
           },
         },
+        {
+          // Later rules win. An admin's pages show drafts and edit controls,
+          // so they're never read from or written to the edge cache. The
+          // site also marks them private (frontend/src/middleware.ts).
+          description: "Never cache for a signed-in admin",
+          expression: `(http.host in {"${DOMAIN}" "${TEST_DOMAIN}"} and http.cookie contains "admin_session=")`,
+          action: "set_cache_settings",
+          actionParameters: { cache: false },
+        },
+      ],
+    });
+
+    // Slows password guessing and hammering of the editor's routes, per IP.
+    // The free plan allows one rule, a 10 s window and a 10 s block; the site
+    // also locks logins after repeated failures (frontend/src/lib/auth.ts),
+    // which still applies when the apex isn't proxied.
+    yield* Cloudflare.Ruleset.Ruleset("RateLimits", {
+      zone,
+      phase: "http_ratelimit",
+      rules: [
+        {
+          description: "Rate-limit the login and the editor",
+          expression: `(http.request.uri.path eq "/login" or starts_with(http.request.uri.path, "/admin"))`,
+          action: "block",
+          ratelimit: {
+            characteristics: ["cf.colo.id", "ip.src"],
+            period: 10,
+            requestsPerPeriod: 20,
+            mitigationTimeout: 10,
+          },
+        },
       ],
     });
 
@@ -206,8 +238,10 @@ export default Alchemy.Stack(
       domains: [{ name: CDN_DOMAIN, zone: zone.zoneId }],
     });
 
-    // Least privilege: the server only reads; only the laptop publisher writes.
-    const apiKeys = yield* bucketKeys("ApiReadKey", accountId, BUCKETS.prod, "read");
+    // The API writes too: the site's editor saves posts through it. Its key
+    // still reaches only this bucket. (Renamed from ApiReadKey, so the
+    // read-only key is deleted and a new one issued.)
+    const apiKeys = yield* bucketKeys("ApiWriteKey", accountId, BUCKETS.prod, "write");
     const publisherKeys = yield* bucketKeys("PublisherKey", accountId, BUCKETS.prod, "write");
 
     // Web Analytics for a gray-clouded (DNS-only) host: we embed the token
@@ -215,6 +249,19 @@ export default Alchemy.Stack(
     // Account Settings Edit, so the site is added once in the dashboard and
     // its token passed in. Until it's set, the site runs without the beacon.
     const beaconToken = yield* Config.option(Config.NonEmptyString("CF_BEACON_TOKEN"));
+
+    // The editor (frontend/src/lib/admin.ts). Admin mode is on once the
+    // username and password hash are in infra/.env; the hash comes from
+    // `pnpm --filter anuragpradhan-web admin:hash-password`. The two secrets
+    // are generated once and kept in state.
+    const adminUser = yield* Config.option(Config.NonEmptyString("ADMIN_USERNAME"));
+    const adminHash = yield* Config.option(Config.NonEmptyString("ADMIN_PASSWORD_HASH"));
+    const adminOn = Option.isSome(adminUser) && Option.isSome(adminHash);
+    const reveal = (r: { text: Output.Output<Redacted.Redacted<string>> }) => r.text.pipe(Output.map((v) => Redacted.value(v)));
+    // Proves to the API that a request comes from the site.
+    const adminApiToken = reveal(yield* Alchemy.Random("AdminApiToken"));
+    // Signs session cookies. Replace this resource to sign out every device.
+    const sessionSecret = reveal(yield* Alchemy.Random("SessionSecret"));
 
     const shared = yield* Output.stackRef<SharedOutputs>("Shared", { stage: "prod" });
 
@@ -257,6 +304,14 @@ export default Alchemy.Stack(
         ASSET_BASE: `https://${CDN_DOMAIN}`,
         // A post dated 2026-10-06 goes live at midnight IST on Oct 6.
         SITE_TIMEZONE: "Asia/Kolkata",
+        ...(adminOn
+          ? {
+              ADMIN_API_TOKEN: adminApiToken,
+              // A save from the editor purges cached pages, as a publish does.
+              CF_ZONE_ID: zone.zoneId,
+              CF_PURGE_TOKEN: purgeToken.value.pipe(Output.map((value) => Redacted.value(value))),
+            }
+          : {}),
       },
     });
 
@@ -278,6 +333,14 @@ export default Alchemy.Stack(
         API_URL: Output.interpolate`http://${api.dnsName}:${API_PORT}`,
         SITE_URL: `https://${DOMAIN}`,
         ...(Option.isSome(beaconToken) ? { CF_BEACON_TOKEN: beaconToken.value } : {}),
+        ...(adminOn
+          ? {
+              ADMIN_USERNAME: Option.getOrThrow(adminUser),
+              ADMIN_PASSWORD_HASH: Option.getOrThrow(adminHash),
+              SESSION_SECRET: sessionSecret,
+              ADMIN_API_TOKEN: adminApiToken,
+            }
+          : {}),
       },
     });
 
@@ -353,6 +416,7 @@ export default Alchemy.Stack(
       domainVerified: apex.verified,
       dnsManaged: Option.isSome(cnameTarget),
       apexProxied,
+      adminEnabled: adminOn,
       publisherEnvFile: envFile.path,
     };
   }),

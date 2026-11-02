@@ -23,6 +23,10 @@ export const GET: APIRoute = async ({ params }) => {
       "Content-Type": upstream.headers.get("content-type") ?? "application/octet-stream",
       // Image names carry a content hash, so a URL's bytes never change.
       "Cache-Control": "public, max-age=31536000, immutable",
+      // Served from the site's own origin: an SVG opened on its own must not
+      // run scripts here, where the admin session lives.
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+      "X-Content-Type-Options": "nosniff",
     },
   });
 };
