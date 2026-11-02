@@ -5,8 +5,11 @@
 //	go run ./cmd/publish --env production --dry-run ../posts/my-post.md
 //	go run ./cmd/publish --env production --purge-only
 //
+//	go run ./cmd/publish --env production --pull my-post
+//
 // Each file is an independent upsert: posts not named are never touched,
-// and nothing is ever deleted. A production publish then purges Cloudflare's
+// and nothing is ever deleted. A post last saved in the browser is only
+// overwritten by a file pulled after that save (or with --force). A production publish then purges Cloudflare's
 // cached pages, so the change shows at once; --purge-only does just that,
 // for after a deploy.
 package main
@@ -14,23 +17,17 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
-	"math"
-	"mime"
+	"net/url"
 	"os"
-	"path"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"anuragpradhan.dev/backend/internal/config"
 	"anuragpradhan.dev/backend/internal/frontmatter"
-	"anuragpradhan.dev/backend/internal/imagesize"
-	"anuragpradhan.dev/backend/internal/og"
+	"anuragpradhan.dev/backend/internal/publishing"
 	"anuragpradhan.dev/backend/internal/purge"
 	"anuragpradhan.dev/backend/internal/render"
 	"anuragpradhan.dev/backend/internal/storage"
@@ -49,18 +46,29 @@ func main() {
 	env := flag.String("env", "staging", "target: staging | production")
 	dryRun := flag.Bool("dry-run", false, "parse and report; write nothing")
 	purgeOnly := flag.Bool("purge-only", false, "only purge Cloudflare's cached pages (production; run after a deploy)")
+	force := flag.Bool("force", false, "overwrite posts edited in the browser since this file was pulled")
+	pull := flag.String("pull", "", "write the stored version of this `slug` back to a file")
+	outDir := flag.String("out", "../posts", "directory --pull writes into")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: publish [--env staging|production] [--dry-run] post.md [post.md ...]")
+		fmt.Fprintln(os.Stderr, "usage: publish [--env staging|production] [--dry-run] [--force] post.md [post.md ...]")
+		fmt.Fprintln(os.Stderr, "       publish --env production --pull my-post")
 		fmt.Fprintln(os.Stderr, "       publish --env production --purge-only")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
 
 	var err error
-	if *purgeOnly {
+	switch {
+	case *pull != "":
+		if *dryRun || *purgeOnly || flag.NArg() > 0 {
+			err = errors.New("--pull takes a slug and no post files, --dry-run or --purge-only")
+		} else {
+			err = runPull(*env, *pull, *outDir)
+		}
+	case *purgeOnly:
 		err = runPurgeOnly(*env, *dryRun, flag.Args())
-	} else {
-		err = run(*env, *dryRun, flag.Args())
+	default:
+		err = run(*env, *dryRun, *force, flag.Args())
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "publish:", err)
@@ -68,7 +76,7 @@ func main() {
 	}
 }
 
-func run(env string, dryRun bool, paths []string) error {
+func run(env string, dryRun, force bool, paths []string) error {
 	files, ok := envFiles[env]
 	if !ok {
 		return fmt.Errorf("unknown --env %q (want staging or production)", env)
@@ -91,7 +99,7 @@ func run(env string, dryRun bool, paths []string) error {
 
 	if dryRun {
 		for _, p := range posts {
-			fmt.Printf("[dry-run] %-11s %-40s %d image(s) + og card → %s\n", p.meta.Status, p.meta.Slug, len(p.images), env)
+			fmt.Printf("[dry-run] %-11s %-40s %d image(s) + og card → %s\n", p.draft.Meta.Status, p.draft.Meta.Slug, len(p.draft.Images), env)
 		}
 		return nil
 	}
@@ -115,16 +123,18 @@ func run(env string, dryRun bool, paths []string) error {
 		return err
 	}
 
+	pub := publishing.Publisher{Bucket: bucket, Store: db}
 	var failed error
 	published := 0
 	for _, p := range posts {
-		if err := publish(ctx, bucket, db, p); err != nil {
+		rev, err := publishOne(ctx, &pub, p, force)
+		if err != nil {
 			failed = fmt.Errorf("%s: %w", p.path, err)
 			break
 		}
 		published++
-		fmt.Printf("published %-11s %-40s %d image(s) + og card → %s (%s)\n",
-			p.meta.Status, p.meta.Slug, len(p.images), env, cfg.R2.Bucket)
+		fmt.Printf("published %-11s %-40s %d image(s) + og card → %s (%s), revision %d\n",
+			p.draft.Meta.Status, p.draft.Meta.Slug, len(p.draft.Images), env, cfg.R2.Bucket, rev)
 	}
 
 	// Purge even after a failure part-way: the posts before it are live.
@@ -196,16 +206,8 @@ func runPurgeOnly(env string, dryRun bool, paths []string) error {
 }
 
 type post struct {
-	path   string
-	meta   frontmatter.Meta
-	body   []byte
-	images []image
-	og     image // the post's share card, uploaded beside its images
-}
-
-type image struct {
-	key, contentType string
-	data             []byte
+	path  string
+	draft publishing.Draft
 }
 
 func load(path string) (post, error) {
@@ -224,102 +226,129 @@ func load(path string) (post, error) {
 		return post{}, err
 	}
 
-	p := post{path: path, meta: meta}
+	d := publishing.Draft{Meta: meta}
 	uploaded := map[string]bool{}
 	for _, dest := range render.LocalImages(body) {
 		data, err := os.ReadFile(filepath.Join(filepath.Dir(path), filepath.FromSlash(dest)))
 		if err != nil {
+			// Already uploaded (written in the browser, or a pull that kept
+			// the hashed name): Save checks the bucket has it.
+			if u, perr := url.Parse(dest); perr == nil && publishing.IsHashedName(u.Path) {
+				continue
+			}
 			return post{}, fmt.Errorf("image: %w", err)
 		}
 
 		// Name the upload after its content, so an edited image gets a new
 		// URL instead of being masked by browser and CDN caches.
-		name := hashedName(dest, data)
-
-		// Carry the image's size to the renderer as a query hint, which it
-		// turns into width/height attributes and strips from the URL.
-		ref := name
-		if w, h, ok := imagesize.Size(data, filepath.Ext(dest)); ok {
-			ref += "?w=" + strconv.Itoa(w) + "&h=" + strconv.Itoa(h)
-		} else {
+		name := publishing.HashedName(dest, data)
+		ref, ok := publishing.Ref(name, data)
+		if !ok {
 			fmt.Fprintf(os.Stderr, "publish: %s: can't read the size of %s; it may shift the page as it loads\n", path, dest)
 		}
-		body = bytes.ReplaceAll(body, []byte("]("+dest), []byte("]("+ref))   // inline: ![alt](dest)
-		body = bytes.ReplaceAll(body, []byte("]: "+dest), []byte("]: "+ref)) // reference: [id]: dest
+		body = publishing.RewriteImages(body, dest, ref)
 
 		key := render.ImageKey(meta.Slug, name)
 		if uploaded[key] {
 			continue // same name and same bytes: already queued
 		}
 		uploaded[key] = true
-
-		ct := mime.TypeByExtension(strings.ToLower(filepath.Ext(dest)))
-		if ct == "" {
-			ct = "application/octet-stream"
-		}
-		p.images = append(p.images, image{key: key, contentType: ct, data: data})
+		d.Images = append(d.Images, publishing.Image{Key: key, ContentType: publishing.ContentType(dest), Data: data})
 	}
-	p.body = body
+	d.Body = body
+	return post{path: path, draft: d}, nil
+}
 
-	card, err := og.Render(og.Card{Title: meta.Title, Subtitle: subtitle(meta)})
+// runPull writes a post's current version back to outDir/<slug>.md, with its
+// images in outDir/images/, so a post edited in the browser can be committed
+// to git. Image names drop their content hash, so republishing the file
+// uploads nothing new; a name already taken by a different file keeps it.
+func runPull(env, slug, outDir string) error {
+	files, ok := envFiles[env]
+	if !ok {
+		return fmt.Errorf("unknown --env %q (want staging or production)", env)
+	}
+	if err := config.LoadEnvFiles(true, files...); err != nil {
+		return err
+	}
+	cfg, err := config.FromEnv()
 	if err != nil {
-		return post{}, fmt.Errorf("og card: %w", err)
+		return fmt.Errorf("%w (looked in %s)", err, strings.Join(files, ", "))
 	}
-	p.og = image{key: render.ImageKey(meta.Slug, hashedName("og.png", card)), contentType: "image/png", data: card}
-	return p, nil
-}
-
-// subtitle is the card's second line: the description, else the date.
-func subtitle(m frontmatter.Meta) string {
-	if m.Description != "" {
-		return m.Description
+	ctx := context.Background()
+	db, err := store.Connect(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
 	}
-	if m.PublishedAt != nil {
-		return m.PublishedAt.Format("Jan 2, 2006")
-	}
-	return ""
-}
-
-// hashedName turns "./images/diagram.png" into "diagram.3f2a9c1d.png", using
-// the first 8 hex digits of the content's SHA-256.
-func hashedName(dest string, data []byte) string {
-	sum := sha256.Sum256(data)
-	base := path.Base(dest)
-	ext := path.Ext(base)
-	return strings.TrimSuffix(base, ext) + "." + hex.EncodeToString(sum[:4]) + ext
-}
-
-// publish writes in dependency order: images, then the body, then the row
-// that makes the post visible. A failure part-way leaves objects nothing
-// references yet — harmless, and fixed by re-running — never a visible post
-// pointing at a missing body.
-func publish(ctx context.Context, bucket *storage.Client, db *store.Store, p post) error {
-	for _, img := range append(p.images, p.og) {
-		if err := bucket.Put(ctx, img.key, img.contentType, img.data); err != nil {
-			return err
-		}
-	}
-
-	key := "posts/" + p.meta.Slug + ".md"
-	if err := bucket.Put(ctx, key, "text/markdown; charset=utf-8", p.body); err != nil {
+	defer db.Close()
+	if err := db.Migrate(); err != nil {
 		return err
 	}
 
-	_, err := db.Save(ctx, store.Post{
-		Slug:        p.meta.Slug,
-		Title:       p.meta.Title,
-		Description: p.meta.Description,
-		Tags:        p.meta.Tags,
-		R2Key:       key,
-		ReadingTime: readingTime(p.body),
-		Status:      p.meta.Status,
-		PublishedAt: p.meta.PublishedAt,
-		OGKey:       p.og.key,
-	}, store.AnyRevision)
-	return err
+	pub := publishing.Publisher{Bucket: storage.New(cfg.R2), Store: db}
+	got, err := pub.Pull(ctx, slug)
+	if errors.Is(err, store.ErrNotFound) {
+		return fmt.Errorf("no post with slug %q in %s", slug, env)
+	}
+	if err != nil {
+		return err
+	}
+
+	body := got.Body
+	imgDir := filepath.Join(outDir, "images")
+	for _, img := range got.Images {
+		name, err := localName(imgDir, img)
+		if err != nil {
+			return err
+		}
+		body = publishing.RewriteImages(body, img.Dest, "./images/"+name)
+	}
+	out, err := frontmatter.Format(got.Meta, body)
+	if err != nil {
+		return err
+	}
+	file := filepath.Join(outDir, slug+".md")
+	if err := os.WriteFile(file, out, 0o644); err != nil {
+		return err
+	}
+	fmt.Printf("pulled    %-40s revision %d, %d image(s) → %s\n", slug, got.Meta.Revision, len(got.Images), file)
+	return nil
 }
 
-// readingTime estimates minutes at 200 words a minute, minimum one.
-func readingTime(body []byte) int {
-	return max(1, int(math.Ceil(float64(len(bytes.Fields(body)))/200)))
+// localName writes an image into dir and returns the name it got.
+func localName(dir string, img publishing.PulledImage) (string, error) {
+	plain, _ := publishing.UnhashedName(img.Name)
+	for _, name := range []string{plain, img.Name} {
+		path := filepath.Join(dir, name)
+		existing, err := os.ReadFile(path)
+		if err == nil && bytes.Equal(existing, img.Data) {
+			return name, nil
+		}
+		if errors.Is(err, os.ErrNotExist) {
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				return "", err
+			}
+			return name, os.WriteFile(path, img.Data, 0o644)
+		}
+		if err != nil {
+			return "", err
+		}
+		// Taken by a different image (another post's diagram.png): try the
+		// hashed name, which is unique to these bytes.
+	}
+	return "", fmt.Errorf("%s: both %s and %s exist with other contents", dir, plain, img.Name)
+}
+
+// publishOne saves one post, refusing to overwrite edits made in the browser
+// since the file was pulled (unless force).
+func publishOne(ctx context.Context, pub *publishing.Publisher, p post, force bool) (int, error) {
+	expected, err := pub.GuardCLI(ctx, p.draft.Meta, force)
+	if err != nil {
+		return 0, err
+	}
+	rev, err := pub.Save(ctx, p.draft, expected, "cli")
+	if errors.Is(err, store.ErrConflict) {
+		return 0, errors.New("changed while publishing (someone saved it in the browser); run it again")
+	}
+	return rev, err
 }

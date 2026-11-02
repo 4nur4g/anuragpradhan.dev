@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"anuragpradhan.dev/backend/internal/publishing"
 )
 
 func writePost(t *testing.T, dir, body string, images map[string]string) string {
@@ -32,22 +34,22 @@ func TestLoadHashesImageNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.meta.Slug != "my-post" {
-		t.Errorf("slug = %q", p.meta.Slug)
+	if p.draft.Meta.Slug != "my-post" {
+		t.Errorf("slug = %q", p.draft.Meta.Slug)
 	}
-	if len(p.images) != 2 {
-		t.Fatalf("images = %d, want 2 (duplicate reference uploads once)", len(p.images))
+	if len(p.draft.Images) != 2 {
+		t.Fatalf("images = %d, want 2 (duplicate reference uploads once)", len(p.draft.Images))
 	}
-	key := p.images[0].key
+	key := p.draft.Images[0].Key
 	if !strings.HasPrefix(key, "images/my-post/diagram.") || !strings.HasSuffix(key, ".png") || len(key) != len("images/my-post/diagram.12345678.png") {
 		t.Errorf("key = %q, want images/my-post/diagram.<8 hex>.png", key)
 	}
-	body := string(p.body)
+	body := string(p.draft.Body)
 	if strings.Contains(body, "./images/") {
 		t.Errorf("body still references local paths:\n%s", body)
 	}
 	if !strings.Contains(body, "]("+strings.TrimPrefix(key, "images/my-post/")+")") ||
-		!strings.Contains(body, "[d]: "+strings.TrimPrefix(p.images[1].key, "images/my-post/")) {
+		!strings.Contains(body, "[d]: "+strings.TrimPrefix(p.draft.Images[1].Key, "images/my-post/")) {
 		t.Errorf("body not rewritten to hashed names:\n%s", body)
 	}
 
@@ -57,7 +59,7 @@ func TestLoadHashesImageNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p2.images[0].key == key {
+	if p2.draft.Images[0].Key == key {
 		t.Error("changed image kept the same key; caches would serve the old one")
 	}
 }
@@ -66,15 +68,6 @@ func TestLoadMissingImage(t *testing.T) {
 	path := writePost(t, t.TempDir(), "![x](./nope.png)\n", nil)
 	if _, err := load(path); err == nil {
 		t.Error("expected an error for a missing image file")
-	}
-}
-
-func TestReadingTime(t *testing.T) {
-	if got := readingTime([]byte("one two")); got != 1 {
-		t.Errorf("short post = %d, want 1", got)
-	}
-	if got := readingTime([]byte(strings.Repeat("w ", 401))); got != 3 {
-		t.Errorf("401 words = %d, want 3", got)
 	}
 }
 
@@ -88,25 +81,40 @@ func TestLoadEncodesImageDimensions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(p.body), ".png?w=3&h=2)") {
-		t.Errorf("size hint missing from body:\n%s", p.body)
+	if !strings.Contains(string(p.draft.Body), ".png?w=3&h=2)") {
+		t.Errorf("size hint missing from body:\n%s", p.draft.Body)
 	}
-	if strings.Contains(p.images[0].key, "?") {
-		t.Errorf("size hint leaked into the object key %q", p.images[0].key)
+	if strings.Contains(p.draft.Images[0].Key, "?") {
+		t.Errorf("size hint leaked into the object key %q", p.draft.Images[0].Key)
 	}
 }
 
-func TestLoadGeneratesOGCard(t *testing.T) {
-	p, err := load(writePost(t, t.TempDir(), "Body.\n", nil))
+func TestLoadLeavesUploadedImagesToTheBucketCheck(t *testing.T) {
+	// A file written in the browser and pulled with its hashed names kept
+	// refers to images that are only in the bucket.
+	path := writePost(t, t.TempDir(), "![d](diagram.3f2a9c1d.png?w=3&h=2)\n", nil)
+	p, err := load(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	k := p.og.key
-	if !strings.HasPrefix(k, "images/my-post/og.") || !strings.HasSuffix(k, ".png") || len(k) != len("images/my-post/og.12345678.png") {
-		t.Errorf("og key = %q, want images/my-post/og.<8 hex>.png", k)
+	if len(p.draft.Images) != 0 || !strings.Contains(string(p.draft.Body), "](diagram.3f2a9c1d.png?w=3&h=2)") {
+		t.Errorf("uploaded reference was changed or queued: %d image(s), body:\n%s", len(p.draft.Images), p.draft.Body)
 	}
-	if p.og.contentType != "image/png" || !bytes.HasPrefix(p.og.data, []byte("\x89PNG")) {
-		t.Errorf("og card is not a PNG (%s)", p.og.contentType)
+}
+
+func TestLocalNameAvoidsOverwritingOtherImages(t *testing.T) {
+	dir := t.TempDir()
+	img := publishing.PulledImage{Name: "diagram.3f2a9c1d.png", Data: []byte("mine")}
+
+	if name, err := localName(dir, img); err != nil || name != "diagram.png" {
+		t.Fatalf("free name: %q, %v; want diagram.png", name, err)
+	}
+	if name, _ := localName(dir, img); name != "diagram.png" {
+		t.Errorf("identical file: %q, want diagram.png reused", name)
+	}
+	os.WriteFile(filepath.Join(dir, "diagram.png"), []byte("another post's"), 0o644)
+	if name, err := localName(dir, img); err != nil || name != "diagram.3f2a9c1d.png" {
+		t.Errorf("taken name: %q, %v; want the hashed name", name, err)
 	}
 }
 

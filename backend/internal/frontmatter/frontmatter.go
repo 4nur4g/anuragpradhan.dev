@@ -19,9 +19,15 @@ type Meta struct {
 	Tags        []string   `yaml:"tags"`
 	Status      string     `yaml:"status"`
 	PublishedAt *time.Time `yaml:"published_at"`
+	// Revision is the database revision the file was pulled at. The CLI
+	// uses it to refuse overwriting edits made in the browser since.
+	Revision int `yaml:"revision,omitempty"`
 }
 
 var slugPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+// ValidSlug reports whether s is lowercase words joined by hyphens.
+func ValidSlug(s string) bool { return slugPattern.MatchString(s) }
 
 // Parse returns the header and the markdown body. The file must start with a
 // `---` line and the header must end with another `---` line.
@@ -59,7 +65,7 @@ func Parse(raw []byte) (Meta, []byte, error) {
 // at publish time with a readable message.
 func (m Meta) Validate() error {
 	var errs []error
-	if !slugPattern.MatchString(m.Slug) {
+	if !ValidSlug(m.Slug) {
 		errs = append(errs, fmt.Errorf("slug %q must be lowercase words joined by hyphens", m.Slug))
 	}
 	if m.Title == "" {
@@ -75,4 +81,36 @@ func (m Meta) Validate() error {
 		errs = append(errs, fmt.Errorf("status %q must be draft or published", m.Status))
 	}
 	return errors.Join(errs...)
+}
+
+// Format writes a post file: the header Parse reads, then the body. Dates
+// are written as plain dates, as an author would type them.
+func Format(m Meta, body []byte) ([]byte, error) {
+	header := struct {
+		Slug        string     `yaml:"slug"`
+		Title       string     `yaml:"title"`
+		Description string     `yaml:"description,omitempty"`
+		Tags        []string   `yaml:"tags,flow,omitempty"`
+		Status      string     `yaml:"status"`
+		PublishedAt *yaml.Node `yaml:"published_at,omitempty"`
+		Revision    int        `yaml:"revision,omitempty"`
+	}{m.Slug, m.Title, m.Description, m.Tags, m.Status, nil, m.Revision}
+	if m.PublishedAt != nil {
+		// Tagged as a timestamp, or the encoder quotes it as a string.
+		header.PublishedAt = &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!timestamp", Value: m.PublishedAt.UTC().Format(time.DateOnly)}
+	}
+
+	var buf bytes.Buffer
+	buf.WriteString("---\n")
+	enc := yaml.NewEncoder(&buf)
+	enc.SetIndent(2)
+	if err := enc.Encode(header); err != nil {
+		return nil, err
+	}
+	if err := enc.Close(); err != nil {
+		return nil, err
+	}
+	buf.WriteString("---\n\n")
+	buf.Write(body)
+	return buf.Bytes(), nil
 }

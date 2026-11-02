@@ -3,6 +3,7 @@ package frontmatter
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestParse(t *testing.T) {
@@ -77,5 +78,26 @@ func TestValidate(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: err = %v, want mention of %q", tc.name, err, tc.want)
 		}
+	}
+}
+
+func TestFormatRoundTrips(t *testing.T) {
+	day := time.Date(2026, 10, 6, 0, 0, 0, 0, time.UTC)
+	m := Meta{Slug: "a-post", Title: "Colours: why they shift", Description: "It's \"complicated\"",
+		Tags: []string{"go", "video"}, Status: "published", PublishedAt: &day, Revision: 7}
+	out, err := Format(m, []byte("Body.\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(out), "\npublished_at: 2026-10-06\n") {
+		t.Errorf("date not written as a plain date:\n%s", out)
+	}
+	got, body, err := Parse(out)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if got.Title != m.Title || got.Description != m.Description || strings.Join(got.Tags, ",") != "go,video" ||
+		got.Revision != 7 || !got.PublishedAt.Equal(day) || string(body) != "Body.\n" {
+		t.Errorf("round trip = %+v, body %q\n%s", got, body, out)
 	}
 }
