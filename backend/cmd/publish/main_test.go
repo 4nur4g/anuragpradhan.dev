@@ -5,6 +5,7 @@ import (
 	stdimage "image"
 	"image/png"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -115,6 +116,39 @@ func TestLocalNameAvoidsOverwritingOtherImages(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "diagram.png"), []byte("another post's"), 0o644)
 	if name, err := localName(dir, img); err != nil || name != "diagram.3f2a9c1d.png" {
 		t.Errorf("taken name: %q, %v; want the hashed name", name, err)
+	}
+}
+
+func TestCheckOverwriteKeepsUncommittedFiles(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "my-post.md")
+	if err := checkOverwrite(file, false); err != nil {
+		t.Errorf("no file yet: %v", err)
+	}
+	os.WriteFile(file, []byte("local edits"), 0o644)
+	if err := checkOverwrite(file, false); err == nil {
+		t.Error("an existing file outside git should be refused")
+	}
+	if err := checkOverwrite(file, true); err != nil {
+		t.Errorf("--force: %v", err)
+	}
+
+	git := func(args ...string) {
+		cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"}, args...)...)
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Skipf("git unavailable: %v %s", err, out)
+		}
+	}
+	git("init", "-q")
+	git("add", "my-post.md")
+	git("commit", "-qm", "post")
+	if err := checkOverwrite(file, false); err != nil {
+		t.Errorf("committed and unchanged: %v", err)
+	}
+	os.WriteFile(file, []byte("newer local edits"), 0o644)
+	if err := checkOverwrite(file, false); err == nil {
+		t.Error("uncommitted changes should be refused")
 	}
 }
 

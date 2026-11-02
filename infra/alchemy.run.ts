@@ -200,7 +200,8 @@ export default Alchemy.Stack(
           ratelimit: {
             characteristics: ["cf.colo.id", "ip.src"],
             period: 10,
-            requestsPerPeriod: 20,
+            // Room for a burst of pasted images, one request each.
+            requestsPerPeriod: 50,
             mitigationTimeout: 10,
           },
         },

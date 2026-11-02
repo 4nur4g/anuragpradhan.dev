@@ -107,13 +107,10 @@ async function result(res: Response): Promise<ApiResult> {
 }
 
 export async function savePost(slug: string, input: SaveInput): Promise<ApiResult> {
-  return result(
-    await adminFetch(`/admin/api/posts/${encodeURIComponent(slug)}`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(input),
-    }),
-  );
+  const init = { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(input) };
+  // A save draws the share card, checks images, writes R2 and purges the
+  // edge. Timing out early would report a failure for a save that landed.
+  return result(await adminFetch(`/admin/api/posts/${encodeURIComponent(slug)}`, init, 60_000));
 }
 
 export async function previewPost(slug: string, markdown: string): Promise<ApiResult> {

@@ -18,13 +18,13 @@ export async function login(username: string, password: string): Promise<LoginRe
   if (wait > 0) {
     return { ok: false, error: `Too many failed attempts. Try again in ${Math.ceil(wait / 60_000)} min.` };
   }
+  // Counted as a failure before the (slow) password check, so a burst of
+  // parallel attempts can't all slip past the limit while they're hashing.
+  lockout.fail();
   // Both checks always run, so timing doesn't reveal which one failed.
   const userOk = sameString(username, ADMIN_USERNAME!);
   const passOk = await verifyPassword(password, ADMIN_PASSWORD_HASH!);
-  if (!userOk || !passOk) {
-    lockout.fail();
-    return { ok: false, error: "Wrong username or password." };
-  }
+  if (!userOk || !passOk) return { ok: false, error: "Wrong username or password." };
   lockout.reset();
   return { ok: true, cookie: sessionCookie(issueSession(SESSION_SECRET!), secure) };
 }

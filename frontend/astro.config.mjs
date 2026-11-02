@@ -29,6 +29,17 @@ export default defineConfig({
   // Old addresses: the resume lived at /work, and /about was /journey.
   redirects: { "/work": "/resume", "/journey": "/about" },
 
+  // Railway ends TLS and forwards plain HTTP. Astro trusts X-Forwarded-Proto
+  // and -Host only for these hosts, and without that it sees
+  // http://anuragpradhan.dev, so the origin check (CSRF protection, on by
+  // default) rejects every form POST from https://: login, logout, uploads.
+  security: {
+    allowedDomains: [
+      { hostname: "anuragpradhan.dev", protocol: "https" },
+      { hostname: "test.anuragpradhan.dev", protocol: "https" },
+    ],
+  },
+
   // No dev toolbar: it isn't needed here and only ever appeared in `astro dev`.
   devToolbar: { enabled: false },
 

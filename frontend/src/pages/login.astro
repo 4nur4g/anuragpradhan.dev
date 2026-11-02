@@ -10,6 +10,10 @@ if (Astro.locals.admin) return Astro.redirect("/admin", 303);
 let error = "";
 let username = "";
 if (Astro.request.method === "POST") {
+  // Anyone can post here, so don't read an unbounded body into memory. A
+  // browser always sends Content-Length for this form.
+  const length = Number(Astro.request.headers.get("content-length") ?? NaN);
+  if (!(length <= 4096)) return new Response(null, { status: 413 });
   const form = await Astro.request.formData();
   username = String(form.get("username") ?? "");
   const result = await login(username, String(form.get("password") ?? ""));

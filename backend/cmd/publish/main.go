@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -63,7 +64,7 @@ func main() {
 		if *dryRun || *purgeOnly || flag.NArg() > 0 {
 			err = errors.New("--pull takes a slug and no post files, --dry-run or --purge-only")
 		} else {
-			err = runPull(*env, *pull, *outDir)
+			err = runPull(*env, *pull, *outDir, *force)
 		}
 	case *purgeOnly:
 		err = runPurgeOnly(*env, *dryRun, flag.Args())
@@ -263,7 +264,9 @@ func load(path string) (post, error) {
 // images in outDir/images/, so a post edited in the browser can be committed
 // to git. Image names drop their content hash, so republishing the file
 // uploads nothing new; a name already taken by a different file keeps it.
-func runPull(env, slug, outDir string) error {
+// A different post file already there is kept unless force: it may hold
+// edits that were never published.
+func runPull(env, slug, outDir string, force bool) error {
 	files, ok := envFiles[env]
 	if !ok {
 		return fmt.Errorf("unknown --env %q (want staging or production)", env)
@@ -294,6 +297,11 @@ func runPull(env, slug, outDir string) error {
 		return err
 	}
 
+	file := filepath.Join(outDir, slug+".md")
+	if err := checkOverwrite(file, force); err != nil {
+		return err
+	}
+
 	body := got.Body
 	imgDir := filepath.Join(outDir, "images")
 	for _, img := range got.Images {
@@ -307,12 +315,33 @@ func runPull(env, slug, outDir string) error {
 	if err != nil {
 		return err
 	}
-	file := filepath.Join(outDir, slug+".md")
 	if err := os.WriteFile(file, out, 0o644); err != nil {
 		return err
 	}
 	fmt.Printf("pulled    %-40s revision %d, %d image(s) → %s\n", slug, got.Meta.Revision, len(got.Images), file)
 	return nil
+}
+
+// checkOverwrite refuses to replace a post file that isn't committed as is:
+// it may hold the only copy of unpublished edits. Without git to ask, any
+// existing file is refused. force skips the check.
+func checkOverwrite(file string, force bool) error {
+	if force {
+		return nil
+	}
+	if _, err := os.Stat(file); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	dir, name := filepath.Split(file)
+	if dir == "" {
+		dir = "."
+	}
+	cmd := exec.Command("git", "status", "--porcelain", "--", name)
+	cmd.Dir = dir
+	if out, err := cmd.Output(); err == nil && len(bytes.TrimSpace(out)) == 0 {
+		return nil // tracked and unchanged: git has it
+	}
+	return fmt.Errorf("%s has changes git doesn't have; commit or move them first, or pass --force to replace the file", file)
 }
 
 // localName writes an image into dir and returns the name it got.

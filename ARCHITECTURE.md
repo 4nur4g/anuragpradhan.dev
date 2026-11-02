@@ -478,7 +478,7 @@ cache for any request carrying the `admin_session` cookie. And the site's middle
 response to a signed-in admin `private, no-store` and removes the edge headers, even on routes
 that opted in. So an admin sees drafts and edit controls fresh, from the origin, and those pages
 can't land in a cache that serves readers. Login and logout also send `Clear-Site-Data: "cache"`,
-so the browser drops its minute-long public copies. A Cloudflare rate limit (20 requests per
+so the browser drops its minute-long public copies. A Cloudflare rate limit (50 requests per
 10 s per IP) covers `/login` and `/admin`.
 
 A post dated in the future goes live at midnight `SITE_TIMEZONE` with no publish to purge the

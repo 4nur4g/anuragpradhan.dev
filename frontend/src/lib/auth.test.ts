@@ -39,6 +39,19 @@ test("sameString", () => {
   assert.equal(sameString("anurag", "anura"), false);
 });
 
+test("a burst of attempts recorded up front locks the rest out", () => {
+  // admin.ts records each attempt before the slow password check.
+  const l = new Lockout(3, 1000);
+  let admitted = 0;
+  for (let i = 0; i < 50; i++) {
+    if (l.lockedFor(5) === 0) {
+      admitted++;
+      l.fail(5);
+    }
+  }
+  assert.equal(admitted, 3);
+});
+
 test("logins lock after too many failures, then unlock", () => {
   const l = new Lockout(3, 1000);
   for (let t = 0; t < 3; t++) {

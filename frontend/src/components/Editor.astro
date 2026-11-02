@@ -29,6 +29,7 @@ const published = values.status === "published";
   {message && <p class="form-ok" role="status">{message}</p>}
   <p class="form-ok" role="status" data-restore hidden>
     Unsaved changes from <span data-restore-when></span> are in this browser.
+    <strong data-restore-stale hidden></strong>
     <button class="button" type="button" data-restore-yes>Restore</button>
     <button class="button" type="button" data-restore-no>Discard</button>
   </p>
@@ -195,6 +196,14 @@ const published = values.status === "published";
     if (stored && fingerprint(stored.fields) !== saved) {
       const banner = $<HTMLElement>("[data-restore]");
       $<HTMLElement>("[data-restore-when]").textContent = new Date(stored.at).toLocaleString();
+      // Written against an older revision: restoring and saving would quietly
+      // replace whatever was saved since, so say so before it happens.
+      const now = Number(input("revision").value) || 0;
+      if (!isNew && stored.fields.revision !== now) {
+        const stale = $<HTMLElement>("[data-restore-stale]");
+        stale.textContent = `They were written against revision ${stored.fields.revision}, and the post has since been saved as revision ${now}: restoring and saving replaces those changes.`;
+        stale.hidden = false;
+      }
       banner.hidden = false;
       on($("[data-restore-yes]"), "click", () => { write(stored.fields); banner.hidden = true; say("Restored · not saved yet"); });
       on($("[data-restore-no]"), "click", () => { localStorage.removeItem(key); banner.hidden = true; });

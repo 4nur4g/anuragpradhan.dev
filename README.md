@@ -68,6 +68,9 @@ cd backend
 go run ./cmd/publish --env production --pull my-post   # writes ../posts/my-post.md and its images
 ```
 
+It won't replace a `posts/my-post.md` that has changes git doesn't have, since those may be
+unpublished edits. Commit or move them first, or pass `--force`.
+
 ## Write and publish a post as a file
 
 ```sh
