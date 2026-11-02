@@ -1,0 +1,31 @@
+---
+import Editor from "../../../components/Editor.astro";
+import Base from "../../../layouts/Base.astro";
+import { getAny } from "../../../lib/api";
+import { submitEditor, valuesFromPost, type EditorValues } from "../../../lib/editor";
+
+const slug = Astro.params.slug ?? "";
+let values: EditorValues | undefined;
+let error: string | undefined;
+
+if (Astro.request.method === "POST") {
+  const outcome = await submitEditor(await Astro.request.formData());
+  if ("redirect" in outcome) return Astro.redirect(outcome.redirect, 303);
+  ({ values, error } = outcome);
+  Astro.response.status = outcome.status;
+} else {
+  const post = await getAny(slug);
+  if (!post) return Astro.rewrite("/404");
+  values = valuesFromPost(post);
+}
+
+const saved = Astro.url.searchParams.get("saved");
+const warning = Astro.url.searchParams.get("warning");
+const message = saved ? `Saved · revision ${saved}` : undefined;
+---
+
+<Base title={`Edit: ${values.title || slug}`}>
+  <section class="wrap">
+    <Editor values={values} isNew={false} error={error ?? warning ?? undefined} message={message} />
+  </section>
+</Base>

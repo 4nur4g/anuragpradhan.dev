@@ -1,0 +1,20 @@
+---
+import Editor from "../../components/Editor.astro";
+import Base from "../../layouts/Base.astro";
+import { emptyValues, submitEditor, type EditorValues } from "../../lib/editor";
+
+let values: EditorValues = emptyValues;
+let error: string | undefined;
+if (Astro.request.method === "POST") {
+  const outcome = await submitEditor(await Astro.request.formData());
+  if ("redirect" in outcome) return Astro.redirect(outcome.redirect, 303);
+  ({ values, error } = outcome);
+  Astro.response.status = outcome.status;
+}
+---
+
+<Base title="New post">
+  <section class="wrap">
+    <Editor values={values} isNew error={error} />
+  </section>
+</Base>

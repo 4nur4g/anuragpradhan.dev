@@ -1,0 +1,346 @@
+---
+// The post editor. A plain form that saves without JavaScript; the script
+// below adds saving in place (Cmd+S), preview, image upload by paste, drop or
+// picker, autosave to this browser, and a warning before leaving unsaved
+// work. It's bundled only into the editor pages.
+import type { EditorValues } from "../lib/editor";
+
+interface Props {
+  values: EditorValues;
+  /** True until the post's first save; the slug is fixed after that. */
+  isNew: boolean;
+  error?: string;
+  message?: string;
+}
+
+const { values, isNew, error, message } = Astro.props;
+const published = values.status === "published";
+---
+
+<form
+  class="admin-form editor"
+  method="post"
+  data-editor
+  data-new={isNew ? "true" : "false"}
+  data-post-status={values.status}
+  data-astro-reload
+>
+  {error && <p class="form-error" role="alert" data-editor-error>{error}</p>}
+  {message && <p class="form-ok" role="status">{message}</p>}
+  <p class="form-ok" role="status" data-restore hidden>
+    Unsaved changes from <span data-restore-when></span> are in this browser.
+    <button class="button" type="button" data-restore-yes>Restore</button>
+    <button class="button" type="button" data-restore-no>Discard</button>
+  </p>
+
+  <div class="editor-grid">
+    <label class="wide">
+      <span>Title</span>
+      <input name="title" required value={values.title} autocomplete="off" />
+    </label>
+    <label>
+      <span>Slug</span>
+      <input
+        name="slug"
+        required
+        pattern="[a-z0-9]+(-[a-z0-9]+)*"
+        title="Lowercase words joined by hyphens"
+        value={values.slug}
+        readonly={!isNew}
+        autocomplete="off"
+      />
+      <span class="hint">{isNew ? "The address: /blog/<slug>. Fixed after the first save." : `/blog/${values.slug}`}</span>
+    </label>
+    <label>
+      <span>Date</span>
+      <input name="published_at" type="date" value={values.published_at} />
+      <span class="hint">On your calendar; goes live at midnight.</span>
+    </label>
+    <label class="wide">
+      <span>Description</span>
+      <input name="description" value={values.description} autocomplete="off" />
+    </label>
+    <label class="wide">
+      <span>Tags</span>
+      <input name="tags" value={values.tags} placeholder="go, infra" autocomplete="off" />
+    </label>
+  </div>
+
+  <div>
+    <div class="editor-tabs" role="tablist">
+      <button type="button" role="tab" aria-selected="true" data-tab="write">write</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="preview">preview</button>
+      <span class="tools">
+        <button class="button" type="button" data-pick-image>add image</button>
+        <input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" multiple hidden data-image-input />
+      </span>
+    </div>
+    <textarea class="editor-body" name="markdown" spellcheck="true" aria-label="Post body (markdown)" data-body>{values.markdown}</textarea>
+    <div class="editor-preview" hidden data-preview>
+      <div class="prose" data-preview-html></div>
+    </div>
+  </div>
+
+  <input type="hidden" name="revision" value={values.revision} />
+
+  <div class="editor-actions">
+    <span class="status" aria-live="polite" data-status>
+      {isNew ? "New post" : `${published ? "Published" : "Draft"} · revision ${values.revision}`}
+    </span>
+    {!isNew && (
+      <a class="button" href={`/blog/${values.slug}`} data-astro-reload>view</a>
+    )}
+    {published ? (
+      <>
+        <button class="button" type="submit" name="status" value="draft">unpublish</button>
+        <button class="button primary" type="submit" name="status" value="published">update</button>
+      </>
+    ) : (
+      <>
+        <button class="button" type="submit" name="status" value="draft">save draft</button>
+        <button class="button primary" type="submit" name="status" value="published">publish</button>
+      </>
+    )}
+  </div>
+</form>
+
+<script>
+  // Runs on every page load (ClientRouter keeps one module instance), and
+  // binds only where an editor is on the page.
+  type Fields = {
+    slug: string; title: string; description: string; tags: string;
+    status: string; published_at: string; markdown: string; revision: number;
+  };
+
+  let unbind: (() => void) | undefined;
+
+  document.addEventListener("astro:page-load", () => {
+    unbind?.();
+    unbind = undefined;
+    const form = document.querySelector<HTMLFormElement>("form[data-editor]");
+    if (form) unbind = bind(form);
+  });
+
+  function bind(form: HTMLFormElement): () => void {
+    const $ = <T extends Element>(sel: string) => form.querySelector<T>(sel)!;
+    const input = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+    const body = $<HTMLTextAreaElement>("[data-body]");
+    const statusEl = $<HTMLElement>("[data-status]");
+    const isNew = form.dataset.new === "true";
+    const cleanups: (() => void)[] = [];
+    const on = <K extends keyof HTMLElementEventMap>(el: EventTarget, type: K | string, fn: (e: any) => void, opts?: AddEventListenerOptions) => {
+      el.addEventListener(type, fn, opts);
+      cleanups.push(() => el.removeEventListener(type, fn, opts));
+    };
+
+    const read = (): Fields => ({
+      slug: input("slug").value.trim(),
+      title: input("title").value,
+      description: input("description").value,
+      tags: input("tags").value,
+      status: currentStatus,
+      published_at: input("published_at").value,
+      markdown: body.value,
+      revision: Number(input("revision").value) || 0,
+    });
+    const write = (f: Partial<Fields>) => {
+      for (const k of ["title", "description", "tags", "published_at"] as const) if (f[k] !== undefined) input(k).value = f[k]!;
+      if (f.slug !== undefined && isNew) input("slug").value = f.slug;
+      if (f.markdown !== undefined) body.value = f.markdown;
+    };
+    const fingerprint = (f: Fields) => JSON.stringify({ ...f, revision: 0, status: "" });
+
+    const currentStatus = form.dataset.postStatus === "published" ? "published" : "draft";
+    let saved = fingerprint(read());
+    const dirty = () => fingerprint(read()) !== saved;
+    const say = (text: string) => { statusEl.textContent = text; };
+    const showError = (text: string | null) => {
+      let el = form.querySelector<HTMLElement>("[data-editor-error]");
+      if (!text) { el?.remove(); return; }
+      if (!el) {
+        el = document.createElement("p");
+        el.className = "form-error";
+        el.setAttribute("role", "alert");
+        el.dataset.editorError = "";
+        form.prepend(el);
+      }
+      el.textContent = text;
+    };
+
+    // A new post's date defaults to today on this computer's calendar.
+    if (isNew && !input("published_at").value) {
+      const d = new Date();
+      input("published_at").value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      saved = fingerprint(read());
+    }
+
+    // ---- slug: follows the title until edited by hand or images use it
+    let slugTouched = !isNew || input("slug").value !== "";
+    const slugify = (s: string) =>
+      s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+    on(input("title"), "input", () => { if (!slugTouched) input("slug").value = slugify(input("title").value); });
+    on(input("slug"), "input", () => { slugTouched = true; });
+    const lockSlug = () => {
+      if (!isNew) return;
+      slugTouched = true;
+      input("slug").readOnly = true;
+      input("slug").nextElementSibling!.textContent = "Fixed: images are stored under it.";
+    };
+
+    // ---- autosave to this browser, offered back on the next visit
+    const key = `editor:${isNew ? "new" : input("slug").value}`;
+    const stored = (() => { try { return JSON.parse(localStorage.getItem(key) ?? "null"); } catch { return null; } })() as
+      | { fields: Fields; at: number }
+      | null;
+    if (stored && fingerprint(stored.fields) !== saved) {
+      const banner = $<HTMLElement>("[data-restore]");
+      $<HTMLElement>("[data-restore-when]").textContent = new Date(stored.at).toLocaleString();
+      banner.hidden = false;
+      on($("[data-restore-yes]"), "click", () => { write(stored.fields); banner.hidden = true; say("Restored · not saved yet"); });
+      on($("[data-restore-no]"), "click", () => { localStorage.removeItem(key); banner.hidden = true; });
+    }
+    const timer = setInterval(() => {
+      if (!dirty()) return;
+      try { localStorage.setItem(key, JSON.stringify({ fields: read(), at: Date.now() })); } catch {}
+    }, 3000);
+    cleanups.push(() => clearInterval(timer));
+    on(form, "input", () => { if (dirty()) say("Unsaved changes"); });
+
+    // ---- saving in place
+    let saving = false;
+    async function save(status: string) {
+      if (saving) return;
+      if (!form.reportValidity()) return;
+      saving = true;
+      showError(null);
+      say("Saving…");
+      const f = { ...read(), status };
+      try {
+        const res = await fetch(`/admin/save/${encodeURIComponent(f.slug)}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(f),
+        });
+        const out = await res.json().catch(() => ({ error: `Save failed (${res.status}).` }));
+        if (!res.ok) {
+          showError(out.error ?? `Save failed (${res.status}).`);
+          say(res.status === 409 ? "Not saved: changed elsewhere" : "Not saved");
+          return;
+        }
+        try { localStorage.removeItem(key); } catch {}
+        if (isNew || status !== currentStatus) {
+          // New URL, or new buttons: load the saved post afresh.
+          saved = fingerprint(read());
+          location.assign(`/admin/edit/${f.slug}?saved=${out.revision}${out.warning ? `&warning=${encodeURIComponent(out.warning)}` : ""}`);
+          return;
+        }
+        input("revision").value = String(out.revision);
+        saved = fingerprint(read());
+        say(`${status === "published" ? "Published" : "Draft"} · saved · revision ${out.revision}`);
+        if (out.warning) showError(out.warning);
+      } catch {
+        showError("Couldn't reach the server. Your text is still here and in this browser.");
+        say("Not saved");
+      } finally {
+        saving = false;
+      }
+    }
+    on(form, "submit", (e: SubmitEvent) => {
+      e.preventDefault();
+      const button = e.submitter as HTMLButtonElement | null;
+      save(button?.value === "published" ? "published" : "draft");
+    });
+    on(document, "keydown", (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        save(currentStatus);
+      }
+    });
+
+    // ---- leaving with unsaved work
+    on(window, "beforeunload", (e: BeforeUnloadEvent) => { if (dirty() && !saving) e.preventDefault(); });
+    // Client-side navigation doesn't fire beforeunload.
+    on(document, "click", (e: MouseEvent) => {
+      const a = (e.target as Element).closest?.("a[href]");
+      if (a && dirty() && !confirm("Leave without saving? Your changes stay in this browser.")) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    }, { capture: true });
+
+    // ---- preview, rendered by the API exactly as the post page is
+    const preview = $<HTMLElement>("[data-preview]");
+    const previewHtml = $<HTMLElement>("[data-preview-html]");
+    form.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((tab) =>
+      on(tab, "click", async () => {
+        const showPreview = tab.dataset.tab === "preview";
+        form.querySelectorAll("[data-tab]").forEach((t) => t.setAttribute("aria-selected", String(t === tab)));
+        body.hidden = showPreview;
+        preview.hidden = !showPreview;
+        if (!showPreview) return body.focus();
+        previewHtml.textContent = "Rendering…";
+        try {
+          const res = await fetch("/admin/preview", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ slug: read().slug, markdown: body.value }),
+          });
+          const out = await res.json();
+          // The API's renderer drops raw HTML from markdown, as on the live page.
+          if (res.ok) previewHtml.innerHTML = out.html;
+          else previewHtml.textContent = out.error ?? "Couldn't render.";
+        } catch {
+          previewHtml.textContent = "Couldn't reach the server.";
+        }
+      }),
+    );
+
+    // ---- images: picker, paste, drop
+    const insert = (text: string) => {
+      const { selectionStart: s, selectionEnd: e, value } = body;
+      const before = value.slice(0, s);
+      const pad = before && !before.endsWith("\n\n") ? (before.endsWith("\n") ? "\n" : "\n\n") : "";
+      body.setRangeText(pad + text + "\n", s, e, "end");
+      body.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    async function upload(files: File[]) {
+      const slug = read().slug;
+      if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) {
+        showError("Give the post a slug before adding images: they're stored under it.");
+        return;
+      }
+      lockSlug();
+      for (const file of files) {
+        say(`Uploading ${file.name || "image"}…`);
+        const data = new FormData();
+        data.set("file", file, file.name || "image.png");
+        try {
+          const res = await fetch(`/admin/upload/${encodeURIComponent(slug)}`, { method: "POST", body: data });
+          const out = await res.json().catch(() => ({ error: `Upload failed (${res.status}).` }));
+          if (!res.ok) { showError(out.error); say("Upload failed"); continue; }
+          const alt = (file.name || "").replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim();
+          insert(`![${alt}](${out.ref})`);
+          say("Image added · unsaved");
+        } catch {
+          showError("Couldn't reach the server to upload.");
+        }
+      }
+    }
+    const picker = $<HTMLInputElement>("[data-image-input]");
+    on($("[data-pick-image]"), "click", () => picker.click());
+    on(picker, "change", () => { upload([...(picker.files ?? [])]); picker.value = ""; });
+    on(body, "paste", (e: ClipboardEvent) => {
+      const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/"));
+      if (files.length) { e.preventDefault(); upload(files); }
+    });
+    on(body, "dragover", (e: DragEvent) => { e.preventDefault(); body.classList.add("dragging"); });
+    on(body, "dragleave", () => body.classList.remove("dragging"));
+    on(body, "drop", (e: DragEvent) => {
+      body.classList.remove("dragging");
+      const files = [...(e.dataTransfer?.files ?? [])].filter((f) => f.type.startsWith("image/"));
+      if (files.length) { e.preventDefault(); upload(files); }
+    });
+
+    return () => cleanups.forEach((c) => c());
+  }
+</script>

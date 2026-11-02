@@ -1,0 +1,36 @@
+---
+// Every post, drafts and scheduled ones included. Admin only (src/middleware.ts).
+import Base from "../../layouts/Base.astro";
+import { formatDate, listAll, visibility } from "../../lib/api";
+
+const posts = await listAll();
+---
+
+<Base title="All posts">
+  <section class="hero wrap">
+    <div class="admin-row">
+      <h1 style="margin-right: auto">All posts</h1>
+      <a class="button primary" href="/admin/new">new post</a>
+    </div>
+    {posts.length === 0 ? <p class="subdued">Nothing yet.</p> : (
+      <table class="admin-table">
+        <thead>
+          <tr><th>Title</th><th>Date</th><th>Edited</th><th></th></tr>
+        </thead>
+        <tbody>
+          {posts.map((p) => (
+            <tr>
+              <td>
+                <a href={`/blog/${p.slug}`}>{p.title}</a>
+                {visibility(p) !== "live" && <span class="status-tag" data-status={visibility(p)}>{visibility(p)}</span>}
+              </td>
+              <td class="mono">{p.published_at ? formatDate(p.published_at) : "undated"}</td>
+              <td class="mono" title={`revision ${p.revision}`}>{formatDate(p.updated_at)} · {p.edited_via}</td>
+              <td class="mono"><a class="edit-link" href={`/admin/edit/${p.slug}`}>edit</a></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    )}
+  </section>
+</Base>
