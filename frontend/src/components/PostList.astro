@@ -1,23 +1,40 @@
 ---
-import { formatDate, isoDate, type Post } from "../lib/api";
+import { formatDate, isoDate, visibility, type AdminPost, type Post } from "../lib/api";
 
 interface Props {
-  posts: Post[];
+  posts: (Post | AdminPost)[];
+  /** Admin mode: drafts and scheduled posts are labelled, and every row gets an edit link. */
+  admin?: boolean;
 }
 
-const { posts } = Astro.props;
+const { posts, admin = false } = Astro.props;
 ---
 
 <ul class="post-list">
-  {posts.map((post) => (
-    <li>
+  {posts.map((post) => {
+    const item = (
       <a class="post-item" href={`/blog/${post.slug}`}>
-        <time datetime={isoDate(post.published_at)}>{formatDate(post.published_at)}</time>
+        {post.published_at
+          ? <time datetime={isoDate(post.published_at)}>{formatDate(post.published_at)}</time>
+          : <time>undated</time>}
         <span>
           <span class="title">{post.title}</span>
+          {admin && "status" in post && visibility(post) !== "live" && (
+            <span class="status-tag" data-status={visibility(post)}>{visibility(post)}</span>
+          )}
           {post.description && <span class="excerpt">{post.description}</span>}
         </span>
       </a>
-    </li>
-  ))}
+    );
+    return (
+      <li>
+        {admin ? (
+          <div class="admin-row">
+            {item}
+            <a class="edit-link" href={`/admin/edit/${post.slug}`}>edit</a>
+          </div>
+        ) : item}
+      </li>
+    );
+  })}
 </ul>

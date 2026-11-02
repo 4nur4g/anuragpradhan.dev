@@ -1,6 +1,6 @@
 // Server-side client for the Go API. Only ever runs inside Astro's server —
 // on Railway the API is on the private network and unreachable from browsers.
-import { API_URL } from "astro:env/server";
+import { ADMIN_API_TOKEN, API_URL } from "astro:env/server";
 
 export interface Post {
   slug: string;
@@ -34,6 +34,104 @@ export async function listPosts(): Promise<Post[]> {
 
 export async function getPost(slug: string): Promise<PostWithContent | undefined> {
   return get<PostWithContent>(`/api/posts/${encodeURIComponent(slug)}`);
+}
+
+// ------------------------------------------------------------------- admin
+// The editor's routes on the API (backend/internal/api/admin.go). Callers
+// must already have checked locals.admin; the token proves to the API that
+// the request comes from this server.
+
+export interface AdminPost extends Omit<Post, "published_at"> {
+  /** null for an undated draft. */
+  published_at: string | null;
+  status: "draft" | "published";
+  revision: number;
+  edited_via: "cli" | "web";
+}
+
+export interface AdminPostWithBody extends AdminPost {
+  markdown: string;
+  content_html?: string;
+}
+
+/** "draft", "scheduled" (published but dated in the future), or "live". */
+export function visibility(p: AdminPost): "draft" | "scheduled" | "live" {
+  if (p.status === "draft") return "draft";
+  // Dates are midnight UTC on the author's calendar; close enough for a label.
+  return p.published_at && new Date(p.published_at).getTime() > Date.now() ? "scheduled" : "live";
+}
+
+function adminFetch(path: string, init: RequestInit = {}, timeout = 15_000): Promise<Response> {
+  const headers = new Headers(init.headers);
+  headers.set("X-Admin-Token", ADMIN_API_TOKEN ?? "");
+  headers.set("accept", "application/json");
+  return fetch(new URL(path, API_URL), { ...init, headers, signal: AbortSignal.timeout(timeout) });
+}
+
+async function adminJSON<T>(path: string): Promise<T | undefined> {
+  const res = await adminFetch(path);
+  if (res.status === 404) return undefined;
+  if (!res.ok) throw new Error(`API ${path} → ${res.status}`);
+  return (await res.json()) as T;
+}
+
+export async function listAll(): Promise<AdminPost[]> {
+  return (await adminJSON<AdminPost[]>("/admin/api/posts")) ?? [];
+}
+
+export function getAny(slug: string, opts: { html?: boolean } = {}): Promise<AdminPostWithBody | undefined> {
+  return adminJSON<AdminPostWithBody>(`/admin/api/posts/${encodeURIComponent(slug)}${opts.html ? "?html=1" : ""}`);
+}
+
+export interface SaveInput {
+  title: string;
+  description: string;
+  tags: string[];
+  status: string;
+  /** YYYY-MM-DD, or "". */
+  published_at: string;
+  markdown: string;
+  /** The revision the editor loaded; 0 for a new post. */
+  revision: number;
+}
+
+/** The API's answer, passed through: { revision, warning? } or { error, revision? }. */
+export interface ApiResult {
+  status: number;
+  body: { revision?: number; warning?: string; error?: string; ref?: string; html?: string };
+}
+
+async function result(res: Response): Promise<ApiResult> {
+  const body = await res.json().catch(() => ({ error: `The API answered ${res.status}.` }));
+  return { status: res.status, body };
+}
+
+export async function savePost(slug: string, input: SaveInput): Promise<ApiResult> {
+  return result(
+    await adminFetch(`/admin/api/posts/${encodeURIComponent(slug)}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+  );
+}
+
+export async function previewPost(slug: string, markdown: string): Promise<ApiResult> {
+  return result(
+    await adminFetch("/admin/api/preview", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ slug, markdown }),
+    }),
+  );
+}
+
+export async function uploadImage(slug: string, file: File): Promise<ApiResult> {
+  const form = new FormData();
+  form.set("file", file, file.name);
+  return result(
+    await adminFetch(`/admin/api/posts/${encodeURIComponent(slug)}/images`, { method: "POST", body: form }, 60_000),
+  );
 }
 
 // Dates are formatted in UTC: a post dated 2026-10-01 is midnight UTC, and

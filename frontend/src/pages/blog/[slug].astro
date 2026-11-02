@@ -2,10 +2,20 @@
 import NotFound from "../../components/NotFound.astro";
 import Base from "../../layouts/Base.astro";
 import { SITE_URL } from "astro:env/server";
-import { formatDateLong, getPost, isoDate, listPosts } from "../../lib/api";
+import { formatDateLong, getAny, getPost, isoDate, listPosts, visibility, type PostWithContent } from "../../lib/api";
 
 const slug = Astro.params.slug ?? "";
-const [post, posts] = await Promise.all([getPost(slug), listPosts()]);
+const admin = Astro.locals.admin;
+
+// An admin can open drafts and scheduled posts too. Older/newer links still
+// follow the public list.
+const [found, posts] = await Promise.all([admin ? getAny(slug, { html: true }) : getPost(slug), listPosts()]);
+const notice = found && "status" in found && visibility(found) !== "live" ? visibility(found) : undefined;
+const post = found && ({
+  ...found,
+  published_at: found.published_at ?? new Date().toISOString(),
+  content_html: found.content_html ?? "",
+} as PostWithContent);
 if (!post) Astro.response.status = 404;
 
 // The list is newest first, so the next entry is the older post.
@@ -36,6 +46,12 @@ const postLd = post && {
     jsonLd={postLd}
   >
     <article class="article wrap">
+      {admin && (
+        <p class="admin-notice">
+          <span>{notice === "draft" ? "Draft: only you can see this." : notice === "scheduled" ? "Scheduled: not public until its date." : "Live."}</span>
+          <a class="edit-link" href={`/admin/edit/${post.slug}`}>edit</a>
+        </p>
+      )}
       <header class="article-head">
         <div class="article-meta">
           <time datetime={isoDate(post.published_at)}>{formatDateLong(post.published_at)}</time>

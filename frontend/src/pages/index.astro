@@ -2,11 +2,13 @@
 import ContactIcon from "../components/ContactIcon.astro";
 import PostList from "../components/PostList.astro";
 import Base from "../layouts/Base.astro";
-import { listPosts } from "../lib/api";
+import { listAll, listPosts } from "../lib/api";
 import { resume } from "../lib/resume";
 import { SITE_URL } from "astro:env/server";
 
-const posts = await listPosts();
+// An admin also sees drafts and scheduled posts, each with an edit link.
+const admin = Astro.locals.admin;
+const posts = admin ? await listAll() : await listPosts();
 
 // Who the site is about, for search engines. sameAs mirrors the rel="me" links.
 const person = {
@@ -52,7 +54,7 @@ const person = {
     {/* No visible heading: the list sits right under the intro's bottom rule.
         Screen readers still get one. */}
     <h2 class="visually-hidden">Writing</h2>
-    {posts.length > 0 ? <PostList posts={posts} /> : <p class="empty">Nothing published yet.</p>}
+    {posts.length > 0 ? <PostList posts={posts} admin={admin} /> : <p class="empty">Nothing published yet.</p>}
   </section>
 </Base>
 

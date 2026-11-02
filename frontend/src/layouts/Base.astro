@@ -2,6 +2,7 @@
 import { Font } from "astro:assets";
 import { CF_BEACON_TOKEN, SITE_URL } from "astro:env/server";
 import { ClientRouter } from "astro:transitions";
+import AdminStyles from "../components/AdminStyles.astro";
 import { cacheAtEdge, PAGE } from "../lib/cache";
 import "../styles/global.css";
 import "../styles/code.css";
@@ -15,6 +16,8 @@ interface Props {
   image?: string;
   /** schema.org data for search engines (Person, BlogPosting). */
   jsonLd?: Record<string, unknown>;
+  /** Load the admin styles without an admin session (the login page). */
+  adminStyles?: boolean;
 }
 
 const SITE_NAME = "Anurag Pradhan";
@@ -24,7 +27,9 @@ const {
   article,
   image,
   jsonLd,
+  adminStyles,
 } = Astro.props;
+const admin = Astro.locals.admin;
 
 const fullTitle = title ? `${title} — ${SITE_NAME}` : SITE_NAME;
 const canonical = new URL(Astro.url.pathname, SITE_URL).href;
@@ -34,6 +39,7 @@ const current = (href: string) => (href === "/" ? path === "/" : path.startsWith
 
 // Cloudflare keeps pages for an hour; publishing and deploying purge them.
 // Browsers keep them for a minute, since nothing can purge a browser.
+// An admin's copy is made private by src/middleware.ts.
 cacheAtEdge(Astro.response.headers, PAGE);
 ---
 
@@ -91,6 +97,8 @@ cacheAtEdge(Astro.response.headers, PAGE);
 
     <ClientRouter fallback="swap" />
 
+    {(admin || adminStyles) && <AdminStyles />}
+
     {CF_BEACON_TOKEN && (
       <script
         is:inline
@@ -118,6 +126,21 @@ cacheAtEdge(Astro.response.headers, PAGE);
         </nav>
       </div>
     </header>
+
+    {/* Outside the persisted header, so logging out removes it. Log out is a
+        POST: links are prefetched on hover. */}
+    {admin && (
+      <div class="admin-bar">
+        <div class="wrap">
+          <span class="label">admin</span>
+          <a href="/admin/new">new post</a>
+          <a href="/admin">all posts</a>
+          <form method="post" action="/logout" data-astro-reload>
+            <button type="submit">log out</button>
+          </form>
+        </div>
+      </div>
+    )}
 
     <main id="content" transition:animate="fade">
       <slot />

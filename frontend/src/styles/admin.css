@@ -1,0 +1,193 @@
+/* Admin mode only: the admin bar, draft markers, the login form and the
+   editor. Inlined by components/AdminStyles.astro into pages rendered for an
+   admin (and /login), so readers never download any of it. Uses the site's
+   tokens from global.css. */
+
+/* ------------------------------------------------------------- admin bar */
+.admin-bar {
+  border-bottom: 1px solid var(--rule);
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.admin-bar .wrap {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 36px;
+}
+.admin-bar .label { margin-right: auto; }
+.admin-bar a,
+.admin-bar button {
+  color: var(--fg-muted);
+  text-decoration: none;
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.admin-bar a:hover,
+.admin-bar button:hover { color: var(--fg); }
+.admin-bar form { margin: 0; }
+
+/* -------------------------------------------------- markers and controls */
+.status-tag {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+  border: 1px solid var(--rule);
+  padding: 0 5px;
+  margin-left: 8px;
+  vertical-align: 2px;
+}
+.status-tag[data-status="draft"] { color: #b45309; border-color: color-mix(in srgb, #b45309 40%, transparent); }
+.status-tag[data-status="scheduled"] { color: var(--link); border-color: color-mix(in srgb, var(--link) 40%, transparent); }
+
+.admin-row { display: flex; align-items: baseline; gap: 12px; }
+.admin-row .post-item { flex: 1; }
+.edit-link {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--fg-faint);
+  text-decoration: none;
+}
+.edit-link:hover { color: var(--link); }
+
+.admin-notice {
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  padding: 10px 14px;
+  margin-bottom: 24px;
+  font-size: 14px;
+  color: var(--fg-muted);
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--rule);
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 6px 12px;
+  cursor: pointer;
+  text-decoration: none;
+}
+.button:hover { border-color: var(--fg-faint); text-decoration: none; color: var(--fg); }
+.button.primary { background: var(--fg-heading); color: var(--bg); border-color: var(--fg-heading); }
+.button.primary:hover { opacity: 0.85; color: var(--bg); }
+.button:disabled { opacity: 0.5; cursor: progress; }
+
+/* ----------------------------------------------------------------- forms */
+.admin-form { display: grid; gap: 16px; }
+.login-form { max-width: 320px; margin-top: 24px; }
+.admin-form label { display: grid; gap: 6px; }
+.admin-form label > span {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+}
+.admin-form input,
+.admin-form select,
+.admin-form textarea {
+  font: inherit;
+  font-size: 15px;
+  color: var(--fg);
+  background: var(--bg-elevated);
+  border: 1px solid var(--hairline);
+  padding: 8px 10px;
+  border-radius: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+.admin-form input:focus,
+.admin-form select:focus,
+.admin-form textarea:focus { outline: 2px solid var(--link); outline-offset: -1px; }
+.admin-form input:read-only { color: var(--fg-muted); background: var(--surface); }
+.admin-form .hint { font-size: 12px; color: var(--fg-faint); }
+
+.form-error,
+.form-ok {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 14px;
+  border: 1px solid;
+}
+.form-error { color: #b91c1c; border-color: color-mix(in srgb, #b91c1c 40%, transparent); }
+.form-ok { color: #15803d; border-color: color-mix(in srgb, #15803d 40%, transparent); }
+.dark .form-error { color: #f87171; }
+.dark .form-ok { color: #4ade80; }
+
+/* ---------------------------------------------------------------- editor */
+.editor { padding-top: 32px; padding-bottom: 64px; }
+.editor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.editor-grid .wide { grid-column: 1 / -1; }
+@media (max-width: 640px) { .editor-grid { grid-template-columns: 1fr; } }
+
+.editor-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); }
+.editor-tabs button {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  background: none;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  padding: 6px 12px;
+  color: var(--fg-muted);
+  cursor: pointer;
+  margin-bottom: -1px;
+}
+.editor-tabs button[aria-selected="true"] { color: var(--fg); border-color: var(--rule); background: var(--bg); }
+.editor-tabs .tools { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+
+.editor-body {
+  font-family: var(--font-mono) !important;
+  font-size: 14px !important;
+  line-height: 1.6;
+  min-height: 60vh;
+  resize: vertical;
+  tab-size: 2;
+}
+.editor-body.dragging { outline: 2px dashed var(--link); }
+.editor-preview {
+  min-height: 60vh;
+  border: 1px solid var(--hairline);
+  padding: 8px 24px 24px;
+}
+
+.editor-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  background: var(--bg);
+  border-top: 1px solid var(--rule);
+}
+.editor-actions .status { margin-right: auto; font-size: 13px; color: var(--fg-faint); }
+
+/* -------------------------------------------------------------- post table */
+.admin-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 24px; }
+.admin-table th {
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+  padding: 6px 8px 6px 0;
+}
+.admin-table td { padding: 10px 8px 10px 0; border-top: 1px solid var(--rule); vertical-align: baseline; }
+.admin-table .mono { font-family: var(--font-mono); font-size: 12px; color: var(--fg-muted); white-space: nowrap; }

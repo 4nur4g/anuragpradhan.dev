@@ -1,0 +1,8 @@
+---
+// Admin styles, inlined only into pages rendered for an admin (and /login).
+// Readers never download them: a stylesheet import would put them in every
+// page's CSS bundle.
+import css from "../styles/admin.css?raw";
+---
+
+<style is:inline set:html={css} />
