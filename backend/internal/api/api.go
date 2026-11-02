@@ -1,5 +1,6 @@
-// Package api serves post metadata and rendered post HTML. It is read-only:
-// all writes come from the publisher CLI.
+// Package api serves post metadata and rendered post HTML. Its public routes
+// are read-only; writes come from the publisher CLI or, when enabled, the
+// admin routes behind the site's editor (admin.go).
 package api
 
 import (
@@ -39,6 +40,7 @@ type Server struct {
 	bucket   Bucket
 	renderer *render.Renderer
 	cache    htmlCache
+	admin    *admin // nil unless EnableAdmin was called
 }
 
 // New builds a Server.
@@ -57,6 +59,9 @@ func (s *Server) Handler() http.Handler {
 	// Serves post images from the bucket, for the site's /assets route to
 	// relay. Browsers never call this directly; production pages use the CDN.
 	r.GET("/assets/*key", s.asset)
+	if s.admin != nil {
+		s.adminRoutes(r)
+	}
 	return r
 }
 
@@ -176,6 +181,8 @@ func (s *Server) asset(c *gin.Context) {
 	c.Status(http.StatusOK)
 	_, _ = io.Copy(c.Writer, obj.Body)
 }
+
+func itoa(n int) string { return strconv.Itoa(n) }
 
 func internalError(c *gin.Context, what string, err error) {
 	slog.Error(what, "err", err)

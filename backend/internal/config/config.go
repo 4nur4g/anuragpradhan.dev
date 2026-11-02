@@ -84,6 +84,12 @@ type Config struct {
 	// https://cdn.anuragpradhan.dev in production; locally "/assets", which
 	// the site serves from its own origin (the staging bucket is private).
 	AssetBase string
+	// AdminToken turns on the API's admin routes, which the site's editor
+	// calls with it; "" leaves them off. ADMIN_API_TOKEN.
+	AdminToken string
+	// CFZoneID and CFPurgeToken let a save purge Cloudflare's cached pages.
+	// Unset outside production.
+	CFZoneID, CFPurgeToken string
 }
 
 // FromEnv builds a Config, reporting every missing required variable at once.
@@ -106,8 +112,14 @@ func FromEnv() (Config, error) {
 			AccessKeyID:     need("R2_ACCESS_KEY_ID"),
 			SecretAccessKey: need("R2_SECRET_ACCESS_KEY"),
 		},
-		TimeZone:  envOr("SITE_TIMEZONE", "Asia/Kolkata"),
-		AssetBase: strings.TrimSuffix(envOr("ASSET_BASE", "/assets"), "/"),
+		TimeZone:     envOr("SITE_TIMEZONE", "Asia/Kolkata"),
+		AssetBase:    strings.TrimSuffix(envOr("ASSET_BASE", "/assets"), "/"),
+		AdminToken:   os.Getenv("ADMIN_API_TOKEN"),
+		CFZoneID:     os.Getenv("CF_ZONE_ID"),
+		CFPurgeToken: os.Getenv("CF_PURGE_TOKEN"),
+	}
+	if cfg.AdminToken != "" && len(cfg.AdminToken) < 32 {
+		return Config{}, fmt.Errorf("ADMIN_API_TOKEN must be at least 32 characters")
 	}
 	if len(missing) > 0 {
 		return Config{}, fmt.Errorf("missing environment variables: %s", strings.Join(missing, ", "))

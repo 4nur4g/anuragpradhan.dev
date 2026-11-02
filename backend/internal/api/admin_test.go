@@ -1,0 +1,238 @@
+package api
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	stdimage "image"
+	"image/png"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"anuragpradhan.dev/backend/internal/publishing"
+	"anuragpradhan.dev/backend/internal/render"
+	"anuragpradhan.dev/backend/internal/storage"
+	"anuragpradhan.dev/backend/internal/store"
+)
+
+const token = "0123456789abcdef0123456789abcdef"
+
+// memStore keeps posts in memory with store.Store's revision rules.
+type memStore struct{ posts map[string]store.Post }
+
+func (m *memStore) Ping(context.Context) error { return nil }
+func (m *memStore) ListPublished(context.Context) ([]store.Post, error) {
+	return nil, nil
+}
+func (m *memStore) GetPublished(context.Context, string) (store.Post, error) {
+	return store.Post{}, store.ErrNotFound
+}
+func (m *memStore) ListAll(context.Context) ([]store.Post, error) {
+	out := []store.Post{}
+	for _, p := range m.posts {
+		out = append(out, p)
+	}
+	return out, nil
+}
+func (m *memStore) GetAny(_ context.Context, slug string) (store.Post, error) {
+	p, ok := m.posts[slug]
+	if !ok {
+		return store.Post{}, store.ErrNotFound
+	}
+	return p, nil
+}
+func (m *memStore) Save(_ context.Context, p store.Post, expected int) (int, error) {
+	cur, exists := m.posts[p.Slug]
+	if (expected == 0 && exists) || (expected > 0 && (!exists || cur.Revision != expected)) {
+		return 0, store.ErrConflict
+	}
+	p.Revision = cur.Revision + 1
+	p.UpdatedAt = time.Now()
+	m.posts[p.Slug] = p
+	return p.Revision, nil
+}
+
+type memBucket struct{ objects map[string][]byte }
+
+func (b *memBucket) Get(_ context.Context, key string) ([]byte, error) {
+	v, ok := b.objects[key]
+	if !ok {
+		return nil, storage.ErrNotFound
+	}
+	return v, nil
+}
+func (b *memBucket) Open(ctx context.Context, key string) (storage.Object, error) {
+	v, err := b.Get(ctx, key)
+	return storage.Object{Body: io.NopCloser(bytes.NewReader(v)), Size: int64(len(v))}, err
+}
+func (b *memBucket) Put(_ context.Context, key, _ string, body []byte) error {
+	b.objects[key] = body
+	return nil
+}
+func (b *memBucket) Exists(_ context.Context, key string) (bool, error) {
+	_, ok := b.objects[key]
+	return ok, nil
+}
+
+type fakePurger struct{ calls int }
+
+func (f *fakePurger) Tags(context.Context, ...string) error { f.calls++; return nil }
+
+func adminSetup() (*memStore, *memBucket, *fakePurger, http.Handler) {
+	st := &memStore{posts: map[string]store.Post{}}
+	b := &memBucket{objects: map[string][]byte{}}
+	p := &fakePurger{}
+	s := New(st, b, render.New("https://cdn.test"))
+	s.EnableAdmin(token, st, &publishing.Publisher{Bucket: b, Store: st}, p)
+	return st, b, p, s.Handler()
+}
+
+func send(h http.Handler, method, path, tok string, body io.Reader, contentType string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, path, body)
+	if tok != "" {
+		req.Header.Set("X-Admin-Token", tok)
+	}
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func sendJSON(h http.Handler, method, path string, v any) *httptest.ResponseRecorder {
+	raw, _ := json.Marshal(v)
+	return send(h, method, path, token, bytes.NewReader(raw), "application/json")
+}
+
+func TestAdminRoutesNeedTheToken(t *testing.T) {
+	_, _, _, h := adminSetup()
+	for _, tok := range []string{"", "wrong", token + "x"} {
+		if rec := send(h, http.MethodGet, "/admin/api/posts", tok, nil, ""); rec.Code != http.StatusNotFound {
+			t.Errorf("token %q: status %d, want 404", tok, rec.Code)
+		}
+	}
+	if rec := send(h, http.MethodGet, "/admin/api/posts", token, nil, ""); rec.Code != http.StatusOK {
+		t.Errorf("right token: status %d", rec.Code)
+	}
+
+	// Without EnableAdmin the routes don't exist at all.
+	plain := New(&memStore{}, &memBucket{}, render.New("")).Handler()
+	if rec := send(plain, http.MethodGet, "/admin/api/posts", token, nil, ""); rec.Code != http.StatusNotFound {
+		t.Errorf("admin disabled: status %d, want 404", rec.Code)
+	}
+}
+
+func TestAdminSaveThenRead(t *testing.T) {
+	st, _, purger, h := adminSetup()
+	rec := sendJSON(h, http.MethodPut, "/admin/api/posts/new-post", map[string]any{
+		"title": " New post ", "tags": []string{"go", " go ", ""}, "status": "published",
+		"published_at": "2026-10-06", "markdown": "# Hi\n", "revision": 0,
+	})
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"revision":1`) {
+		t.Fatalf("save: %d %s", rec.Code, rec.Body)
+	}
+	if purger.calls != 1 {
+		t.Errorf("purges = %d, want 1", purger.calls)
+	}
+	p := st.posts["new-post"]
+	if p.Title != "New post" || strings.Join(p.Tags, ",") != "go" || p.EditedVia != "web" ||
+		!p.PublishedAt.Equal(time.Date(2026, 10, 6, 0, 0, 0, 0, time.UTC)) {
+		t.Errorf("stored %+v", p)
+	}
+
+	rec = send(h, http.MethodGet, "/admin/api/posts/new-post?html=1", token, nil, "")
+	var got adminPostJSON
+	json.Unmarshal(rec.Body.Bytes(), &got)
+	if got.Markdown != "# Hi\n" || got.Revision != 1 || got.Status != "published" || !strings.Contains(got.ContentHTML, "<h1") {
+		t.Errorf("read back: %s", rec.Body)
+	}
+	if rec := send(h, http.MethodGet, "/admin/api/posts/nope", token, nil, ""); rec.Code != http.StatusNotFound {
+		t.Errorf("missing post: %d", rec.Code)
+	}
+}
+
+func TestAdminSaveConflictsAndInvalid(t *testing.T) {
+	_, _, purger, h := adminSetup()
+	ok := map[string]any{"title": "T", "status": "draft", "markdown": "x", "revision": 0}
+	sendJSON(h, http.MethodPut, "/admin/api/posts/a", ok)
+
+	if rec := sendJSON(h, http.MethodPut, "/admin/api/posts/a", ok); rec.Code != http.StatusConflict ||
+		!strings.Contains(rec.Body.String(), "already exists") {
+		t.Errorf("taken slug: %d %s", rec.Code, rec.Body)
+	}
+	ok["revision"] = 1
+	sendJSON(h, http.MethodPut, "/admin/api/posts/a", ok) // now revision 2
+	if rec := sendJSON(h, http.MethodPut, "/admin/api/posts/a", ok); rec.Code != http.StatusConflict ||
+		!strings.Contains(rec.Body.String(), `"revision":2`) {
+		t.Errorf("stale revision: %d %s", rec.Code, rec.Body)
+	}
+
+	for name, body := range map[string]map[string]any{
+		"no title":          {"title": "", "status": "draft", "markdown": "x"},
+		"bad date":          {"title": "T", "status": "published", "published_at": "Oct 6", "markdown": "x"},
+		"published undated": {"title": "T", "status": "published", "markdown": "x"},
+		"missing image":     {"title": "T", "status": "draft", "markdown": "![a](gone.12345678.png)"},
+	} {
+		if rec := sendJSON(h, http.MethodPut, "/admin/api/posts/b", body); rec.Code != http.StatusUnprocessableEntity {
+			t.Errorf("%s: %d %s, want 422", name, rec.Code, rec.Body)
+		}
+	}
+	if rec := sendJSON(h, http.MethodPut, "/admin/api/posts/Bad_Slug", ok); rec.Code != http.StatusUnprocessableEntity {
+		t.Errorf("bad slug: %d, want 422", rec.Code)
+	}
+	if purger.calls != 2 {
+		t.Errorf("purges = %d, want 2 (only successful saves)", purger.calls)
+	}
+}
+
+func TestAdminUploadThenPreview(t *testing.T) {
+	_, b, _, h := adminSetup()
+	var img bytes.Buffer
+	png.Encode(&img, stdimage.NewRGBA(stdimage.Rect(0, 0, 4, 3)))
+
+	var form bytes.Buffer
+	w := multipart.NewWriter(&form)
+	fw, _ := w.CreateFormFile("file", "Shot.png")
+	fw.Write(img.Bytes())
+	w.Close()
+	rec := send(h, http.MethodPost, "/admin/api/posts/a/images", token, &form, w.FormDataContentType())
+	var up struct{ Ref string }
+	json.Unmarshal(rec.Body.Bytes(), &up)
+	if rec.Code != http.StatusOK || !strings.HasSuffix(up.Ref, ".png?w=4&h=3") {
+		t.Fatalf("upload: %d %s", rec.Code, rec.Body)
+	}
+	name, _, _ := strings.Cut(up.Ref, "?")
+	if _, ok := b.objects["images/a/"+name]; !ok {
+		t.Errorf("not stored at images/a/%s", name)
+	}
+
+	rec = sendJSON(h, http.MethodPost, "/admin/api/preview", map[string]string{"slug": "a", "markdown": "![x](" + up.Ref + ")"})
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "https://cdn.test/images/a/"+name) ||
+		!strings.Contains(rec.Body.String(), `width=\"4\"`) {
+		t.Errorf("preview: %d %s", rec.Code, rec.Body)
+	}
+	if len(b.objects) != 1 {
+		t.Errorf("preview wrote to the bucket: %d objects", len(b.objects))
+	}
+	if rec := sendJSON(h, http.MethodPost, "/admin/api/preview", map[string]string{"slug": "", "markdown": "x"}); rec.Code != http.StatusUnprocessableEntity {
+		t.Errorf("preview without slug: %d", rec.Code)
+	}
+}
+
+func TestAdminUploadRejectsNonImages(t *testing.T) {
+	_, _, _, h := adminSetup()
+	var form bytes.Buffer
+	w := multipart.NewWriter(&form)
+	fw, _ := w.CreateFormFile("file", "evil.png")
+	fw.Write([]byte("<script>alert(1)</script>"))
+	w.Close()
+	if rec := send(h, http.MethodPost, "/admin/api/posts/a/images", token, &form, w.FormDataContentType()); rec.Code != http.StatusUnprocessableEntity {
+		t.Errorf("non-image: %d %s, want 422", rec.Code, rec.Body)
+	}
+}

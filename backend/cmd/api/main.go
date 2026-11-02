@@ -1,4 +1,5 @@
-// Command api serves the blog's read-only JSON API.
+// Command api serves the blog's JSON API: public reads, plus the editor's
+// admin routes when ADMIN_API_TOKEN is set.
 package main
 
 import (
@@ -17,6 +18,8 @@ import (
 
 	"anuragpradhan.dev/backend/internal/api"
 	"anuragpradhan.dev/backend/internal/config"
+	"anuragpradhan.dev/backend/internal/publishing"
+	"anuragpradhan.dev/backend/internal/purge"
 	"anuragpradhan.dev/backend/internal/render"
 	"anuragpradhan.dev/backend/internal/storage"
 	"anuragpradhan.dev/backend/internal/store"
@@ -61,13 +64,24 @@ func run() error {
 		return err
 	}
 
+	bucket := storage.New(cfg.R2)
+	server := api.New(db, bucket, render.New(cfg.AssetBase))
+	if cfg.AdminToken != "" {
+		var cdn api.Purger
+		if cfg.CFZoneID != "" && cfg.CFPurgeToken != "" {
+			cdn = purge.New(cfg.CFZoneID, cfg.CFPurgeToken)
+		}
+		server.EnableAdmin(cfg.AdminToken, db, &publishing.Publisher{Bucket: bucket, Store: db}, cdn)
+		slog.Info("admin routes enabled", "purge", cdn != nil)
+	}
+
 	srv := &http.Server{
 		// [::] — Railway's private network is IPv6; binding 0.0.0.0 would make
 		// this service unreachable from web.
 		Addr:              net.JoinHostPort("::", cfg.Port),
-		Handler:           api.New(db, storage.New(cfg.R2), render.New(cfg.AssetBase)).Handler(),
+		Handler:           server.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       10 * time.Second,
+		ReadTimeout:       30 * time.Second, // image uploads from the editor
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
