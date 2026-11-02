@@ -93,3 +93,20 @@ func (c *Client) Get(ctx context.Context, key string) ([]byte, error) {
 	defer obj.Body.Close()
 	return io.ReadAll(obj.Body)
 }
+
+// Exists reports whether a key is in the bucket, without reading it.
+func (c *Client) Exists(ctx context.Context, key string) (bool, error) {
+	_, err := c.s3.HeadObject(ctx, &s3.HeadObjectInput{
+		Bucket: aws.String(c.bucket),
+		Key:    aws.String(key),
+	})
+	if err != nil {
+		// HEAD responses have no body, so a missing key is NotFound, not NoSuchKey.
+		var nf *types.NotFound
+		if errors.As(err, &nf) {
+			return false, nil
+		}
+		return false, fmt.Errorf("head %s: %w", key, err)
+	}
+	return true, nil
+}

@@ -305,7 +305,7 @@ func publish(ctx context.Context, bucket *storage.Client, db *store.Store, p pos
 		return err
 	}
 
-	return db.Upsert(ctx, store.Post{
+	_, err := db.Save(ctx, store.Post{
 		Slug:        p.meta.Slug,
 		Title:       p.meta.Title,
 		Description: p.meta.Description,
@@ -315,7 +315,8 @@ func publish(ctx context.Context, bucket *storage.Client, db *store.Store, p pos
 		Status:      p.meta.Status,
 		PublishedAt: p.meta.PublishedAt,
 		OGKey:       p.og.key,
-	})
+	}, store.AnyRevision)
+	return err
 }
 
 // readingTime estimates minutes at 200 words a minute, minimum one.
