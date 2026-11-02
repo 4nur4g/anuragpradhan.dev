@@ -264,6 +264,9 @@ The API renders markdown to sanitised, syntax-highlighted HTML server-side and c
 in memory keyed by `slug + updated_at`, so a cold request hits R2 once and every later one is a
 map lookup. Astro receives finished HTML and injects it — no markdown parser reaches the browser.
 
+In production, Cloudflare's edge keeps the finished pages in front of all of this, and a publish
+purges them (§8, Caching).
+
 ## 5. API
 
 | Endpoint | Returns |
@@ -293,6 +296,7 @@ no build flag.
 | `CF_BEACON_TOKEN` (frontend) | unset | Web Analytics site token, added in the Cloudflare dashboard and passed in through `infra/.env` |
 | `SITE_TIMEZONE` (api) | `Asia/Kolkata` | `Asia/Kolkata` |
 | `ASSET_BASE` (api) | `/assets` (the site relays images from the private bucket via the API; browsers never call the API) | `https://cdn.anuragpradhan.dev` |
+| `CF_ZONE_ID`, `CF_PURGE_TOKEN` (publisher) | unset: staging is never purged | the zone and a key that can only purge its cache, in `backend/.env.r2.production` |
 
 Frontend variables are declared with `astro:env` as server secrets, so they're **read when the
 server starts** rather than baked in at build time. That matters on Railway, where they only exist
@@ -383,8 +387,26 @@ Alchemy uploads `backend/` and the repo root, and Railway builds each Dockerfile
 terminates TLS, so there is no reverse proxy in the stack. A `docker-compose.yml` mirroring these three services is kept for local prod-parity testing
 only — it is not the deployment mechanism.
 
-**Caching:** Astro sets a short `Cache-Control` (`public, max-age=60, stale-while-revalidate=600`)
-on content pages, so a new post appears within a minute of publishing without any rebuild.
+**Caching:** three layers, none of which needs a rebuild when a post changes.
+
+| Layer | What | How long | Cleared by |
+|---|---|---|---|
+| Browser | pages | 60 s | expiry only |
+| Cloudflare edge | pages, RSS, sitemap (tag `html`); link previews (tag `preview`) | 1 h; previews 1 day | publish and `pnpm deploy:prod` purge tag `html` |
+| `api` memory | rendered post HTML | until `updated_at` changes | republishing |
+
+Hashed files (`/_astro/*`, post images) are `immutable` for a year everywhere: a changed file gets a
+new URL, so they're never purged.
+
+Caching is **opt-in**. A route opts in with `cacheAtEdge()` (`frontend/src/lib/cache.ts`), which
+sets `Cache-Control` for browsers, `Cloudflare-CDN-Cache-Control` for the edge, and `Cache-Tag`.
+`frontend/src/middleware.ts` marks every other response, and every 5xx, `no-store`, and the
+Cloudflare cache rule bypasses the cache for any response without cache headers, so forgetting to
+opt in costs a round trip, never a stale or shared page. The edge only caches while the apex is
+proxied (`APEX_PROXIED` in `infra/.env`); see [`infra/README.md`](./infra/README.md#edge-caching).
+
+A post dated in the future goes live at midnight `SITE_TIMEZONE` with no publish to purge the
+edge, so it can take up to the edge TTL (an hour) to appear on `/`, in the feed and the sitemap.
 
 **Backups:** enable Railway's Postgres backups. The exposure is low — post bodies live in git and
 R2, so the database holds only reconstructible metadata.

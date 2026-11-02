@@ -2,6 +2,7 @@
 import { Font } from "astro:assets";
 import { CF_BEACON_TOKEN, SITE_URL } from "astro:env/server";
 import { ClientRouter } from "astro:transitions";
+import { cacheAtEdge, PAGE } from "../lib/cache";
 import "../styles/global.css";
 import "../styles/code.css";
 
@@ -31,8 +32,9 @@ const ogImage = new URL(image || "/og-default.png", SITE_URL).href;
 const path = Astro.url.pathname;
 const current = (href: string) => (href === "/" ? path === "/" : path.startsWith(href)) ? "page" : undefined;
 
-// Short browser cache so a new post shows up within a minute, no rebuild.
-Astro.response.headers.set("Cache-Control", "public, max-age=60, stale-while-revalidate=600");
+// Cloudflare keeps pages for an hour; publishing and deploying purge them.
+// Browsers keep them for a minute, since nothing can purge a browser.
+cacheAtEdge(Astro.response.headers, PAGE);
 ---
 
 <!doctype html>

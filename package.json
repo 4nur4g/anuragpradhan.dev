@@ -9,6 +9,7 @@
     "infra:plan:staging": "pnpm --filter anuragpradhan-infra plan:staging",
     "infra:deploy:staging": "pnpm --filter anuragpradhan-infra deploy:staging",
     "infra:plan:prod": "pnpm --filter anuragpradhan-infra plan:prod",
-    "infra:deploy:prod": "pnpm --filter anuragpradhan-infra deploy:prod"
+    "infra:deploy:prod": "pnpm --filter anuragpradhan-infra deploy:prod",
+    "infra:purge:prod": "pnpm --filter anuragpradhan-infra purge:prod"
   }
 }

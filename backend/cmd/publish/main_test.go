@@ -109,3 +109,30 @@ func TestLoadGeneratesOGCard(t *testing.T) {
 		t.Errorf("og card is not a PNG (%s)", p.og.contentType)
 	}
 }
+
+func TestEdgeCacheOnlyForProduction(t *testing.T) {
+	t.Setenv("CF_ZONE_ID", "z1")
+	t.Setenv("CF_PURGE_TOKEN", "tok")
+	if edgeCache("staging") != nil {
+		t.Error("staging must never purge, even with Cloudflare settings in the environment")
+	}
+	if edgeCache("production") == nil {
+		t.Error("production with a zone and token should purge")
+	}
+	t.Setenv("CF_PURGE_TOKEN", "")
+	if edgeCache("production") != nil {
+		t.Error("a missing token should mean no purge client")
+	}
+}
+
+func TestPurgeOnlyRefusesStagingAndPosts(t *testing.T) {
+	if err := runPurgeOnly("staging", true, nil); err == nil {
+		t.Error("--purge-only on staging should be an error")
+	}
+	if err := runPurgeOnly("production", true, []string{"post.md"}); err == nil {
+		t.Error("--purge-only with post files should be an error")
+	}
+	if err := runPurgeOnly("production", true, nil); err != nil {
+		t.Errorf("dry run: %v", err)
+	}
+}

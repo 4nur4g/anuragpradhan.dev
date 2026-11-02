@@ -3,9 +3,12 @@
 //	go run ./cmd/publish --env staging ../posts/my-post.md
 //	go run ./cmd/publish --env production ../posts/*.md
 //	go run ./cmd/publish --env production --dry-run ../posts/my-post.md
+//	go run ./cmd/publish --env production --purge-only
 //
 // Each file is an independent upsert: posts not named are never touched,
-// and nothing is ever deleted.
+// and nothing is ever deleted. A production publish then purges Cloudflare's
+// cached pages, so the change shows at once; --purge-only does just that,
+// for after a deploy.
 package main
 
 import (
@@ -13,6 +16,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"flag"
 	"fmt"
 	"math"
@@ -27,6 +31,7 @@ import (
 	"anuragpradhan.dev/backend/internal/frontmatter"
 	"anuragpradhan.dev/backend/internal/imagesize"
 	"anuragpradhan.dev/backend/internal/og"
+	"anuragpradhan.dev/backend/internal/purge"
 	"anuragpradhan.dev/backend/internal/render"
 	"anuragpradhan.dev/backend/internal/storage"
 	"anuragpradhan.dev/backend/internal/store"
@@ -43,13 +48,21 @@ var envFiles = map[string][]string{
 func main() {
 	env := flag.String("env", "staging", "target: staging | production")
 	dryRun := flag.Bool("dry-run", false, "parse and report; write nothing")
+	purgeOnly := flag.Bool("purge-only", false, "only purge Cloudflare's cached pages (production; run after a deploy)")
 	flag.Usage = func() {
 		fmt.Fprintln(os.Stderr, "usage: publish [--env staging|production] [--dry-run] post.md [post.md ...]")
+		fmt.Fprintln(os.Stderr, "       publish --env production --purge-only")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
 
-	if err := run(*env, *dryRun, flag.Args()); err != nil {
+	var err error
+	if *purgeOnly {
+		err = runPurgeOnly(*env, *dryRun, flag.Args())
+	} else {
+		err = run(*env, *dryRun, flag.Args())
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "publish:", err)
 		os.Exit(1)
 	}
@@ -102,13 +115,83 @@ func run(env string, dryRun bool, paths []string) error {
 		return err
 	}
 
+	var failed error
+	published := 0
 	for _, p := range posts {
 		if err := publish(ctx, bucket, db, p); err != nil {
-			return fmt.Errorf("%s: %w", p.path, err)
+			failed = fmt.Errorf("%s: %w", p.path, err)
+			break
 		}
+		published++
 		fmt.Printf("published %-11s %-40s %d image(s) + og card → %s (%s)\n",
 			p.meta.Status, p.meta.Slug, len(p.images), env, cfg.R2.Bucket)
 	}
+
+	// Purge even after a failure part-way: the posts before it are live.
+	if published > 0 {
+		if err := purgePages(ctx, env); err != nil {
+			return errors.Join(failed, err)
+		}
+	}
+	return failed
+}
+
+// edgeCache returns a purge client for production, or nil when the zone and
+// token aren't configured. Staging never purges: nothing caches it, and a
+// CF_ZONE_ID left in the shell must not reach the production zone.
+func edgeCache(env string) *purge.Client {
+	zone, token := os.Getenv("CF_ZONE_ID"), os.Getenv("CF_PURGE_TOKEN")
+	if env != "production" || zone == "" || token == "" {
+		return nil
+	}
+	return purge.New(zone, token)
+}
+
+// purgePages clears every cached page, feed and sitemap after a publish.
+func purgePages(ctx context.Context, env string) error {
+	if env != "production" {
+		return nil
+	}
+	cdn := edgeCache(env)
+	if cdn == nil {
+		fmt.Fprintln(os.Stderr, "publish: CF_ZONE_ID or CF_PURGE_TOKEN isn't set, so Cloudflare may serve the old pages for up to an hour")
+		return nil
+	}
+	if err := cdn.Tags(ctx, purge.HTML); err != nil {
+		return fmt.Errorf("published, but Cloudflare still has the old pages (%w); retry with: go run ./cmd/publish --env production --purge-only", err)
+	}
+	fmt.Printf("purged    cached pages (tag %q) → %s\n", purge.HTML, env)
+	return nil
+}
+
+// runPurgeOnly purges cached pages without publishing, for after a deploy:
+// pages cached before it link CSS and JS files the new build no longer has.
+func runPurgeOnly(env string, dryRun bool, paths []string) error {
+	files, ok := envFiles[env]
+	if !ok {
+		return fmt.Errorf("unknown --env %q (want staging or production)", env)
+	}
+	if env != "production" {
+		return fmt.Errorf("--purge-only is for production; nothing caches %s", env)
+	}
+	if len(paths) > 0 {
+		return fmt.Errorf("--purge-only takes no post files")
+	}
+	if dryRun {
+		fmt.Printf("[dry-run] purge cached pages (tag %q) → %s\n", purge.HTML, env)
+		return nil
+	}
+	if err := config.LoadEnvFiles(true, files...); err != nil {
+		return err
+	}
+	cdn := edgeCache(env)
+	if cdn == nil {
+		return fmt.Errorf("CF_ZONE_ID and CF_PURGE_TOKEN must be set (looked in %s; `pnpm infra:deploy:prod` writes them)", strings.Join(files, ", "))
+	}
+	if err := cdn.Tags(context.Background(), purge.HTML); err != nil {
+		return err
+	}
+	fmt.Printf("purged    cached pages (tag %q) → %s\n", purge.HTML, env)
 	return nil
 }
 

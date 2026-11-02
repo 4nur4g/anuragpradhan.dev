@@ -2,6 +2,7 @@ import rss from "@astrojs/rss";
 import type { APIRoute } from "astro";
 import { SITE_URL } from "astro:env/server";
 import { listPosts } from "../lib/api";
+import { cacheAtEdge, PAGE } from "../lib/cache";
 
 export const GET: APIRoute = async () => {
   const posts = await listPosts();
@@ -19,6 +20,6 @@ export const GET: APIRoute = async () => {
       categories: post.tags,
     })),
   });
-  response.headers.set("Cache-Control", "public, max-age=600");
+  cacheAtEdge(response.headers, { ...PAGE, browser: 600 });
   return response;
 };

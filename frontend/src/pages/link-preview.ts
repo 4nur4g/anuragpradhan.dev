@@ -2,6 +2,7 @@
 // when there's nothing to show. Used by the hover preview for external links;
 // links within the site are previewed from the page itself, in the browser.
 import type { APIRoute } from "astro";
+import { cacheAtEdge, DAY, HOUR } from "../lib/cache";
 import { fetchPreview, type Preview } from "../lib/link-preview";
 
 // Recent answers, so hovering the same link twice costs one fetch. Failures
@@ -15,10 +16,12 @@ let inFlight = 0;
 const MAX_IN_FLIGHT = 8;
 
 function respond(preview: Preview | undefined): Response {
-  const headers = { "cache-control": "public, max-age=86400", "x-robots-tag": "noindex" };
-  return preview
-    ? new Response(JSON.stringify(preview), { headers: { ...headers, "content-type": "application/json" } })
-    : new Response(null, { status: 204, headers });
+  const headers = new Headers({ "x-robots-tag": "noindex" });
+  // A miss may be a site that was briefly down, so it's shared for less time.
+  cacheAtEdge(headers, { edge: preview ? DAY : HOUR, browser: DAY, tag: "preview" });
+  if (!preview) return new Response(null, { status: 204, headers });
+  headers.set("content-type", "application/json");
+  return new Response(JSON.stringify(preview), { headers });
 }
 
 export const GET: APIRoute = async ({ url }) => {

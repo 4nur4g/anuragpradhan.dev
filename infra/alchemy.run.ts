@@ -2,7 +2,8 @@
 //
 //   pnpm deploy:staging   R2 staging bucket + keys → backend/.env.r2
 //   pnpm deploy:prod      R2 production bucket, CDN domain, a database on the shared Postgres,
-//                         api and web services, apex domain
+//                         api and web services, apex domain, edge caching; then purges
+//                         cached pages (see package.json)
 //
 // The Railway project and Postgres belong to the shared stack
 // (shared.run.ts); deploy that first. This stack adds its services to that
@@ -29,6 +30,9 @@ import type { SharedOutputs } from "./shared.run.ts";
 
 const DOMAIN = "anuragpradhan.dev";
 const CDN_DOMAIN = `cdn.${DOMAIN}`;
+// Proxied by hand to try edge caching before the apex (infra/README.md,
+// "Edge caching"). The cache rule covers it; it matches nothing otherwise.
+const TEST_DOMAIN = `test.${DOMAIN}`;
 const API_PORT = 8080;
 const WEB_PORT = 4321;
 
@@ -140,6 +144,61 @@ export default Alchemy.Stack(
     // ── prod ──────────────────────────────────────────────────────────────
     const zone = yield* Cloudflare.Zone.Zone("Zone", { name: DOMAIN }).pipe(adopt(true));
 
+    // ── edge caching ──────────────────────────────────────────────────────
+    // Cloudflare caches pages only for proxied hosts; APEX_PROXIED (below)
+    // decides whether the apex is one. Everything here is harmless while it
+    // isn't.
+
+    // Full, not Full (strict): Railway renews its certificate through an
+    // HTTP challenge the proxy can get in the way of, and serves its default
+    // *.up.railway.app certificate meanwhile. Strict would turn that into an
+    // outage. https://docs.railway.com/networking/troubleshooting/ssl
+    yield* Cloudflare.Zone.Setting("SslMode", { zoneId: zone.zoneId, settingId: "ssl", value: "full" });
+
+    // Opt-in caching: the site's pages are eligible, but a response is kept
+    // only if it carries cache headers (frontend/src/lib/cache.ts). Without
+    // them it's bypassed, rather than given Cloudflare's default TTLs.
+    yield* Cloudflare.Ruleset.Ruleset("CacheRules", {
+      zone,
+      phase: "http_request_cache_settings",
+      rules: [
+        {
+          description: "Cache the site only where its responses allow it",
+          expression: `(http.host in {"${DOMAIN}" "${TEST_DOMAIN}"})`,
+          action: "set_cache_settings",
+          actionParameters: {
+            cache: true,
+            edgeTtl: { mode: "bypass_by_default" },
+            browserTtl: { mode: "respect_origin" },
+          },
+        },
+      ],
+    });
+
+    // A miss in one city asks a single upper-tier location near the origin
+    // before Railway, so the origin sees roughly one request per page per TTL.
+    yield* Cloudflare.Cache.SmartTieredCache("TieredCache", { zoneId: zone.zoneId });
+
+    // The publisher's purge key: it can purge this zone's cache and nothing
+    // else (backend/internal/purge).
+    const purgeToken = yield* Cloudflare.ApiToken.AccountApiToken("PurgeKey", {
+      name: `${DOMAIN}-cache-purge`,
+      accountId,
+      policies: zone.zoneId.pipe(
+        Output.map((zoneId) => [
+          {
+            effect: "allow" as const,
+            permissionGroups: ["Cache Purge" as const],
+            resources: {
+              [`com.cloudflare.api.account.${accountId}`]: {
+                [`com.cloudflare.api.account.zone.${zoneId}`]: "*",
+              },
+            },
+          },
+        ]),
+      ),
+    });
+
     const bucket = yield* Cloudflare.R2.Bucket("Posts", {
       name: BUCKETS.prod,
       locationHint: "apac",
@@ -233,13 +292,20 @@ export default Alchemy.Stack(
     // domain, so it's read once from the Railway dashboard and passed in.
     // Until it's set, the apex record is simply not managed.
     const cnameTarget = yield* Config.option(Config.NonEmptyString("RAILWAY_CNAME_TARGET"));
+    // Off until Railway's certificate is confirmed to issue and renew behind
+    // the proxy (infra/README.md, "Edge caching"). Turned on in infra/.env.
+    const apexProxied = yield* Config.withDefault(Config.Boolean("APEX_PROXIED"), false);
     if (Option.isSome(cnameTarget)) {
       yield* Cloudflare.DNS.Record("ApexCname", {
         zoneId: zone.zoneId,
         name: DOMAIN,
         type: "CNAME",
         content: cnameTarget.value,
-        proxied: false, // DNS only, so Railway can issue the certificate
+        // Proxied, Cloudflare caches pages at the edge. DNS only, readers
+        // reach Railway directly. If Railway's certificate gets stuck while
+        // proxied, set APEX_PROXIED=false, deploy, wait for Railway to show
+        // the certificate as issued, then turn it back on.
+        proxied: apexProxied,
         comment: "anuragpradhan.dev → Railway web (managed by Alchemy)",
       });
 
@@ -273,6 +339,9 @@ export default Alchemy.Stack(
         R2_BUCKET: bucket.bucketName,
         R2_ACCESS_KEY_ID: publisherKeys.accessKeyId,
         R2_SECRET_ACCESS_KEY: publisherKeys.secretAccessKey,
+        // Purges cached pages after a publish or deploy.
+        CF_ZONE_ID: zone.zoneId,
+        CF_PURGE_TOKEN: purgeToken.value.pipe(Output.map((value) => Redacted.value(value))),
       },
     });
 
@@ -283,6 +352,7 @@ export default Alchemy.Stack(
       domain: apex.url,
       domainVerified: apex.verified,
       dnsManaged: Option.isSome(cnameTarget),
+      apexProxied,
       publisherEnvFile: envFile.path,
     };
   }),

@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 import { SITE_URL } from "astro:env/server";
 import { isoDate, listPosts } from "../lib/api";
+import { cacheAtEdge, PAGE } from "../lib/cache";
 
 // Hand-written rather than @astrojs/sitemap, which only sees static routes
 // and would miss every post on a server-rendered site.
@@ -19,7 +20,7 @@ export const GET: APIRoute = async () => {
     `</urlset>`,
   ].join("\n");
 
-  return new Response(body, {
-    headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=600" },
-  });
+  const headers = new Headers({ "Content-Type": "application/xml; charset=utf-8" });
+  cacheAtEdge(headers, { ...PAGE, browser: 600 });
+  return new Response(body, { headers });
 };

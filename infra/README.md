@@ -23,6 +23,7 @@ the one-time prerequisites below.
 | Postgres | — | database + role `anuragpradhan_dev` on the shared server |
 | Railway | — | in the shared `apps` project: `anuragpradhan-api` (private), `anuragpradhan-web` (public) |
 | Domain | — | `anuragpradhan.dev` on `anuragpradhan-web`, CNAME in Cloudflare DNS |
+| Edge caching | — | SSL mode Full, a cache rule for the apex, Smart Tiered Cache, a purge-only key → `backend/.env.r2.production` (see [Edge caching](#edge-caching)) |
 
 Below, `api` and `web` are short for `anuragpradhan-api` and `anuragpradhan-web`. Service names
 must be unique within a Railway project, so each site prefixes its own.
@@ -70,6 +71,8 @@ and publisher to use.
    | Account | Secrets Store | Edit | the state store's auth secret |
    | Zone | Zone | Read | find `anuragpradhan.dev` |
    | Zone | DNS | Edit | the apex CNAME and the `cdn.` record |
+   | Zone | Zone Settings | Edit | SSL mode and Smart Tiered Cache |
+   | Zone | Cache Rules | Edit | the cache rule for the apex |
 
    Set Account Resources to your account and Zone Resources to **Specific zone →
    anuragpradhan.dev**. Copy the token; it's shown once.
@@ -98,7 +101,7 @@ pnpm plan:shared      # once, before the first prod deploy
 pnpm deploy:shared    # the shared Postgres
 
 pnpm plan:prod
-pnpm deploy:prod
+pnpm deploy:prod      # then purges cached pages (purge-after-deploy.sh)
 ```
 
 Deploy `shared` first: the prod plan fails with "Reference to stack 'Shared' at stage 'prod' not
@@ -153,7 +156,8 @@ deploy:
    RAILWAY_CNAME_TARGET=xxxx.up.railway.app
    ```
 3. `pnpm deploy:prod` again. Alchemy creates the record as **DNS only** (grey cloud), so
-   Railway can issue the certificate. Leaving it proxied causes a certificate loop.
+   Railway can issue the certificate. Proxying comes later, once the certificate exists:
+   see [Edge caching](#edge-caching).
 
 The same deploy also creates Railway's verification TXT record (`_railway-verify`), from values
 Alchemy does report, so that one needs no copying. Any existing A or CNAME record on the apex
@@ -165,8 +169,8 @@ Cloudflare's Web Analytics API refuses API tokens, even ones with Account Settin
 returns "Authentication error"), so Alchemy can't create the site. Add it once by hand:
 
 1. Cloudflare dashboard → Analytics & Logs → Web Analytics → **Add a site** → `anuragpradhan.dev`.
-   Choose the JavaScript snippet, not automatic setup: the domain is DNS-only, so Cloudflare
-   can't inject it.
+   Choose the JavaScript snippet, not automatic setup. The site embeds the snippet itself, so
+   automatic injection must stay off even once the apex is proxied, or every visit counts twice.
 2. Copy the `token` value from the snippet (`data-cf-beacon='{"token": "…"}'`) into `infra/.env`:
    ```
    CF_BEACON_TOKEN=…
@@ -175,12 +179,61 @@ returns "Authentication error"), so Alchemy can't create the site. Add it once b
 
 The token isn't a secret: it ends up in every page's HTML.
 
+## Edge caching
+
+With the apex proxied, Cloudflare keeps copies of pages near readers. Which responses it keeps is
+decided by the site, not by Cloudflare: the cache rule says "follow the response's cache headers,
+and don't cache anything without them", and only routes that call `cacheAtEdge()`
+(`frontend/src/lib/cache.ts`) send them. Pages are kept at the edge for an hour and in browsers
+for a minute. A publish (`backend/cmd/publish`) and `pnpm deploy:prod` purge every page by its
+`html` cache tag, so changes show at once. Hashed CSS, JS and images are never purged: a changed
+file gets a new name.
+
+The one delay left: a post dated in the future goes live at midnight (`SITE_TIMEZONE`) with no
+publish to purge, so it can take up to an hour to appear on `/`, in the feed and in the sitemap.
+
+### Turning it on
+
+The apex stays DNS-only until `APEX_PROXIED=true` is in `infra/.env`. Railway's certificate is
+renewed through an HTTP challenge the proxy can get in the way of; this is why the SSL mode is
+**Full, not Full (strict)**: under Full, Cloudflare tolerates the default `*.up.railway.app`
+certificate Railway serves while it renews, instead of taking the site down
+([Railway's SSL guide](https://docs.railway.com/networking/troubleshooting/ssl)).
+
+1. `pnpm deploy:prod` with the apex still DNS-only. This creates the cache rule and the purge key;
+   readers see no change.
+2. Try it on a test subdomain first. In Railway, add `test.anuragpradhan.dev` as a custom domain
+   on `anuragpradhan-web`, and in Cloudflare DNS add its CNAME, **proxied**. Railway may only
+   issue its certificate with the record grey-clouded: if it waits on validation, grey-cloud the
+   record until Railway shows the certificate as issued, then turn the proxy back on. The cache
+   rule already covers this hostname. Then check:
+   ```sh
+   curl -s -o /dev/null -D - https://test.anuragpradhan.dev/ | grep -iE "cf-cache-status|cache-control"
+   # first MISS, then HIT; UPDATING once a copy is over an hour old
+   curl -s -o /dev/null -D - https://test.anuragpradhan.dev/healthz | grep -i cf-cache-status
+   # BYPASS or DYNAMIC: never cached
+   ```
+3. Set `APEX_PROXIED=true` in `infra/.env` and `pnpm deploy:prod`. Repeat the checks on
+   `anuragpradhan.dev`, then publish a small edit and confirm it shows at once.
+4. In Web Analytics, confirm automatic setup is off for `anuragpradhan.dev` (see above).
+5. Remove the test subdomain from Railway and Cloudflare DNS.
+
+### When something goes wrong
+
+- **Certificate stuck or expired on Railway's side:** set `APEX_PROXIED=false`, `pnpm deploy:prod`,
+  wait until Railway shows the certificate as issued, then set it back to `true` and deploy.
+  Readers won't notice an expired Railway certificate under Full, so check Railway's domain page
+  now and then.
+- **A page looks stale:** `pnpm infra:purge:prod` (from the repo root) purges every page.
+- **Turning caching off entirely:** `APEX_PROXIED=false` and deploy. Readers go straight to
+  Railway again; the cache rule does nothing for a DNS-only host.
+
 ## Local env files
 
 The Go API and publisher read `backend/.env` (your own: `DATABASE_URL` for local Postgres, etc.)
 and then `backend/.env.r2` (generated). Running the publisher against production uses
-`backend/.env.r2.production`, which holds this site's database URL (the same role `api` uses) and
-the publisher key.
+`backend/.env.r2.production`, which holds this site's database URL (the same role `api` uses),
+the publisher key, and the zone ID and purge-only key it uses to clear cached pages.
 Every one of these files is gitignored and written `0600`.
 
 ## Checking it worked
@@ -203,6 +256,8 @@ its back, `pnpm exec alchemy drift --stage prod` shows what's different.
 
 - **CNAME target** isn't exposed (above).
 - **Web Analytics** sites can't be created with an API token (above).
+- The test subdomain in [Edge caching](#edge-caching) is set up by hand: it exists for one check
+  and is removed after.
 - Railway's private DNS name is read from the `api` service output and passed to `web`, never
   hardcoded. Alchemy's own Railway test suite has a known issue with custom private-network
   names, and this avoids depending on one.

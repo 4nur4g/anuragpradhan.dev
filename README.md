@@ -49,7 +49,9 @@ go run ./cmd/publish --env production ../posts/my-post.md  # live
 ```
 
 Publishing writes one object per image, one for the body, and one database row. Posts you didn't
-name are never touched. To unpublish, set `status: draft` and run it again. Images referenced as
+name are never touched. A production publish then purges Cloudflare's cached pages, so the change
+shows at once; `go run ./cmd/publish --env production --purge-only` (or `pnpm infra:purge:prod`)
+does only that. To unpublish, set `status: draft` and run it again. Images referenced as
 `./images/x.png` are uploaded automatically, named by their content so edits are never hidden by caches.
 `published_at` is a date in your time zone (`SITE_TIMEZONE`, default `Asia/Kolkata`): a post
 dated today is live today.
