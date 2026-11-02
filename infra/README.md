@@ -228,6 +228,53 @@ certificate Railway serves while it renews, instead of taking the site down
 - **Turning caching off entirely:** `APEX_PROXIED=false` and deploy. Readers go straight to
   Railway again; the cache rule does nothing for a DNS-only host.
 
+## The editor
+
+The in-browser editor (`/login`, `/admin`) is off until `infra/.env` has a username and a
+password hash:
+
+```sh
+pnpm --filter anuragpradhan-web admin:hash-password   # asks twice, prints scrypt:…
+```
+
+```sh
+# infra/.env
+ADMIN_USERNAME=anurag
+ADMIN_PASSWORD_HASH=scrypt:32768:8:1:…
+```
+
+Then `pnpm deploy:prod`. Alchemy generates the two other secrets once and keeps them in state:
+`ADMIN_API_TOKEN`, which the site sends to the API, and `SESSION_SECRET`, which signs login
+cookies. With admin on, the deploy also gives `api` the zone ID and purge key, so a save purges
+cached pages. The same deploy creates the cache rule that skips the cache for signed-in requests
+and the rate limit on `/login` and `/admin`. Neither needs the editor to be on.
+
+`api` now has a **read-write** key for the production bucket (resource `ApiWriteKey`; the old
+read-only `ApiReadKey` is deleted on the deploy that adds it).
+
+- **Change the password:** hash a new one, replace `ADMIN_PASSWORD_HASH`, deploy.
+- **Sign out every device** (a lost laptop, a leaked cookie): replace the `SessionSecret` resource,
+  e.g. rename it in `alchemy.run.ts`, and deploy. Every existing cookie stops verifying.
+- **Locked out:** after 10 wrong passwords in 15 minutes logins are refused for 15 minutes,
+  site-wide. Wait, or redeploy `web` to reset the count. The CLI keeps working meanwhile.
+- **Turn it off:** remove the two lines and deploy. `/login` and `/admin` then answer 404 and the
+  API's admin routes don't exist.
+
+Check after the first deploy with the editor on:
+
+```sh
+curl -s -o /dev/null -D - https://anuragpradhan.dev/admin | head -1           # 404 without a session
+curl -s -o /dev/null -D - -H "Cookie: admin_session=x" https://anuragpradhan.dev/ | grep -i cf-cache-status
+# DYNAMIC (or BYPASS), never HIT: a request with the cookie never touches the cache
+```
+
+Sign in, open a page and check it says `cache-control: private, no-store` and carries no
+`cache-tag`. Then sign out and reload: no admin bar anywhere.
+
+`web` still has its `*.up.railway.app` address (`webUrl` in the outputs), which reaches the site
+without Cloudflare and so without the rate limit. The site's own lockout covers logins there, but
+consider removing that domain in Railway once the apex works.
+
 ## Local env files
 
 The Go API and publisher read `backend/.env` (your own: `DATABASE_URL` for local Postgres, etc.)

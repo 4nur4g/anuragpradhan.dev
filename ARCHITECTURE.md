@@ -78,7 +78,7 @@ anuragpradhan/
 ├── backend/           one Go module, two entry points
 │   ├── cmd/api/       main.go — the HTTP API
 │   ├── cmd/publish/   main.go — the publisher CLI
-│   ├── internal/      handlers, store (pgx), storage (R2), render (goldmark), frontmatter
+│   ├── internal/      api, publishing, store (pgx), storage (R2), render (goldmark), frontmatter
 │   └── migrations/    0001_init.up.sql, …
 ├── posts/             markdown sources, committed to git
 ├── infra/             alchemy.run.ts — every cloud resource, as code; README is the runbook
@@ -107,7 +107,11 @@ CREATE TABLE posts (
     status       TEXT NOT NULL DEFAULT 'draft'
                  CHECK (status IN ('draft', 'published')),
     published_at TIMESTAMPTZ,
-    updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    og_key       TEXT NOT NULL DEFAULT '',                -- 0002: the share card
+    revision     INT  NOT NULL DEFAULT 1,                 -- 0003: counts saves
+    edited_via   TEXT NOT NULL DEFAULT 'cli'              -- 0003: who saved last
+                 CHECK (edited_via IN ('cli', 'web'))
 );
 
 CREATE INDEX posts_published_idx
@@ -116,6 +120,10 @@ CREATE INDEX posts_published_idx
 ```
 
 The post *body* is never in Postgres — only the pointer to it.
+
+`revision` is an optimistic lock. Every save sends the revision it loaded and the `UPDATE` matches
+on it (`WHERE slug = $1 AND revision = $2`), so of two saves made from the same starting point
+only the first lands; the second gets a conflict instead of silently overwriting it.
 
 ### Why Postgres and not a document store
 
@@ -182,7 +190,14 @@ So: no manual running, and the only config is the embed directive above.
 
 ## 4. Content flow
 
-Posts are markdown files with YAML frontmatter, committed to git:
+A post is written in one of two places, and both save through the same code
+(`backend/internal/publishing`):
+
+- **in the browser**, in the editor at `/admin` (§5, Admin). After the first browser edit the
+  stored copy (R2 and Postgres) is the newest version of a post, and the file in git is a backup
+  that may be behind; `publish --pull <slug>` brings it up to date.
+- **as a file**, with the publisher CLI. Posts are markdown files with YAML frontmatter, committed
+  to git:
 
 ```markdown
 ---
@@ -204,8 +219,28 @@ publish --env staging    posts/serving-markdown.md   # → staging bucket + loca
 publish --env production posts/serving-markdown.md   # → prod bucket + Railway DB
 ```
 
-The CLI parses frontmatter, `PutObject`s the body to `posts/<slug>.md` in the target bucket,
-uploads any referenced local images to `images/<slug>/`, and upserts the row by `slug`.
+The CLI parses frontmatter, uploads any referenced local images to `images/<slug>/`, puts the body
+at `posts/<slug>/<hash>.md` in the target bucket, and saves the row by `slug`.
+
+### Bodies are versioned by content
+
+Each save writes the body to a key of its own, named by a hash of its content, and only then
+points the row at it. The row is the switch: a save that loses a revision conflict leaves an
+unreferenced object behind, never a live post paired with someone else's body. It also means every
+earlier version of a post is still in the bucket under `posts/<slug>/`. Posts first published
+before this keep their old `posts/<slug>.md` key until their next save.
+
+### Files and the browser, together
+
+The CLI overwrites a post it last saved itself without asking: the file is the source. A post last
+saved in the browser is only overwritten by a file that was pulled after that save, which
+`--pull` marks with `revision:` in the frontmatter. Otherwise the CLI refuses and says to pull
+first (or pass `--force`).
+
+`--pull` writes `posts/<slug>.md` and the post's images into `posts/images/`, turning
+`diagram.3f2a9c1d.png?w=…&h=…` back into `./images/diagram.png`. Republishing the pulled file then
+hashes to the same keys, so nothing is uploaded twice. If `posts/images/diagram.png` already
+belongs to another post, the pulled image keeps its hashed name instead.
 
 ### Dates and time zones
 
@@ -219,35 +254,35 @@ dated "today" until 05:30 IST. Covered by `internal/store` tests at UTC+14 and U
 An image referenced as `./images/diagram.png` is uploaded as
 `images/<slug>/diagram.<8-hex content hash>.png`, and the stored markdown is rewritten to match.
 Editing an image therefore changes its URL, so browser and CDN caches can't serve the old one.
-An unchanged image keeps its URL across republishes.
+An unchanged image keeps its URL across republishes. Images uploaded in the editor are named the
+same way, from their filename (or `image-<timestamp>` when pasted), and the editor inserts the
+same `name.hash.png?w=…&h=…` reference the CLI writes. A save checks that every image the body
+refers to exists in the bucket.
 
 ### Publish semantics
 
-**Incremental, never a sync.** R2 is a flat key–value store: `posts/foo.md` is one key that
-happens to contain a slash, not a file in a folder. A publish is a `PutObject` against exactly
-one key plus one `INSERT … ON CONFLICT (slug) DO UPDATE`. Posts you didn't name are untouched,
-and nothing is ever deleted implicitly. The bucket ends up as:
+**Incremental, never a sync.** R2 is a flat key–value store: `posts/foo/1a2b3c4d.md` is one key
+that happens to contain slashes, not a file in a folder. A publish writes new keys for one post
+plus one row. Posts you didn't name are untouched, and nothing is ever deleted implicitly. The
+bucket ends up as:
 
 ```
-posts/connection-pools.md
-posts/serving-markdown.md
-images/serving-markdown/diagram.png
+posts/connection-pools/9f8e7d6c.md
+posts/serving-markdown/1a2b3c4d.md
+posts/serving-markdown/5e6f7a8b.md      ← an earlier version
+images/serving-markdown/diagram.3f2a9c1d.png
 ```
 
-**Re-publishing is the same command.** `PutObject` creates or overwrites identically, and the
-Postgres write is an upsert, so there's no separate "edit" path — fix a typo, run it again.
+**Re-publishing is the same command**, and saving in the editor is the same operation, so there's
+no separate "edit" path — fix a typo, run it again.
 
-**Unpublishing** is `status: draft` in the frontmatter plus a republish. The listing query filters
+**Unpublishing** is `status: draft` in the frontmatter plus a republish, or **unpublish** in the editor. The listing query filters
 on `status = 'published'`, so the post disappears from the site while the object stays in the
 bucket. Hard deletion is a manual `aws s3 rm` plus a `DELETE` — rare enough not to automate.
 
-**Slug renames leave orphans.** Changing `slug` in the frontmatter makes the next publish write a
-*new* key and *insert a new row*; the old object and row survive, so the old URL keeps serving
-the old content. Decide once, at implementation time, between:
-
-- making the CLI detect it (keep an immutable `id` in frontmatter, look up the previous slug,
-  delete the old key and row, and write a redirect) — correct, more code; or
-- treating a rename as unpublish-then-republish by hand — fine at this volume.
+**Slugs don't change.** The editor fixes a post's slug at its first save. Changing `slug` in a
+file makes the next publish *insert a new row*; the old row survives, so the old URL keeps serving
+the old content. Treat a rename as unpublish-then-republish by hand — fine at this volume.
 
 **`publish ../posts/*.md`** — the shell glob — publishes everything, for seeding a fresh
 environment. It's still N independent upserts, not a destructive sync: it never removes anything
@@ -265,7 +300,7 @@ in memory keyed by `slug + updated_at`, so a cold request hits R2 once and every
 map lookup. Astro receives finished HTML and injects it — no markdown parser reaches the browser.
 
 In production, Cloudflare's edge keeps the finished pages in front of all of this, and a publish
-purges them (§8, Caching).
+or an editor save purges them (§8, Caching).
 
 ## 5. API
 
@@ -275,8 +310,38 @@ purges them (§8, Caching).
 | `GET /api/posts/:slug` | The above plus `content_html`. 404 if missing, draft, or future-dated. |
 | `GET /healthz` | Liveness — checks DB connectivity. Used by Railway. |
 
-The API is read-only and internal: on Railway it is **not** publicly exposed. All writes happen
-through the CLI.
+The API is internal: on Railway it is **not** publicly exposed. Its public routes are read-only.
+
+### Admin
+
+The editor writes through admin routes on the same API, which exist only when `ADMIN_API_TOKEN`
+is set:
+
+| Endpoint | Does |
+|---|---|
+| `GET /admin/api/posts` | Every post, drafts and scheduled ones too, with `status`, `revision`, `edited_via` |
+| `GET /admin/api/posts/:slug` | One post with its `markdown`; `?html=1` adds `content_html` (for viewing drafts) |
+| `PUT /admin/api/posts/:slug` | Save `{title, description, tags, status, published_at, markdown, revision}`. 409 on a stale revision or a taken slug, 422 with a readable message for anything invalid. Purges the edge. |
+| `POST /admin/api/posts/:slug/images` | Upload one image (≤ 10 MB, must parse as PNG/JPEG/GIF/WebP/SVG); returns the reference to insert |
+| `POST /admin/api/preview` | Render `{slug, markdown}` exactly as the post page would; writes nothing |
+
+Every request needs `X-Admin-Token`, compared in constant time; without it they answer 404. Only
+the site calls them, server-side. The token matters even on a private network, because the
+Railway project is shared with other sites.
+
+**Sign-in** lives in the site (`frontend/src/lib/auth.ts`). There is one account. Its password is
+stored only as an scrypt hash (`ADMIN_PASSWORD_HASH`). A correct login sets `admin_session`, a
+cookie holding an expiry and an HMAC of it under `SESSION_SECRET`: the site trusts the cookie
+without storing sessions anywhere, and rotating the secret signs out every device. The cookie is
+`HttpOnly`, `Secure` and `SameSite=Strict`. Astro's origin check rejects cross-site form posts.
+After 10 failed logins in 15 minutes, logins are refused for 15 minutes. This is counted
+site-wide rather than per IP, because an IP read from a header can be forged whenever the site
+isn't behind Cloudflare. Log out is a POST, because every link on the site is prefetched on
+hover.
+
+`/login` isn't linked anywhere. `/admin/*` answers 404 to anyone without a session. The admin bar,
+draft labels, edit links and admin styles are rendered only for a session, so readers download
+none of it. The editor's script is bundled only into the editor pages.
 
 ## 6. Environments
 
@@ -290,13 +355,16 @@ no build flag.
 |---|---|---|
 | `DATABASE_URL` | local Postgres | this site's role on the shared Postgres: private network for `api`, public TCP proxy for the laptop publisher |
 | `R2_BUCKET` | `anuragpradhan-dev-staging` | `anuragpradhan-dev-production` |
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_ENDPOINT` | read-write key, generated into `backend/.env.r2` | `api`: read-only key. Publisher: read-write key in `backend/.env.r2.production` |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_ENDPOINT` | read-write key, generated into `backend/.env.r2` | `api`: read-write key (the editor saves through it). Publisher: read-write key in `backend/.env.r2.production` |
 | `API_URL` (frontend) | `http://localhost:8080` | `http://<api dnsName>:8080`, wired from the `api` service output |
 | `SITE_URL` (frontend) | `http://localhost:4321` | `https://anuragpradhan.dev` |
 | `CF_BEACON_TOKEN` (frontend) | unset | Web Analytics site token, added in the Cloudflare dashboard and passed in through `infra/.env` |
 | `SITE_TIMEZONE` (api) | `Asia/Kolkata` | `Asia/Kolkata` |
 | `ASSET_BASE` (api) | `/assets` (the site relays images from the private bucket via the API; browsers never call the API) | `https://cdn.anuragpradhan.dev` |
-| `CF_ZONE_ID`, `CF_PURGE_TOKEN` (publisher) | unset: staging is never purged | the zone and a key that can only purge its cache, in `backend/.env.r2.production` |
+| `CF_ZONE_ID`, `CF_PURGE_TOKEN` (publisher, api) | unset: staging is never purged | the zone and a key that can only purge its cache, in `backend/.env.r2.production` and on `api` |
+| `ADMIN_API_TOKEN` (api, frontend) | any 32+ characters; unset turns the editor off | generated by Alchemy, kept in state |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` (frontend) | unset, or your own | from `infra/.env`; the hash from `pnpm --filter anuragpradhan-web admin:hash-password`. Unset turns the editor off |
+| `SESSION_SECRET` (frontend) | any 32+ characters | generated by Alchemy, kept in state |
 
 Frontend variables are declared with `astro:env` as server secrets, so they're **read when the
 server starts** rather than baked in at build time. That matters on Railway, where they only exist
@@ -392,8 +460,8 @@ only — it is not the deployment mechanism.
 | Layer | What | How long | Cleared by |
 |---|---|---|---|
 | Browser | pages | 60 s | expiry only |
-| Cloudflare edge | pages, RSS, sitemap (tag `html`); link previews (tag `preview`) | 1 h; previews 1 day | publish and `pnpm deploy:prod` purge tag `html` |
-| `api` memory | rendered post HTML | until `updated_at` changes | republishing |
+| Cloudflare edge | pages, RSS, sitemap (tag `html`); link previews (tag `preview`) | 1 h; previews 1 day | publish, editor saves and `pnpm deploy:prod` purge tag `html` |
+| `api` memory | rendered post HTML | until `updated_at` changes | republishing or saving |
 
 Hashed files (`/_astro/*`, post images) are `immutable` for a year everywhere: a changed file gets a
 new URL, so they're never purged.
@@ -405,15 +473,24 @@ Cloudflare cache rule bypasses the cache for any response without cache headers,
 opt in costs a round trip, never a stale or shared page. The edge only caches while the apex is
 proxied (`APEX_PROXIED` in `infra/.env`); see [`infra/README.md`](./infra/README.md#edge-caching).
 
+**Admin pages are never cached**, by two independent guards. Cloudflare's cache rules skip the
+cache for any request carrying the `admin_session` cookie. And the site's middleware marks every
+response to a signed-in admin `private, no-store` and removes the edge headers, even on routes
+that opted in. So an admin sees drafts and edit controls fresh, from the origin, and those pages
+can't land in a cache that serves readers. Login and logout also send `Clear-Site-Data: "cache"`,
+so the browser drops its minute-long public copies. A Cloudflare rate limit (20 requests per
+10 s per IP) covers `/login` and `/admin`.
+
 A post dated in the future goes live at midnight `SITE_TIMEZONE` with no publish to purge the
 edge, so it can take up to the edge TTL (an hour) to appear on `/`, in the feed and the sitemap.
 
-**Backups:** enable Railway's Postgres backups. The exposure is low — post bodies live in git and
-R2, so the database holds only reconstructible metadata.
+**Backups:** enable Railway's Postgres backups. Post bodies and their earlier versions live in R2
+(and in git, as of the last pull), so the database holds metadata, but for posts written in the
+browser it's the only record of their titles, dates and tags until they're pulled.
 
 ## 9. Deliberate non-goals
 
-No admin UI or authentication (the CLI is the editor). No comments. No search — at this post count,
+No user accounts beyond the one admin login. No comments. No search — at this post count,
 Cmd+F on the homepage is sufficient. No client-side state or SPA framework — navigation is smooth via `<ClientRouter />`, but every URL is still a server-rendered page. No analytics beyond Cloudflare's cookieless
 beacon. Each of these is easy to add later and none of them earns its complexity today.
 
@@ -428,6 +505,7 @@ beacon. Each of these is easy to add later and none of them earns its complexity
 | 5 | Publisher CLI | done — tested end to end against Postgres + an S3 stand-in |
 | 6 | Dockerfiles | done — both images built and run together via `docker-compose.yml` |
 | 7 | RSS, sitemap, robots, OG tags, analytics beacon | done |
+| 7b | In-browser editor (`/login`, `/admin`) | done — Go, auth and browser tests; end to end via `docker-compose.yml` |
 | 8 | `pnpm infra:deploy:staging` | **needs your Cloudflare login** (`infra/README.md`) |
 | 9 | `pnpm infra:deploy:prod`, then the apex CNAME | **needs Cloudflare + Railway logins** |
 

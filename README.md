@@ -38,7 +38,37 @@ pnpm --filter anuragpradhan-web dev  # site on :4321
 Option B needs the staging bucket, which needs the Cloudflare login. Option A runs offline, with
 S3Mock standing in for R2. The header comment in `docker-compose.yml` shows how to publish into it.
 
-## Write and publish a post
+## Write in the browser
+
+Visit `/login` (it isn't linked anywhere) and sign in. Admin mode adds a bar under the header
+(**new post**, **all posts**, **log out**), shows drafts and scheduled posts on the homepage, and
+puts an **edit** link on every post. In the editor:
+
+- **save draft** / **publish** (or **unpublish** / **update** once it's live). Cmd+S saves in place.
+- **preview** renders through the real renderer, so it matches the live page.
+- Paste, drop or pick images; they're uploaded and inserted at the cursor. A post needs its slug
+  first, and the slug is fixed after the first save or the first image.
+- Unsaved text is kept in the browser and offered back if you leave or reload.
+- If the post was saved somewhere else since you opened it, saving is refused rather than
+  overwriting. Copy your text, reload, and reapply.
+
+A save purges Cloudflare's cached pages, as a publish does.
+
+Locally, `docker compose up --build` has the editor on, with the username `admin` and the password
+`local-admin-password`. For dev servers, give the API `ADMIN_API_TOKEN`, and give the site the same
+token plus `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` and `SESSION_SECRET` (see
+[`ARCHITECTURE.md`](./ARCHITECTURE.md#6-environments)). For production, see
+[`infra/README.md`](./infra/README.md#the-editor).
+
+**Keeping git in step.** Once a post has been edited in the browser, the copy in R2 is the newest
+one. Bring it back into `posts/` to commit it:
+
+```sh
+cd backend
+go run ./cmd/publish --env production --pull my-post   # writes ../posts/my-post.md and its images
+```
+
+## Write and publish a post as a file
 
 ```sh
 $EDITOR posts/my-post.md            # frontmatter: title, description, tags, status, published_at
@@ -56,14 +86,20 @@ does only that. To unpublish, set `status: draft` and run it again. Images refer
 `published_at` is a date in your time zone (`SITE_TIMEZONE`, default `Asia/Kolkata`): a post
 dated today is live today.
 
+Files and the browser don't overwrite each other by accident. If a post was last saved in the
+browser, publishing a file for it is refused until the file has been pulled since that save
+(`--pull` records the `revision:` it pulled at). `--force` overwrites anyway.
+
 `posts/hello-world.md` is a demo that uses every supported feature. It's published on staging.
 Replace it, or set it to `draft`, before publishing to production.
 
 ## Test
 
 ```sh
-(cd backend && go test ./...)       # frontmatter, rendering, config, API handlers
+(cd backend && go test ./...)       # frontmatter, rendering, publishing, config, API handlers
+# store tests need a throwaway Postgres: TEST_DATABASE_URL=postgres://… go test ./internal/store
 pnpm --filter anuragpradhan-web check
+pnpm --filter anuragpradhan-web test   # sign-in: password hashing, sessions, lockout
 pnpm infra:typecheck
 ```
 
