@@ -51,3 +51,30 @@ if (Astro.request.method === "POST") {
     </form>
   </section>
 </Base>
+
+<script>
+  // Checking a password takes a moment on purpose (scrypt), so show that the
+  // form went, and stop a second submit. The browser does the posting.
+  function setup() {
+    const form = document.querySelector<HTMLFormElement>(".login-form");
+    const button = form?.querySelector<HTMLButtonElement>("button[type=submit]");
+    if (!form || !button) return;
+    const reset = () => {
+      button.textContent = "log in";
+      button.removeAttribute("aria-busy");
+      button.disabled = false;
+    };
+    form.addEventListener("submit", (e) => {
+      if (button.disabled) return e.preventDefault();
+      // After this event, or the button's disabling would cancel the submit.
+      setTimeout(() => {
+        button.textContent = "logging in…";
+        button.setAttribute("aria-busy", "true");
+        button.disabled = true;
+      });
+    });
+    // Coming back to the page from history shouldn't leave it stuck busy.
+    addEventListener("pageshow", (e) => { if (e.persisted) reset(); }, { once: true });
+  }
+  document.addEventListener("astro:page-load", setup);
+</script>
