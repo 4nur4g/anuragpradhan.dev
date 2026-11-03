@@ -156,40 +156,47 @@
 .panel-foot { display: grid; gap: 6px; justify-items: start; padding-top: 6px; border-top: 1px solid var(--rule); }
 
 /* ----------------------------------------------------------------- toast */
-/* lib/toast.ts: what just happened, at the bottom of the screen. */
+/* lib/toast.ts: what just happened, at the bottom of the screen. In the
+   bar's voice: mono, quiet, a hairline. */
 .toasts {
   position: fixed;
   z-index: 20;
   left: 50%;
   bottom: max(24px, env(safe-area-inset-bottom));
   transform: translateX(-50%);
-  width: min(440px, calc(100vw - 2 * var(--gutter)));
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--gutter));
   display: grid;
+  justify-items: center;
   gap: 8px;
 }
 .toast {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 16px;
-  padding: 12px 14px 12px 16px;
-  background: var(--fg-heading);
-  color: var(--bg);
-  border-left: 3px solid var(--ok);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
-  font-size: 14px;
-  line-height: 1.4;
+  padding: 9px 14px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--hairline);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.08);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--fg-muted);
   animation: toast-in 0.2s ease-out;
 }
-.toast[data-kind="warn"] { border-left-color: var(--warn); }
-.toast[data-kind="error"] { border-left-color: var(--danger); }
-.toast > div { display: grid; gap: 2px; margin-right: auto; min-width: 0; }
-.toast strong { font-weight: 600; }
-.toast span { opacity: 0.75; overflow-wrap: anywhere; }
-.toast a { color: inherit; font-family: var(--font-mono); font-size: 12px; text-underline-offset: 3px; white-space: nowrap; }
-.toast .quiet { color: inherit; opacity: 0.6; }
-.toast .quiet:hover { color: inherit; opacity: 1; }
-.toast.leaving { opacity: 0; transform: translateY(8px); transition: opacity 0.2s, transform 0.2s; }
-@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
+.toast p { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; }
+.toast strong { font-weight: 400; color: var(--fg); }
+/* Only what went wrong is coloured. */
+.toast[data-kind="warn"] strong { color: var(--warn); }
+.toast[data-kind="error"] strong { color: var(--danger); }
+.toast span { overflow-wrap: anywhere; }
+.toast a.quiet { color: var(--fg); white-space: nowrap; }
+.toast a.quiet:hover { color: var(--link); }
+/* 24px to hit, though it shows as one character (WCAG 2.5.8). */
+.toast button.quiet { color: var(--fg-faint); min-width: 24px; min-height: 24px; margin: -6px -8px -6px -4px; }
+.toast button.quiet:hover { color: var(--fg); }
+.toast.leaving { opacity: 0; transform: translateY(6px); transition: opacity 0.2s, transform 0.2s; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } .toast.leaving { transition: none; } }
 
 /* ------------------------------------------------------------- admin bar */
