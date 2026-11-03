@@ -1,4 +1,5 @@
 ---
+import Notice from "../../components/admin/Notice.astro";
 import NotFound from "../../components/NotFound.astro";
 import Base from "../../layouts/Base.astro";
 import { SITE_URL } from "astro:env/server";
@@ -47,10 +48,10 @@ const postLd = post && {
   >
     <article class="article wrap">
       {admin && (
-        <p class="admin-notice">
+        <Notice class="post-notice">
           <span>{notice === "draft" ? "Draft: only you can see this." : notice === "scheduled" ? "Scheduled: not public until its date." : "Live."}</span>
-          <a class="edit-link" href={`/admin/edit/${post.slug}`}>edit</a>
-        </p>
+          <a class="quiet" href={`/admin/edit/${post.slug}`}>edit</a>
+        </Notice>
       )}
       <header class="article-head">
         <div class="article-meta">

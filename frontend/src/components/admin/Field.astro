@@ -1,0 +1,15 @@
+---
+// A labelled form control: the label, the control (the slot), and a hint.
+// A hint that changes at runtime goes in the "hint" slot as <span class="hint">.
+interface Props {
+  label: string;
+  hint?: string;
+}
+const { label, hint } = Astro.props;
+---
+
+<label class="field">
+  <span class="label">{label}</span>
+  <slot />
+  {Astro.slots.has("hint") ? <slot name="hint" /> : hint && <span class="hint">{hint}</span>}
+</label>

@@ -1,4 +1,5 @@
 ---
+import StatusTag from "./admin/StatusTag.astro";
 import { formatDate, isoDate, visibility, type AdminPost, type Post } from "../lib/api";
 
 interface Props {
@@ -19,9 +20,7 @@ const { posts, admin = false } = Astro.props;
           : <time>undated</time>}
         <span>
           <span class="title">{post.title}</span>
-          {admin && "status" in post && visibility(post) !== "live" && (
-            <span class="status-tag" data-status={visibility(post)}>{visibility(post)}</span>
-          )}
+          {admin && "status" in post && <StatusTag status={visibility(post)} />}
           {post.description && <span class="excerpt">{post.description}</span>}
         </span>
       </a>
@@ -31,7 +30,7 @@ const { posts, admin = false } = Astro.props;
         {admin ? (
           <div class="admin-row">
             {item}
-            <a class="edit-link" href={`/admin/edit/${post.slug}`}>edit</a>
+            <a class="quiet" href={`/admin/edit/${post.slug}`}>edit</a>
           </div>
         ) : item}
       </li>

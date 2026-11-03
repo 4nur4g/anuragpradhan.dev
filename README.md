@@ -57,6 +57,10 @@ markdown marks shown but dimmed. Above it, a quiet bar:
   screen and in place of it on a narrow one, and follows your typing.
 - **image**, or paste or drop one into the text: it's uploaded and inserted at the cursor. The
   slug follows the title until the first save or the first image, then it's fixed.
+- Every save you ask for says what happened: the button reads "publishing…" or "updating…" while
+  it works, then a message at the bottom says "Published", "Scheduled", "Updated" or
+  "Unpublished", with a link to the post, or why it couldn't. Autosaves only change the status
+  line.
 - The bar fades while you type. Cmd+. keeps it faded.
 - Unsaved text is kept in the browser and offered back if you leave or reload.
 - If the post was saved somewhere else since you opened it, saving is refused rather than

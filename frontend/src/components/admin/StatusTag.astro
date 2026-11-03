@@ -1,0 +1,11 @@
+---
+// "draft" or "scheduled" beside a post's title. Live posts get none.
+import type { Visibility } from "../../lib/api";
+
+interface Props {
+  status: Visibility;
+}
+const { status } = Astro.props;
+---
+
+{status !== "live" && <span class="status-tag" data-status={status}>{status}</span>}

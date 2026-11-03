@@ -7,6 +7,9 @@
 // image upload by paste, drop or picker, a copy in this browser, and a
 // warning before leaving unsaved work. It's bundled only into editor pages.
 import type { EditorValues } from "../lib/editor";
+import Field from "./admin/Field.astro";
+import Notice from "./admin/Notice.astro";
+import Panel from "./admin/Panel.astro";
 
 interface Props {
   values: EditorValues;
@@ -30,35 +33,37 @@ const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · rev
   data-astro-reload
 >
   <header class="editor-bar">
-    <a class="editor-back" href="/admin">← posts</a>
+    <a class="quiet" href="/admin">← posts</a>
     <span class="editor-status" aria-live="polite" data-status>{status}</span>
     <span class="editor-count" data-count></span>
     <span class="editor-tools">
-      <button class="editor-tool" type="button" data-pick-image title="Add an image. Or paste or drop one into the text.">image</button>
+      <button class="quiet" type="button" data-pick-image title="Add an image. Or paste or drop one into the text.">image</button>
       <input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" multiple hidden data-image-input />
-      <button class="editor-tool" type="button" aria-pressed="false" data-toggle-preview title="Preview (⌘⇧P)" hidden>preview</button>
-      <button class="editor-tool" type="button" popovertarget="editor-settings" title="Slug, description, tags">settings</button>
-      {!isNew && <a class="editor-tool" href={`/blog/${values.slug}`} data-astro-reload data-view>view</a>}
+      <button class="quiet" type="button" aria-pressed="false" data-toggle-preview title="Preview (⌘⇧P)" hidden>preview</button>
+      <button class="quiet" type="button" popovertarget="editor-settings" title="Slug, description, tags">settings</button>
+      {!isNew && <a class="quiet" href={`/blog/${values.slug}`} data-astro-reload data-view>view</a>}
       {published ? (
         <button class="button primary" type="submit" name="status" value="published">update</button>
       ) : (
         <>
-          <button class="button" type="submit" name="status" value="draft">save draft</button>
+          <button class="button" type="submit" name="status" value="draft">save<span class="long"> draft</span></button>
           <button class="button primary" type="button" popovertarget="editor-publish">publish…</button>
         </>
       )}
     </span>
   </header>
 
-  <div class="editor-messages">
-    {error && <p class="form-error" role="alert" data-editor-error>{error}</p>}
-    {message && <p class="form-ok" role="status">{message}</p>}
-    <p class="form-ok" role="status" data-restore hidden>
-      Unsaved changes from <span data-restore-when></span> are in this browser.
-      <strong data-restore-stale hidden></strong>
-      <button class="button" type="button" data-restore-yes>Restore</button>
-      <button class="button" type="button" data-restore-no>Discard</button>
-    </p>
+  <div class="editor-messages" data-messages>
+    {error && <Notice kind="error" data-editor-error>{error}</Notice>}
+    {message && <Notice kind="ok" data-saved-note>{message}</Notice>}
+    <Notice kind="info" data-restore hidden>
+      <span>
+        Unsaved changes from <span data-restore-when></span> are in this browser.
+        <strong data-restore-stale hidden></strong>
+      </span>
+      <button class="button" type="button" data-restore-yes>restore</button>
+      <button class="button" type="button" data-restore-no>discard</button>
+    </Notice>
   </div>
 
   <div class="editor-main">
@@ -75,13 +80,8 @@ const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · rev
     </div>
   </div>
 
-  <aside class="editor-panel editor-settings" id="editor-settings" popover>
-    <div class="editor-panel-head">
-      <span>Post settings</span>
-      <button type="button" popovertarget="editor-settings" popovertargetaction="hide" aria-label="Close">✕</button>
-    </div>
-    <label>
-      <span>Slug</span>
+  <Panel id="editor-settings" title="Post settings" class="editor-settings">
+    <Field label="Slug">
       <input
         name="slug"
         required
@@ -92,54 +92,44 @@ const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · rev
         autocomplete="off"
         data-slug
       />
-      <span class="hint" data-slug-hint>{isNew ? "Follows the title until you edit it. Fixed after the first save." : "Fixed: the post's address."}</span>
-    </label>
-    <label>
-      <span>Description</span>
+      <span slot="hint" class="hint" data-slug-hint>{isNew ? "Follows the title until you edit it. Fixed after the first save." : "Fixed: the post's address."}</span>
+    </Field>
+    <Field label="Description">
       <textarea name="description" rows="3" autocomplete="off">{values.description}</textarea>
-      <span class="hint">For search results and link previews. <span data-desc-count></span></span>
-    </label>
-    <label>
-      <span>Tags</span>
+      <span slot="hint" class="hint">For search results and link previews. <span data-desc-count></span></span>
+    </Field>
+    <Field label="Tags" hint="Separated by commas.">
       <input name="tags" value={values.tags} placeholder="go, infra" autocomplete="off" />
-      <span class="hint">Separated by commas.</span>
-    </label>
+    </Field>
     {published && (
-      <label>
-        <span>Date</span>
+      <Field label="Date" hint="On your calendar. A later date takes it off the site until midnight then.">
         <input name="published_at" type="date" value={values.published_at} required />
-        <span class="hint">On your calendar. A later date takes it off the site until midnight then.</span>
-      </label>
+      </Field>
     )}
     <div class="editor-share" aria-hidden="true">
-      <span class="editor-share-label">In search and link previews</span>
+      <span class="label">In search and link previews</span>
       <span class="editor-share-url" data-share-url></span>
       <span class="editor-share-title" data-share-title></span>
       <span class="editor-share-desc" data-share-desc></span>
     </div>
     {published && (
-      <div class="editor-panel-foot">
+      <div class="panel-foot">
         <button class="button" type="submit" name="status" value="draft">unpublish</button>
         <span class="hint">Takes it off the site; it stays here as a draft.</span>
       </div>
     )}
-  </aside>
+  </Panel>
 
   {!published && (
-    <div class="editor-panel editor-publish" id="editor-publish" popover>
-      <div class="editor-panel-head">
-        <span>Publish</span>
-        <button type="button" popovertarget="editor-publish" popovertargetaction="hide" aria-label="Close">✕</button>
-      </div>
-      <label>
-        <span>Date</span>
+    <Panel id="editor-publish" title="Publish" class="editor-publish">
+      <Field label="Date">
         <input name="published_at" type="date" value={values.published_at} data-date />
-      </label>
+      </Field>
       <p class="hint" data-publish-hint>
         Today publishes it now. A later date schedules it for midnight that day; an earlier one backdates it.
       </p>
       <button class="button primary" type="submit" name="status" value="published" data-publish-go>publish</button>
-    </div>
+    </Panel>
   )}
 
   <input type="hidden" name="revision" value={values.revision} />
@@ -147,6 +137,7 @@ const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · rev
 
 <script>
   import type { Surface } from "../lib/markdown-editor";
+  import { showPending, toast, toastNext, type Toast } from "../lib/toast";
 
   // Runs on every page load (ClientRouter keeps one module instance), and
   // binds only where an editor is on the page.
@@ -232,11 +223,13 @@ const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · rev
       let el = form.querySelector<HTMLElement>("[data-editor-error]");
       if (!text) { el?.remove(); return; }
       if (!el) {
+        // The same element as components/admin/Notice.astro makes.
         el = document.createElement("p");
-        el.className = "form-error";
+        el.className = "notice";
+        el.dataset.kind = "error";
         el.setAttribute("role", "alert");
         el.dataset.editorError = "";
-        $(".editor-messages").prepend(el);
+        $("[data-messages]").prepend(el);
       }
       el.textContent = text;
     };
@@ -348,6 +341,44 @@ const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · rev
     // A save asked for during another (say, publish during an autosave)
     // runs when that one finishes, rather than being dropped.
     let queued: string | undefined;
+
+    // ---- what a save is called, while it runs and once it's done
+    const slugNow = () => read().slug;
+    const dateOf = (d: string) => new Date(`${d}T00:00`).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+    const scheduled = (d: string) => !!d && d > today();
+    /** The verb for a save: from the state it leaves and the one it makes. */
+    const action = (status: string, date: string) =>
+      status === "draft"
+        ? currentStatus === "published" ? "unpublish" : "save"
+        : currentStatus === "published" ? "update" : scheduled(date) ? "schedule" : "publish";
+    const working: Record<string, string> = {
+      save: "saving…", publish: "publishing…", schedule: "scheduling…", update: "updating…", unpublish: "unpublishing…",
+    };
+    const done = (verb: string, date: string): Toast => {
+      const view = { href: `/blog/${slugNow()}`, label: "view →" };
+      switch (verb) {
+        case "publish": return { title: "Published", detail: `Live at ${location.host}/blog/${slugNow()}${date < today() ? `, dated ${dateOf(date)}` : ""}.`, link: view };
+        case "schedule": return { title: "Scheduled", detail: `Goes live at midnight on ${dateOf(date)}.`, link: view };
+        case "update": return scheduled(date)
+          ? { title: "Updated", detail: `Still scheduled for ${dateOf(date)}.`, link: view }
+          : { title: "Updated", detail: "Live now.", link: view };
+        case "unpublish": return { title: "Unpublished", detail: "Off the site. It's a draft again." };
+        default: return { title: "Draft saved" };
+      }
+    };
+    /** Marks the button a save came from as working, until undone. */
+    const busy = (status: string, verb: string) => {
+      const button = form.querySelector<HTMLButtonElement>(
+        verb === "publish" || verb === "schedule" ? "[data-publish-go]" : `.editor-bar button[type=submit][value=${status}], .panel button[type=submit][value=${status}]`,
+      );
+      if (!button) return () => {};
+      const label = button.innerHTML;
+      button.textContent = working[verb];
+      button.setAttribute("aria-busy", "true");
+      button.disabled = true;
+      return () => { button.innerHTML = label; button.removeAttribute("aria-busy"); button.disabled = false; };
+    };
+
     async function save(status: string, quiet = false) {
       if (saving) {
         if (!quiet) queued = status;
@@ -365,6 +396,9 @@ const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · rev
       if (!quiet) showError(null);
       say("Saving…");
       const f = { ...read(), status };
+      const verb = action(status, f.published_at);
+      const idle = quiet ? () => {} : busy(status, verb);
+      let leaving = false;
       try {
         const res = await fetch(`/admin/save/${encodeURIComponent(f.slug)}`, {
           method: "POST",
@@ -374,8 +408,10 @@ const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · rev
         const out = await res.json().catch(() => ({ error: `Save failed (${res.status}).` }));
         if (!res.ok) {
           if (res.status === 409) conflicted = true;
-          if (!quiet || res.status === 409) showError(out.error ?? `Save failed (${res.status}).`);
-          say(res.status === 409 ? "Not saved: changed elsewhere" : quiet ? `Not saved: ${out.error ?? res.status}` : "Not saved");
+          const why = out.error ?? `Save failed (${res.status}).`;
+          if (!quiet || res.status === 409) showError(why);
+          if (!quiet) toast({ kind: "error", title: `Couldn't ${verb}`, detail: why });
+          say(res.status === 409 ? "Not saved: changed elsewhere" : quiet ? `Not saved: ${why}` : "Not saved");
           return;
         }
         conflicted = false;
@@ -383,8 +419,11 @@ const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · rev
         try { localStorage.removeItem(key); } catch {}
         if (status !== currentStatus) {
           // Published or unpublished: new buttons, so load the post afresh.
+          // The page that loads says what happened.
           saved = fingerprint(read());
-          location.assign(`/admin/edit/${f.slug}?saved=${out.revision}${out.warning ? `&warning=${encodeURIComponent(out.warning)}` : ""}`);
+          toastNext(out.warning ? { ...done(verb, f.published_at), kind: "warn", detail: out.warning } : done(verb, f.published_at));
+          leaving = true; // the button stays "publishing…" until the page goes
+          location.assign(`/admin/edit/${f.slug}`);
           return;
         }
         if (isNew) {
@@ -401,13 +440,18 @@ const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · rev
         saved = fingerprint({ ...f, revision: out.revision });
         const at = new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
         say(`${status === "published" ? "Published" : "Draft"} · saved ${at} · revision ${out.revision}`);
-        if (out.warning) showError(out.warning);
+        // Autosaves only change the status line; anything asked for says so.
+        if (out.warning) toast({ ...done(verb, f.published_at), kind: "warn", detail: out.warning });
+        else if (!quiet) toast(done(verb, f.published_at));
         if (dirty()) scheduleAutosave();
       } catch {
-        showError("Couldn't reach the server. Your text is still here and in this browser.");
+        const why = "Couldn't reach the server. Your text is still here and in this browser.";
+        showError(why);
+        if (!quiet) toast({ kind: "error", title: `Couldn't ${verb}`, detail: why });
         say("Not saved");
       } finally {
         saving = false;
+        if (!leaving) idle();
         const next = queued;
         queued = undefined;
         if (next) save(next);
@@ -573,6 +617,17 @@ const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · rev
       form.classList.add("rich");
       if (focused || (isNew && title.value)) surface.focus();
     }).catch(() => { /* the textarea works */ });
+
+    // What the last save did, if it reloaded the page. A note from a save
+    // without JavaScript (?saved=) becomes a toast too, and leaves the
+    // address, or a reload would say it again.
+    showPending();
+    const note = form.querySelector<HTMLElement>("[data-saved-note]");
+    if (note) {
+      toast({ title: note.textContent ?? "Saved" });
+      note.remove();
+    }
+    if (location.search) history.replaceState(history.state, "", location.pathname);
 
     refresh();
     if (isNew && !title.value) title.focus();

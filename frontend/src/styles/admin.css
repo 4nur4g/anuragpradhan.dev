@@ -1,77 +1,58 @@
 /* Admin mode only: the admin bar, draft markers, the login form and the
    editor. Inlined by components/AdminStyles.astro into pages rendered for an
    admin (and /login), so readers never download any of it. Uses the site's
-   tokens from global.css. */
+   tokens from global.css.
 
-/* ------------------------------------------------------------- admin bar */
-.admin-bar {
-  border-bottom: 1px solid var(--rule);
-  background: var(--surface);
+   The pieces below are shared: a label, a quiet control, a button, a field,
+   a notice, a panel, a toast. Each is styled once, here, and the Astro
+   components in components/admin/ are their markup. Build new admin UI
+   from them rather than restyling. */
+
+/* ---------------------------------------------------------------- tokens */
+:root {
+  --ok: #15803d;
+  --warn: #b45309;
+  --danger: #b91c1c;
+}
+.dark {
+  --ok: #4ade80;
+  --warn: #fbbf24;
+  --danger: #f87171;
+}
+
+/* ------------------------------------------------------------ primitives */
+/* `hidden` always hides, whatever display a component sets. */
+[hidden] { display: none !important; }
+
+/* The small uppercase label: fields, table headings, panel sections. */
+.label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+}
+
+/* A control that's only text: bar links, tools, "edit", close buttons. */
+.quiet {
   font-family: var(--font-mono);
   font-size: 12px;
-}
-.admin-bar .wrap {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  min-height: 36px;
-}
-.admin-bar .label { margin-right: auto; }
-.admin-bar a,
-.admin-bar button {
+  line-height: inherit;
   color: var(--fg-muted);
-  text-decoration: none;
-  font: inherit;
   background: none;
   border: 0;
   padding: 0;
   cursor: pointer;
-}
-.admin-bar a:hover,
-.admin-bar button:hover { color: var(--fg); }
-.admin-bar form { margin: 0; }
-
-/* -------------------------------------------------- markers and controls */
-.status-tag {
-  display: inline-block;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--fg-muted);
-  border: 1px solid var(--rule);
-  padding: 0 5px;
-  margin-left: 8px;
-  vertical-align: 2px;
-}
-.status-tag[data-status="draft"] { color: #b45309; border-color: color-mix(in srgb, #b45309 40%, transparent); }
-.status-tag[data-status="scheduled"] { color: var(--link); border-color: color-mix(in srgb, var(--link) 40%, transparent); }
-
-.admin-row { display: flex; align-items: baseline; gap: 12px; }
-.admin-row .post-item { flex: 1; }
-.edit-link {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--fg-faint);
   text-decoration: none;
 }
-.edit-link:hover { color: var(--link); }
-
-.admin-notice {
-  border: 1px solid var(--rule);
-  background: var(--surface);
-  padding: 10px 14px;
-  margin-bottom: 24px;
-  font-size: 14px;
-  color: var(--fg-muted);
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-}
+.quiet:hover,
+.quiet[aria-pressed="true"] { color: var(--fg); text-decoration: none; }
 
 .button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   border: 1px solid var(--rule);
   background: var(--bg);
@@ -85,54 +66,174 @@
 .button:hover { border-color: var(--fg-faint); text-decoration: none; color: var(--fg); }
 .button.primary { background: var(--fg-heading); color: var(--bg); border-color: var(--fg-heading); }
 .button.primary:hover { opacity: 0.85; color: var(--bg); }
-.button:disabled { opacity: 0.5; cursor: progress; }
+.button:disabled { opacity: 0.5; cursor: not-allowed; }
+/* Working: says so in its label (publishing…), and pulses. */
+.button[aria-busy="true"] { opacity: 1; cursor: progress; animation: busy 1.2s ease-in-out infinite; }
+@keyframes busy { 50% { opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .button[aria-busy="true"] { animation: none; } }
 
-/* ----------------------------------------------------------------- forms */
-.admin-form { display: grid; gap: 16px; }
-.login-form { max-width: 320px; margin-top: 24px; }
-.admin-form label { display: grid; gap: 6px; }
-.admin-form label > span:first-child {
+.hint { font-size: 12px; color: var(--fg-faint); }
+.hint .over { color: var(--warn); }
+
+.status-tag {
+  display: inline-block;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 10px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--fg-faint);
+  color: var(--fg-muted);
+  border: 1px solid var(--rule);
+  padding: 0 5px;
+  margin-left: 8px;
+  vertical-align: 2px;
 }
-.admin-form input,
-.admin-form select,
-.admin-form textarea {
+.status-tag[data-status="draft"] { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
+.status-tag[data-status="scheduled"] { color: var(--link); border-color: color-mix(in srgb, var(--link) 40%, transparent); }
+
+/* ----------------------------------------------------------------- field */
+/* components/admin/Field.astro */
+.field { display: grid; gap: 6px; }
+.field input,
+.field select,
+.field textarea {
   font: inherit;
   font-size: 15px;
   color: var(--fg);
-  background: var(--bg-elevated);
+  background: var(--bg);
   border: 1px solid var(--hairline);
   padding: 8px 10px;
   border-radius: 0;
   width: 100%;
   box-sizing: border-box;
+  resize: vertical;
 }
-.admin-form input:focus,
-.admin-form select:focus,
-.admin-form textarea:focus { outline: 2px solid var(--link); outline-offset: -1px; }
-.admin-form input:read-only { color: var(--fg-muted); background: var(--surface); }
-.admin-form .hint { font-size: 12px; color: var(--fg-faint); }
+.field :is(input, select, textarea):focus { outline: 2px solid var(--link); outline-offset: -1px; }
+.field input:read-only { color: var(--fg-muted); background: var(--surface); }
 
-.form-error,
-.form-ok {
+/* ---------------------------------------------------------------- notice */
+/* components/admin/Notice.astro; also made by the editor's script. */
+.notice {
   margin: 0;
-  padding: 8px 12px;
+  padding: 10px 14px;
   font-size: 14px;
-  border: 1px solid;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  color: var(--fg-muted);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 16px;
 }
-.form-error { color: #b91c1c; border-color: color-mix(in srgb, #b91c1c 40%, transparent); }
-.form-ok { color: #15803d; border-color: color-mix(in srgb, #15803d 40%, transparent); }
-.dark .form-error { color: #f87171; }
-.dark .form-ok { color: #4ade80; }
+.notice > :first-child { margin-right: auto; }
+.notice[data-kind="error"] { color: var(--danger); background: none; border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
+.notice[data-kind="ok"] { color: var(--ok); background: none; border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
+.notice .button { color: var(--fg); }
+
+/* ----------------------------------------------------------------- panel */
+/* components/admin/Panel.astro: a popover; where it sits is up to its use. */
+.panel {
+  margin: 0;
+  border: 1px solid var(--hairline);
+  background: var(--bg-elevated);
+  color: var(--fg);
+  padding: 20px;
+  box-sizing: border-box;
+  display: none;
+  gap: 18px;
+  font-size: 14px;
+}
+.panel:popover-open { display: grid; align-content: start; }
+.panel::backdrop { background: rgb(0 0 0 / 0.2); }
+.panel p { margin: 0; }
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+.panel-foot { display: grid; gap: 6px; justify-items: start; padding-top: 6px; border-top: 1px solid var(--rule); }
+
+/* ----------------------------------------------------------------- toast */
+/* lib/toast.ts: what just happened, at the bottom of the screen. */
+.toasts {
+  position: fixed;
+  z-index: 20;
+  left: 50%;
+  bottom: max(24px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(440px, calc(100vw - 2 * var(--gutter)));
+  display: grid;
+  gap: 8px;
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 14px 12px 16px;
+  background: var(--fg-heading);
+  color: var(--bg);
+  border-left: 3px solid var(--ok);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
+  font-size: 14px;
+  line-height: 1.4;
+  animation: toast-in 0.2s ease-out;
+}
+.toast[data-kind="warn"] { border-left-color: var(--warn); }
+.toast[data-kind="error"] { border-left-color: var(--danger); }
+.toast > div { display: grid; gap: 2px; margin-right: auto; min-width: 0; }
+.toast strong { font-weight: 600; }
+.toast span { opacity: 0.75; overflow-wrap: anywhere; }
+.toast a { color: inherit; font-family: var(--font-mono); font-size: 12px; text-underline-offset: 3px; white-space: nowrap; }
+.toast .quiet { color: inherit; opacity: 0.6; }
+.toast .quiet:hover { color: inherit; opacity: 1; }
+.toast.leaving { opacity: 0; transform: translateY(8px); transition: opacity 0.2s, transform 0.2s; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } .toast.leaving { transition: none; } }
+
+/* ------------------------------------------------------------- admin bar */
+.admin-bar {
+  border-bottom: 1px solid var(--rule);
+  background: var(--surface);
+}
+.admin-bar .wrap {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 36px;
+}
+.admin-bar .label { margin-right: auto; }
+.admin-bar form { margin: 0; display: flex; }
+
+/* ------------------------------------------------------------ post lists */
+.admin-row { display: flex; align-items: baseline; gap: 12px; }
+.admin-row .post-item { flex: 1; }
+.admin-head { display: flex; align-items: baseline; gap: 16px; }
+.admin-head h1 { margin-right: auto; }
+
+.admin-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 24px; }
+.admin-table th { text-align: left; padding: 6px 8px 6px 0; }
+.admin-table td { padding: 10px 8px 10px 0; border-top: 1px solid var(--rule); vertical-align: baseline; }
+.admin-table td:last-child { text-align: right; padding-right: 0; }
+.admin-table .mono { font-family: var(--font-mono); font-size: 12px; color: var(--fg-muted); white-space: nowrap; }
+
+/* An admin's note on a post page: draft, scheduled or live, and edit. */
+.post-notice { margin-bottom: 24px; }
+
+/* ----------------------------------------------------------------- login */
+.login-form { display: grid; gap: 16px; max-width: 320px; margin-top: 24px; }
+.login-form .button { justify-self: start; }
 
 /* ---------------------------------------------------------------- editor */
 /* The page is the writing: title and body in the post's own type, in the
    reading column, with a quiet bar above and the rest in panels. */
 .editor { min-height: 100vh; }
+/* <main> is a stacking context (its view-transition-name), so the bar's
+   z-index only counts inside it. Raised over the column's edges
+   (body::before), it hides them behind the bar; main itself is transparent,
+   so they still show everywhere else. */
+body > main:has(> .editor) { position: relative; z-index: 7; }
 
 .editor-bar {
   position: sticky;
@@ -142,9 +243,11 @@
   align-items: center;
   gap: 16px;
   padding: 10px var(--gutter);
-  background: color-mix(in srgb, var(--bg) 92%, transparent);
-  backdrop-filter: blur(8px);
+  /* Solid, and over the column's edges (body::before): they'd cut between
+     the bar's controls, which span the whole width. */
+  background: var(--bg);
   border-bottom: 1px solid var(--rule);
+  white-space: nowrap;
   font-family: var(--font-mono);
   font-size: 12px;
   color: var(--fg-faint);
@@ -154,27 +257,25 @@
 .editor.focus .editor-bar { opacity: 0.15; }
 .editor.focus .editor-bar:hover,
 .editor.typing .editor-bar:focus-within { opacity: 1; }
-.editor-back { color: var(--fg-muted); text-decoration: none; }
-.editor-back:hover { color: var(--fg); }
-.editor-status { color: var(--fg-muted); }
+.editor-status { color: var(--fg-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .editor-count { margin-right: auto; }
-.editor-tools { display: flex; align-items: center; gap: 14px; }
-.editor-tool {
-  font: inherit;
-  color: var(--fg-muted);
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-  text-decoration: none;
-}
-.editor-tool:hover,
-.editor-tool[aria-pressed="true"] { color: var(--fg); }
-@media (max-width: 720px) {
-  .editor-bar { flex-wrap: wrap; gap: 8px 14px; }
+.editor-tools { display: flex; align-items: center; gap: 14px; flex: none; }
+/* Narrower, the count goes; then the bar takes two rows: where you are,
+   and the controls. */
+@media (max-width: 1100px) {
   .editor-count { display: none; }
   .editor-status { margin-right: auto; }
-  .editor-tools { width: 100%; justify-content: flex-end; }
+}
+@media (max-width: 720px) {
+  .editor-bar { flex-wrap: wrap; gap: 8px 14px; }
+  /* Wraps rather than clips, on the narrowest phones. */
+  .editor-tools { width: 100%; justify-content: flex-end; flex-wrap: wrap; gap: 8px 12px; }
+}
+@media (max-width: 480px) {
+  .editor-tools { gap: 8px 10px; }
+  .editor-tools .long { display: none; }
+  /* One row of controls: the post list links to the post too. */
+  .editor-tools [data-view] { display: none; }
 }
 
 .editor-messages {
@@ -233,7 +334,6 @@
   field-sizing: content;
 }
 .editor-body:focus { outline: none; }
-.editor-body[hidden] { display: none; }
 .editor-body-wrap { min-height: 60vh; }
 .editor-body-wrap.dragging { outline: 2px dashed var(--link); outline-offset: 8px; }
 
@@ -261,20 +361,8 @@ body:has(.editor.previewing)::before { display: none; }
   .editor.previewing .editor-preview { border: 0; padding: 0 var(--gutter); margin: 0 auto; }
 }
 
-/* Panels: settings slides in from the right; publish drops from the bar. */
-.editor-panel {
-  margin: 0;
-  border: 1px solid var(--hairline);
-  background: var(--bg-elevated);
-  color: var(--fg);
-  padding: 20px;
-  box-sizing: border-box;
-  display: none;
-  gap: 18px;
-  font-size: 14px;
-}
-.editor-panel:popover-open { display: grid; align-content: start; }
-.editor-panel::backdrop { background: rgb(0 0 0 / 0.2); }
+/* The two panels (components/admin/Panel.astro): settings slides in from
+   the right; publish drops from the bar. */
 .editor-settings {
   position: fixed;
   inset: 0 0 0 auto;
@@ -290,47 +378,18 @@ body:has(.editor.previewing)::before { display: none; }
   width: min(320px, calc(100vw - 2 * var(--gutter)));
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
 }
-.editor-panel-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--fg-muted);
+/* On a phone the bar is two rows tall: the panel rises from the bottom
+   instead, within reach of a thumb. */
+@media (max-width: 720px) {
+  .editor-publish {
+    inset: auto 0 0 0;
+    width: 100%;
+    border-width: 1px 0 0;
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
 }
-.editor-panel-head button { background: none; border: 0; color: var(--fg-faint); cursor: pointer; font: inherit; }
-.editor-panel-head button:hover { color: var(--fg); }
-.editor-panel label { display: grid; gap: 6px; }
-.editor-panel label > span:first-child,
-.editor-share-label {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--fg-faint);
-}
-.editor-panel input,
-.editor-panel textarea {
-  font: inherit;
-  color: var(--fg);
-  background: var(--bg);
-  border: 1px solid var(--hairline);
-  padding: 7px 9px;
-  border-radius: 0;
-  width: 100%;
-  box-sizing: border-box;
-  resize: vertical;
-}
-.editor-panel input:focus,
-.editor-panel textarea:focus { outline: 2px solid var(--link); outline-offset: -1px; }
-.editor-panel input:read-only { color: var(--fg-muted); background: var(--surface); }
-.editor-panel .hint { font-size: 12px; color: var(--fg-faint); }
-.editor-panel .hint .over { color: #b45309; }
-.editor-panel .button.primary { justify-content: center; }
-.editor-panel-foot { display: grid; gap: 6px; justify-items: start; padding-top: 6px; border-top: 1px solid var(--rule); }
-
 .editor-share { display: grid; gap: 3px; font-size: 13px; line-height: 1.4; }
-.editor-share-label { margin-bottom: 4px; }
+.editor-share .label { margin-bottom: 4px; }
 .editor-share-url { font-size: 12px; color: var(--fg-faint); }
 .editor-share-title { color: var(--link); font-size: 15px; }
 .editor-share-desc {
@@ -354,4 +413,5 @@ body:has(.editor.previewing)::before { display: none; }
   padding: 6px 8px 6px 0;
 }
 .admin-table td { padding: 10px 8px 10px 0; border-top: 1px solid var(--rule); vertical-align: baseline; }
+.admin-table td:last-child { text-align: right; padding-right: 0; }
 .admin-table .mono { font-family: var(--font-mono); font-size: 12px; color: var(--fg-muted); white-space: nowrap; }

@@ -1,0 +1,18 @@
+---
+// A native popover with a title and a close button: opened by any
+// <button popovertarget={id}>, closed by Escape or a click outside.
+interface Props {
+  id: string;
+  title: string;
+  class?: string;
+}
+const { id, title, class: cls } = Astro.props;
+---
+
+<div class:list={["panel", cls]} id={id} popover>
+  <div class="panel-head">
+    <span>{title}</span>
+    <button class="quiet" type="button" popovertarget={id} popovertargetaction="hide" aria-label="Close">✕</button>
+  </div>
+  <slot />
+</div>

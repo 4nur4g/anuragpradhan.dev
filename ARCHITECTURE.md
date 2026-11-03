@@ -343,7 +343,10 @@ hover.
 draft labels, edit links and admin styles are rendered only for a session, so readers download
 none of it. The editor's script is bundled only into the editor pages, and fetches its
 CodeMirror chunk from there. Without JavaScript the editor is still a plain form that saves: the
-settings drawer and publish panel are native popovers, and the text is a textarea.
+settings drawer and publish panel are native popovers, and the text is a textarea. The admin UI
+is built from a few shared pieces, styled once in `frontend/src/styles/admin.css` with their markup
+in `frontend/src/components/admin/` (`Field`, `Notice`, `Panel`, `StatusTag`) and toasts in
+`frontend/src/lib/toast.ts`.
 
 ## 6. Environments
 

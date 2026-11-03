@@ -34,6 +34,8 @@ const highlight = HighlightStyle.define([
   { tag: t.url, color: "var(--fg-faint)" },
   { tag: t.quote, color: "var(--fg-muted)" },
   { tag: t.monospace, fontFamily: "var(--font-mono)", fontSize: "0.88em" },
+  // A code fence's language, after the backticks.
+  { tag: t.labelName, fontFamily: "var(--font-mono)", fontSize: "0.88em", color: "var(--fg-faint)" },
   // The marks themselves: #, *, `, >, list bullets, link brackets.
   { tag: [t.processingInstruction, t.contentSeparator], color: "var(--fg-faint)", opacity: "0.7" },
 ]);

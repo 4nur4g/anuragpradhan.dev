@@ -1,0 +1,12 @@
+---
+// A message in the page: an error, a confirmation, or a note. The editor's
+// script makes the same element (lib/toast.ts has the passing kind).
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends HTMLAttributes<"p"> {
+  kind?: "error" | "ok" | "info";
+}
+const { kind = "info", class: cls, ...rest } = Astro.props;
+---
+
+<p class:list={["notice", cls]} data-kind={kind} role={kind === "error" ? "alert" : "status"} {...rest}><slot /></p>

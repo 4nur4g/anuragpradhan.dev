@@ -1,6 +1,8 @@
 ---
 // Not linked from anywhere: visit it directly. Without admin configured it
 // doesn't exist. See src/lib/auth.ts for how sessions work.
+import Field from "../components/admin/Field.astro";
+import Notice from "../components/admin/Notice.astro";
 import Base from "../layouts/Base.astro";
 import { adminEnabled, login } from "../lib/admin";
 
@@ -37,17 +39,15 @@ if (Astro.request.method === "POST") {
     <h1>Log in</h1>
     {/* data-astro-reload: a full page load, so the new cookie applies to
         everything after it. */}
-    <form class="admin-form login-form" method="post" data-astro-reload>
-      {error && <p class="form-error" role="alert">{error}</p>}
-      <label>
-        <span>Username</span>
+    <form class="login-form" method="post" data-astro-reload>
+      {error && <Notice kind="error">{error}</Notice>}
+      <Field label="Username">
         <input name="username" autocomplete="username" required value={username} autofocus={!username} />
-      </label>
-      <label>
-        <span>Password</span>
+      </Field>
+      <Field label="Password">
         <input name="password" type="password" autocomplete="current-password" required autofocus={!!username} />
-      </label>
-      <button class="button" type="submit">Log in</button>
+      </Field>
+      <button class="button primary" type="submit">log in</button>
     </form>
   </section>
 </Base>

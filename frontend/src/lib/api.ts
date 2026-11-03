@@ -55,7 +55,9 @@ export interface AdminPostWithBody extends AdminPost {
 }
 
 /** "draft", "scheduled" (published but dated in the future), or "live". */
-export function visibility(p: AdminPost): "draft" | "scheduled" | "live" {
+export type Visibility = "draft" | "scheduled" | "live";
+
+export function visibility(p: AdminPost): Visibility {
   if (p.status === "draft") return "draft";
   // Dates are midnight UTC on the author's calendar; close enough for a label.
   return p.published_at && new Date(p.published_at).getTime() > Date.now() ? "scheduled" : "live";
