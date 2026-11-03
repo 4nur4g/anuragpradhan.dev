@@ -374,15 +374,17 @@ export default Alchemy.Stack(
       });
 
       // Railway's ownership check. Unlike the CNAME target, Alchemy reports
-      // this one, so it's never copied by hand.
+      // the token, so it's never copied by hand.
+      //
+      // The name is fixed, not read from the domain: every deploy updates
+      // the domain (its service changes), which leaves an output-derived
+      // name unknown at plan time, and a changed name replaces the record.
+      // Alchemy's replacement adopts the existing identical record and then
+      // deletes the "old" one, which is the same record, so every other
+      // deploy deleted it. Railway always uses this host.
       yield* Cloudflare.DNS.Record("ApexVerify", {
         zoneId: zone.zoneId,
-        name: apex.verificationDnsHost.pipe(
-          Output.map((host) => {
-            const h = host ?? "_railway-verify";
-            return h === DOMAIN || h.endsWith(`.${DOMAIN}`) ? h : `${h}.${DOMAIN}`;
-          }),
-        ),
+        name: `_railway-verify.${DOMAIN}`,
         type: "TXT",
         content: apex.verificationToken.pipe(
           Output.map((token) =>
