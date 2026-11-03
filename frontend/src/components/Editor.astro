@@ -1,8 +1,11 @@
 ---
-// The post editor. A plain form that saves without JavaScript; the script
-// below adds saving in place (Cmd+S), preview, image upload by paste, drop or
-// picker, autosave to this browser, and a warning before leaving unsaved
-// work. It's bundled only into the editor pages.
+// The post editor. The page is the writing: the title and body set in the
+// post's own type, with everything else in a settings drawer and the date
+// chosen when publishing. A plain form underneath, so it saves without
+// JavaScript (the drawer and publish panel are native popovers). The script
+// adds CodeMirror, saving in place (Cmd+S), autosave of drafts, preview,
+// image upload by paste, drop or picker, a copy in this browser, and a
+// warning before leaving unsaved work. It's bundled only into editor pages.
 import type { EditorValues } from "../lib/editor";
 
 interface Props {
@@ -15,30 +18,68 @@ interface Props {
 
 const { values, isNew, error, message } = Astro.props;
 const published = values.status === "published";
+const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · revision ${values.revision}`;
 ---
 
 <form
-  class="admin-form editor"
+  class="editor"
   method="post"
   data-editor
   data-new={isNew ? "true" : "false"}
   data-post-status={values.status}
   data-astro-reload
 >
-  {error && <p class="form-error" role="alert" data-editor-error>{error}</p>}
-  {message && <p class="form-ok" role="status">{message}</p>}
-  <p class="form-ok" role="status" data-restore hidden>
-    Unsaved changes from <span data-restore-when></span> are in this browser.
-    <strong data-restore-stale hidden></strong>
-    <button class="button" type="button" data-restore-yes>Restore</button>
-    <button class="button" type="button" data-restore-no>Discard</button>
-  </p>
+  <header class="editor-bar">
+    <a class="editor-back" href="/admin">← posts</a>
+    <span class="editor-status" aria-live="polite" data-status>{status}</span>
+    <span class="editor-count" data-count></span>
+    <span class="editor-tools">
+      <button class="editor-tool" type="button" data-pick-image title="Add an image. Or paste or drop one into the text.">image</button>
+      <input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" multiple hidden data-image-input />
+      <button class="editor-tool" type="button" aria-pressed="false" data-toggle-preview title="Preview (⌘⇧P)" hidden>preview</button>
+      <button class="editor-tool" type="button" popovertarget="editor-settings" title="Slug, description, tags">settings</button>
+      {!isNew && <a class="editor-tool" href={`/blog/${values.slug}`} data-astro-reload data-view>view</a>}
+      {published ? (
+        <button class="button primary" type="submit" name="status" value="published">update</button>
+      ) : (
+        <>
+          <button class="button" type="submit" name="status" value="draft">save draft</button>
+          <button class="button primary" type="button" popovertarget="editor-publish">publish…</button>
+        </>
+      )}
+    </span>
+  </header>
 
-  <div class="editor-grid">
-    <label class="wide">
-      <span>Title</span>
-      <input name="title" required value={values.title} autocomplete="off" />
-    </label>
+  <div class="editor-messages">
+    {error && <p class="form-error" role="alert" data-editor-error>{error}</p>}
+    {message && <p class="form-ok" role="status">{message}</p>}
+    <p class="form-ok" role="status" data-restore hidden>
+      Unsaved changes from <span data-restore-when></span> are in this browser.
+      <strong data-restore-stale hidden></strong>
+      <button class="button" type="button" data-restore-yes>Restore</button>
+      <button class="button" type="button" data-restore-no>Discard</button>
+    </p>
+  </div>
+
+  <div class="editor-main">
+    <div class="editor-page">
+      <textarea class="editor-title" name="title" rows="1" required placeholder="Title" aria-label="Title" data-title>{values.title}</textarea>
+      <p class="editor-meta" data-slugline>/blog/{values.slug || "…"}</p>
+      <div class="editor-body-wrap" data-body-wrap>
+        <textarea class="editor-body" name="markdown" spellcheck="true" placeholder="Write…" aria-label="Post body (markdown)" data-body>{values.markdown}</textarea>
+      </div>
+    </div>
+    <div class="editor-preview" hidden data-preview>
+      <h1 class="editor-preview-title" data-preview-title></h1>
+      <div class="prose" data-preview-html></div>
+    </div>
+  </div>
+
+  <aside class="editor-panel editor-settings" id="editor-settings" popover>
+    <div class="editor-panel-head">
+      <span>Post settings</span>
+      <button type="button" popovertarget="editor-settings" popovertargetaction="hide" aria-label="Close">✕</button>
+    </div>
     <label>
       <span>Slug</span>
       <input
@@ -49,63 +90,64 @@ const published = values.status === "published";
         value={values.slug}
         readonly={!isNew}
         autocomplete="off"
+        data-slug
       />
-      <span class="hint">{isNew ? "The address: /blog/<slug>. Fixed after the first save." : `/blog/${values.slug}`}</span>
+      <span class="hint" data-slug-hint>{isNew ? "Follows the title until you edit it. Fixed after the first save." : "Fixed: the post's address."}</span>
     </label>
     <label>
-      <span>Date</span>
-      <input name="published_at" type="date" value={values.published_at} />
-      <span class="hint">On your calendar; goes live at midnight.</span>
-    </label>
-    <label class="wide">
       <span>Description</span>
-      <input name="description" value={values.description} autocomplete="off" />
+      <textarea name="description" rows="3" autocomplete="off">{values.description}</textarea>
+      <span class="hint">For search results and link previews. <span data-desc-count></span></span>
     </label>
-    <label class="wide">
+    <label>
       <span>Tags</span>
       <input name="tags" value={values.tags} placeholder="go, infra" autocomplete="off" />
+      <span class="hint">Separated by commas.</span>
     </label>
-  </div>
+    {published && (
+      <label>
+        <span>Date</span>
+        <input name="published_at" type="date" value={values.published_at} required />
+        <span class="hint">On your calendar. A later date takes it off the site until midnight then.</span>
+      </label>
+    )}
+    <div class="editor-share" aria-hidden="true">
+      <span class="editor-share-label">In search and link previews</span>
+      <span class="editor-share-url" data-share-url></span>
+      <span class="editor-share-title" data-share-title></span>
+      <span class="editor-share-desc" data-share-desc></span>
+    </div>
+    {published && (
+      <div class="editor-panel-foot">
+        <button class="button" type="submit" name="status" value="draft">unpublish</button>
+        <span class="hint">Takes it off the site; it stays here as a draft.</span>
+      </div>
+    )}
+  </aside>
 
-  <div>
-    <div class="editor-tabs" role="tablist">
-      <button type="button" role="tab" aria-selected="true" data-tab="write">write</button>
-      <button type="button" role="tab" aria-selected="false" data-tab="preview">preview</button>
-      <span class="tools">
-        <button class="button" type="button" data-pick-image>add image</button>
-        <input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" multiple hidden data-image-input />
-      </span>
+  {!published && (
+    <div class="editor-panel editor-publish" id="editor-publish" popover>
+      <div class="editor-panel-head">
+        <span>Publish</span>
+        <button type="button" popovertarget="editor-publish" popovertargetaction="hide" aria-label="Close">✕</button>
+      </div>
+      <label>
+        <span>Date</span>
+        <input name="published_at" type="date" value={values.published_at} data-date />
+      </label>
+      <p class="hint" data-publish-hint>
+        Today publishes it now. A later date schedules it for midnight that day; an earlier one backdates it.
+      </p>
+      <button class="button primary" type="submit" name="status" value="published" data-publish-go>publish</button>
     </div>
-    <textarea class="editor-body" name="markdown" spellcheck="true" aria-label="Post body (markdown)" data-body>{values.markdown}</textarea>
-    <div class="editor-preview" hidden data-preview>
-      <div class="prose" data-preview-html></div>
-    </div>
-  </div>
+  )}
 
   <input type="hidden" name="revision" value={values.revision} />
-
-  <div class="editor-actions">
-    <span class="status" aria-live="polite" data-status>
-      {isNew ? "New post" : `${published ? "Published" : "Draft"} · revision ${values.revision}`}
-    </span>
-    {!isNew && (
-      <a class="button" href={`/blog/${values.slug}`} data-astro-reload>view</a>
-    )}
-    {published ? (
-      <>
-        <button class="button" type="submit" name="status" value="draft">unpublish</button>
-        <button class="button primary" type="submit" name="status" value="published">update</button>
-      </>
-    ) : (
-      <>
-        <button class="button" type="submit" name="status" value="draft">save draft</button>
-        <button class="button primary" type="submit" name="status" value="published">publish</button>
-      </>
-    )}
-  </div>
 </form>
 
 <script>
+  import type { Surface } from "../lib/markdown-editor";
+
   // Runs on every page load (ClientRouter keeps one module instance), and
   // binds only where an editor is on the page.
   type Fields = {
@@ -122,32 +164,63 @@ const published = values.status === "published";
     if (form) unbind = bind(form);
   });
 
+  const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+  /** Drafts save themselves this long after the last keystroke. */
+  const AUTOSAVE_MS = 3000;
+
+  const today = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  const oneLine = (s: string) => s.replace(/\s*\n\s*/g, " ");
+
+  /** The bare textarea, until CodeMirror loads (or if it doesn't). */
+  function plain(textarea: HTMLTextAreaElement): Surface {
+    return {
+      get: () => textarea.value,
+      set: (text) => { textarea.value = text; },
+      insert: (text) => {
+        textarea.setRangeText(text, textarea.selectionStart, textarea.selectionEnd, "end");
+        textarea.dispatchEvent(new Event("input", { bubbles: true }));
+        textarea.focus();
+      },
+      caretAt: () => {},
+      before: () => textarea.value.slice(0, textarea.selectionStart),
+      focus: () => textarea.focus(),
+      destroy: () => {},
+    };
+  }
+
   function bind(form: HTMLFormElement): () => void {
     const $ = <T extends Element>(sel: string) => form.querySelector<T>(sel)!;
     const input = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
     const body = $<HTMLTextAreaElement>("[data-body]");
+    const title = $<HTMLTextAreaElement>("[data-title]");
     const statusEl = $<HTMLElement>("[data-status]");
-    const isNew = form.dataset.new === "true";
+    let isNew = form.dataset.new === "true";
     const cleanups: (() => void)[] = [];
     const on = <K extends keyof HTMLElementEventMap>(el: EventTarget, type: K | string, fn: (e: any) => void, opts?: AddEventListenerOptions) => {
       el.addEventListener(type, fn, opts);
       cleanups.push(() => el.removeEventListener(type, fn, opts));
     };
 
+    let surface = plain(body);
+
     const read = (): Fields => ({
       slug: input("slug").value.trim(),
-      title: input("title").value,
-      description: input("description").value,
+      title: oneLine(title.value),
+      description: oneLine(input("description").value),
       tags: input("tags").value,
       status: currentStatus,
       published_at: input("published_at").value,
-      markdown: body.value,
+      markdown: surface.get(),
       revision: Number(input("revision").value) || 0,
     });
     const write = (f: Partial<Fields>) => {
       for (const k of ["title", "description", "tags", "published_at"] as const) if (f[k] !== undefined) input(k).value = f[k]!;
       if (f.slug !== undefined && isNew) input("slug").value = f.slug;
-      if (f.markdown !== undefined) body.value = f.markdown;
+      if (f.markdown !== undefined) surface.set(f.markdown);
+      refresh();
     };
     const fingerprint = (f: Fields) => JSON.stringify({ ...f, revision: 0, status: "" });
 
@@ -163,33 +236,75 @@ const published = values.status === "published";
         el.className = "form-error";
         el.setAttribute("role", "alert");
         el.dataset.editorError = "";
-        form.prepend(el);
+        $(".editor-messages").prepend(el);
       }
       el.textContent = text;
     };
 
-    // A new post's date defaults to today on this computer's calendar.
-    if (isNew && !input("published_at").value) {
-      const d = new Date();
-      input("published_at").value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      saved = fingerprint(read());
-    }
+    // ---- what's derived from the text: sizes, counts, previews of the address
+    const descCount = $<HTMLElement>("[data-desc-count]");
+    const refresh = () => {
+      title.style.height = "auto";
+      title.style.height = `${title.scrollHeight}px`;
+      const f = read();
+      // Words, not markdown: a lone "#" or "-" doesn't count.
+      const words = f.markdown.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+      $("[data-count]").textContent = words ? `${words.toLocaleString()} words · ${Math.max(1, Math.ceil(words / 200))} min` : "";
+      $("[data-slugline]").textContent = `/blog/${f.slug || "…"}`;
+      const n = f.description.trim().length;
+      descCount.textContent = n ? `${n} / 160` : "";
+      descCount.classList.toggle("over", n > 160);
+      $("[data-share-url]").textContent = `${location.host} › blog › ${f.slug || "…"}`;
+      $("[data-share-title]").textContent = f.title || "Title";
+      $("[data-share-desc]").textContent = f.description || "No description: search engines pick a passage from the post.";
+    };
+    on(form, "input", refresh);
+    // The title is one line that wraps: Enter moves on to the writing.
+    on(title, "keydown", (e: KeyboardEvent) => {
+      if (e.key === "Enter" || (e.key === "ArrowDown" && title.selectionStart === title.value.length)) {
+        e.preventDefault();
+        surface.focus();
+      }
+    });
+    on(input("description"), "keydown", (e: KeyboardEvent) => { if (e.key === "Enter") e.preventDefault(); });
+    on(window, "resize", refresh);
 
     // ---- slug: follows the title until edited by hand or images use it
     let slugTouched = !isNew || input("slug").value !== "";
     const slugify = (s: string) =>
       s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
-    on(input("title"), "input", () => { if (!slugTouched) input("slug").value = slugify(input("title").value); });
+    on(title, "input", () => { if (!slugTouched) { input("slug").value = slugify(title.value); refresh(); } });
     on(input("slug"), "input", () => { slugTouched = true; });
-    const lockSlug = () => {
-      if (!isNew) return;
+    const lockSlug = (why: string) => {
       slugTouched = true;
       input("slug").readOnly = true;
-      input("slug").nextElementSibling!.textContent = "Fixed: images are stored under it.";
+      $("[data-slug-hint]").textContent = why;
     };
 
-    // ---- autosave to this browser, offered back on the next visit
-    const key = `editor:${isNew ? "new" : input("slug").value}`;
+    // ---- the date, chosen when publishing
+    const date = form.querySelector<HTMLInputElement>("[data-date]");
+    const publishPanel = form.querySelector<HTMLElement>("#editor-publish");
+    if (date && publishPanel) {
+      const go = $<HTMLButtonElement>("[data-publish-go]");
+      const hint = $<HTMLElement>("[data-publish-hint]");
+      const explain = () => {
+        const d = date.value, now = today();
+        const shown = d && new Date(`${d}T00:00`).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+        if (!d) { hint.textContent = "Pick a date."; go.textContent = "publish"; }
+        else if (d > now) { hint.textContent = `Scheduled: it goes live at midnight on ${shown}.`; go.textContent = "schedule"; }
+        else if (d < now) { hint.textContent = `Live now, dated ${shown}.`; go.textContent = "publish"; }
+        else { hint.textContent = "Live now, dated today."; go.textContent = "publish now"; }
+      };
+      on(publishPanel, "toggle", (e: ToggleEvent) => {
+        if (e.newState !== "open") return;
+        if (!date.value) date.value = today();
+        explain();
+      });
+      on(date, "input", explain);
+    }
+
+    // ---- a copy in this browser, offered back on the next visit
+    let key = `editor:${isNew ? "new" : input("slug").value}`;
     const stored = (() => { try { return JSON.parse(localStorage.getItem(key) ?? "null"); } catch { return null; } })() as
       | { fields: Fields; at: number }
       | null;
@@ -213,15 +328,41 @@ const published = values.status === "published";
       try { localStorage.setItem(key, JSON.stringify({ fields: read(), at: Date.now() })); } catch {}
     }, 3000);
     cleanups.push(() => clearInterval(timer));
-    on(form, "input", () => { if (dirty()) say("Unsaved changes"); });
 
     // ---- saving in place
     let saving = false;
-    async function save(status: string) {
-      if (saving) return;
-      if (!form.reportValidity()) return;
+    // After a conflict, autosave stops: the next save is a decision.
+    let conflicted = false;
+    let autosave: ReturnType<typeof setTimeout> | undefined;
+    cleanups.push(() => clearTimeout(autosave));
+
+    /** Like reportValidity, but opens the panel a hidden field is in first. */
+    const valid = () => {
+      const bad = [...form.elements].find((el) => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? !el.checkValidity() : false) as HTMLElement | undefined;
+      if (!bad) return true;
+      const panel = bad.closest<HTMLElement>("[popover]");
+      if (panel && !panel.matches(":popover-open")) panel.showPopover();
+      return form.reportValidity();
+    };
+
+    // A save asked for during another (say, publish during an autosave)
+    // runs when that one finishes, rather than being dropped.
+    let queued: string | undefined;
+    async function save(status: string, quiet = false) {
+      if (saving) {
+        if (!quiet) queued = status;
+        return;
+      }
+      clearTimeout(autosave);
+      if (quiet) {
+        const f = read();
+        if (!f.title.trim() || !SLUG.test(f.slug)) return;
+        // A new post's first save fixes its slug, which follows the title:
+        // wait until the title is written and the writing has begun.
+        if (isNew && (!f.markdown.trim() || document.activeElement === title)) return;
+      } else if (!valid()) return;
       saving = true;
-      showError(null);
+      if (!quiet) showError(null);
       say("Saving…");
       const f = { ...read(), status };
       try {
@@ -232,38 +373,61 @@ const published = values.status === "published";
         });
         const out = await res.json().catch(() => ({ error: `Save failed (${res.status}).` }));
         if (!res.ok) {
-          showError(out.error ?? `Save failed (${res.status}).`);
-          say(res.status === 409 ? "Not saved: changed elsewhere" : "Not saved");
+          if (res.status === 409) conflicted = true;
+          if (!quiet || res.status === 409) showError(out.error ?? `Save failed (${res.status}).`);
+          say(res.status === 409 ? "Not saved: changed elsewhere" : quiet ? `Not saved: ${out.error ?? res.status}` : "Not saved");
           return;
         }
+        conflicted = false;
+        showError(null);
         try { localStorage.removeItem(key); } catch {}
-        if (isNew || status !== currentStatus) {
-          // New URL, or new buttons: load the saved post afresh.
+        if (status !== currentStatus) {
+          // Published or unpublished: new buttons, so load the post afresh.
           saved = fingerprint(read());
           location.assign(`/admin/edit/${f.slug}?saved=${out.revision}${out.warning ? `&warning=${encodeURIComponent(out.warning)}` : ""}`);
           return;
         }
+        if (isNew) {
+          // The post exists now: its address is fixed, and so is the page's.
+          isNew = false;
+          form.dataset.new = "false";
+          key = `editor:${f.slug}`;
+          lockSlug("Fixed: the post's address.");
+          history.replaceState(history.state, "", `/admin/edit/${f.slug}`);
+          document.title = document.title.replace(/^New post/, `Edit: ${f.title}`);
+        }
         input("revision").value = String(out.revision);
-        saved = fingerprint(read());
-        say(`${status === "published" ? "Published" : "Draft"} · saved · revision ${out.revision}`);
+        // Only what was sent is saved: typing during the request stays dirty.
+        saved = fingerprint({ ...f, revision: out.revision });
+        const at = new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+        say(`${status === "published" ? "Published" : "Draft"} · saved ${at} · revision ${out.revision}`);
         if (out.warning) showError(out.warning);
+        if (dirty()) scheduleAutosave();
       } catch {
         showError("Couldn't reach the server. Your text is still here and in this browser.");
         say("Not saved");
       } finally {
         saving = false;
+        const next = queued;
+        queued = undefined;
+        if (next) save(next);
       }
     }
+    // Drafts save themselves; a published post changes only when you say.
+    const scheduleAutosave = () => {
+      clearTimeout(autosave);
+      if (currentStatus !== "draft" || conflicted) return;
+      autosave = setTimeout(() => { if (dirty()) save("draft", true); }, AUTOSAVE_MS);
+    };
+    on(form, "input", () => {
+      if (!dirty()) return;
+      say(currentStatus === "published" ? "Unsaved changes · ⌘S to update" : "Unsaved changes");
+      scheduleAutosave();
+    });
     on(form, "submit", (e: SubmitEvent) => {
       e.preventDefault();
       const button = e.submitter as HTMLButtonElement | null;
       save(button?.value === "published" ? "published" : "draft");
-    });
-    on(document, "keydown", (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
-        e.preventDefault();
-        save(currentStatus);
-      }
     });
 
     // ---- leaving with unsaved work
@@ -278,47 +442,84 @@ const published = values.status === "published";
     }, { capture: true });
 
     // ---- preview, rendered by the API exactly as the post page is
+    const previewButton = $<HTMLButtonElement>("[data-toggle-preview]");
+    previewButton.hidden = false;
     const preview = $<HTMLElement>("[data-preview]");
     const previewHtml = $<HTMLElement>("[data-preview-html]");
-    form.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((tab) =>
-      on(tab, "click", async () => {
-        const showPreview = tab.dataset.tab === "preview";
-        form.querySelectorAll("[data-tab]").forEach((t) => t.setAttribute("aria-selected", String(t === tab)));
-        body.hidden = showPreview;
-        preview.hidden = !showPreview;
-        if (!showPreview) return body.focus();
-        previewHtml.textContent = "Rendering…";
-        try {
-          const res = await fetch("/admin/preview", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ slug: read().slug, markdown: body.value }),
-          });
-          const out = await res.json();
-          // The API's renderer drops raw HTML from markdown, as on the live page.
-          if (res.ok) previewHtml.innerHTML = out.html;
-          else previewHtml.textContent = out.error ?? "Couldn't render.";
-        } catch {
-          previewHtml.textContent = "Couldn't reach the server.";
-        }
-      }),
-    );
+    let previewing = false;
+    let rendered = "";
+    let renderTimer: ReturnType<typeof setTimeout> | undefined;
+    cleanups.push(() => clearTimeout(renderTimer));
+    async function render() {
+      const f = read();
+      $("[data-preview-title]").textContent = f.title;
+      if (f.markdown === rendered) return;
+      rendered = f.markdown;
+      if (!previewHtml.innerHTML) previewHtml.textContent = "Rendering…";
+      try {
+        const res = await fetch("/admin/preview", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ slug: f.slug, markdown: f.markdown }),
+        });
+        const out = await res.json();
+        if (rendered !== f.markdown) return; // a newer render is on its way
+        // The API's renderer drops raw HTML from markdown, as on the live page.
+        if (res.ok) previewHtml.innerHTML = out.html;
+        else previewHtml.textContent = out.error ?? "Couldn't render.";
+      } catch {
+        previewHtml.textContent = "Couldn't reach the server.";
+        rendered = "";
+      }
+    }
+    const togglePreview = () => {
+      previewing = !previewing;
+      previewButton.setAttribute("aria-pressed", String(previewing));
+      form.classList.toggle("previewing", previewing);
+      preview.hidden = !previewing;
+      if (previewing) render();
+      else surface.focus();
+    };
+    on(previewButton, "click", togglePreview);
+    on(form, "input", () => {
+      if (!previewing) return;
+      clearTimeout(renderTimer);
+      renderTimer = setTimeout(render, 500);
+    });
+
+    // ---- keys: save, preview, focus
+    on(document, "keydown", (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        save(currentStatus);
+      } else if (mod && e.shiftKey && e.key.toLowerCase() === "p") {
+        e.preventDefault();
+        togglePreview();
+      } else if (mod && e.key === ".") {
+        e.preventDefault();
+        form.classList.toggle("focus");
+      }
+    });
+    // The bar fades while you type and comes back when the mouse moves.
+    on($("[data-body-wrap]"), "keydown", (e: KeyboardEvent) => {
+      if (!e.metaKey && !e.ctrlKey && e.key.length === 1) form.classList.add("typing");
+    });
+    on(document, "mousemove", () => form.classList.remove("typing"));
 
     // ---- images: picker, paste, drop
     const insert = (text: string) => {
-      const { selectionStart: s, selectionEnd: e, value } = body;
-      const before = value.slice(0, s);
+      const before = surface.before();
       const pad = before && !before.endsWith("\n\n") ? (before.endsWith("\n") ? "\n" : "\n\n") : "";
-      body.setRangeText(pad + text + "\n", s, e, "end");
-      body.dispatchEvent(new Event("input", { bubbles: true }));
+      surface.insert(pad + text + "\n");
     };
     async function upload(files: File[]) {
       const slug = read().slug;
-      if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) {
-        showError("Give the post a slug before adding images: they're stored under it.");
+      if (!SLUG.test(slug)) {
+        showError("Give the post a title (or a slug, in settings) before adding images: they're stored under it.");
         return;
       }
-      lockSlug();
+      if (isNew) lockSlug("Fixed: images are stored under it.");
       for (const file of files) {
         say(`Uploading ${file.name || "image"}…`);
         const data = new FormData();
@@ -335,21 +536,46 @@ const published = values.status === "published";
         }
       }
     }
+    const images = (list?: FileList | null) => [...(list ?? [])].filter((f) => f.type.startsWith("image/"));
+    const onPaste = (e: ClipboardEvent) => {
+      const files = images(e.clipboardData?.files);
+      if (!files.length) return false;
+      e.preventDefault();
+      upload(files);
+      return true;
+    };
+    const onDrop = (e: DragEvent) => {
+      const files = images(e.dataTransfer?.files);
+      if (!files.length) return false;
+      e.preventDefault();
+      surface.caretAt(e.clientX, e.clientY);
+      upload(files);
+      return true;
+    };
+    const wrap = $<HTMLElement>("[data-body-wrap]");
+    const dragging = (yes: boolean) => wrap.classList.toggle("dragging", yes);
     const picker = $<HTMLInputElement>("[data-image-input]");
     on($("[data-pick-image]"), "click", () => picker.click());
     on(picker, "change", () => { upload([...(picker.files ?? [])]); picker.value = ""; });
-    on(body, "paste", (e: ClipboardEvent) => {
-      const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/"));
-      if (files.length) { e.preventDefault(); upload(files); }
-    });
-    on(body, "dragover", (e: DragEvent) => { e.preventDefault(); body.classList.add("dragging"); });
-    on(body, "dragleave", () => body.classList.remove("dragging"));
-    on(body, "drop", (e: DragEvent) => {
-      body.classList.remove("dragging");
-      const files = [...(e.dataTransfer?.files ?? [])].filter((f) => f.type.startsWith("image/"));
-      if (files.length) { e.preventDefault(); upload(files); }
-    });
+    // On the bare textarea, until CodeMirror takes over these.
+    on(body, "paste", onPaste);
+    on(body, "dragover", (e: DragEvent) => { e.preventDefault(); dragging(true); });
+    on(body, "dragleave", () => dragging(false));
+    on(body, "drop", (e: DragEvent) => { dragging(false); onDrop(e); });
 
+    // ---- CodeMirror, fetched only here
+    let gone = false;
+    cleanups.push(() => { gone = true; surface.destroy(); });
+    import("../lib/markdown-editor").then(({ mount }) => {
+      if (gone) return;
+      const focused = document.activeElement === body;
+      surface = mount(body, { paste: onPaste, drop: onDrop, dragging });
+      form.classList.add("rich");
+      if (focused || (isNew && title.value)) surface.focus();
+    }).catch(() => { /* the textarea works */ });
+
+    refresh();
+    if (isNew && !title.value) title.focus();
     return () => cleanups.forEach((c) => c());
   }
 </script>

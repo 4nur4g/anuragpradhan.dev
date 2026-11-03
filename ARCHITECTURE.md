@@ -341,7 +341,9 @@ hover.
 
 `/login` isn't linked anywhere. `/admin/*` answers 404 to anyone without a session. The admin bar,
 draft labels, edit links and admin styles are rendered only for a session, so readers download
-none of it. The editor's script is bundled only into the editor pages.
+none of it. The editor's script is bundled only into the editor pages, and fetches its
+CodeMirror chunk from there. Without JavaScript the editor is still a plain form that saves: the
+settings drawer and publish panel are native popovers, and the text is a textarea.
 
 ## 6. Environments
 
@@ -460,7 +462,7 @@ only — it is not the deployment mechanism.
 | Layer | What | How long | Cleared by |
 |---|---|---|---|
 | Browser | pages | 60 s | expiry only |
-| Cloudflare edge | pages, RSS, sitemap (tag `html`); link previews (tag `preview`) | 1 h; previews 1 day | publish, editor saves and `pnpm deploy:prod` purge tag `html` |
+| Cloudflare edge | pages, RSS, sitemap (tag `html`); link previews (tag `preview`) | 1 h; previews 1 day | publish, editor saves (except draft to draft) and `pnpm deploy:prod` purge tag `html` |
 | `api` memory | rendered post HTML | until `updated_at` changes | republishing or saving |
 
 Hashed files (`/_astro/*`, post images) are `immutable` for a year everywhere: a changed file gets a

@@ -13,8 +13,6 @@ if (Astro.request.method === "POST") {
 }
 ---
 
-<Base title="New post">
-  <section class="wrap">
-    <Editor values={values} isNew error={error} />
-  </section>
+<Base title="New post" bare>
+  <Editor values={values} isNew error={error} />
 </Base>

@@ -164,6 +164,13 @@ func (s *Server) adminSave(c *gin.Context) {
 	}
 
 	ctx := c.Request.Context()
+	// A draft that stays a draft changes nothing a reader sees, so it doesn't
+	// purge the edge cache. The editor autosaves drafts every few seconds.
+	public := true
+	if meta.Status == "draft" {
+		prev, err := s.admin.store.GetAny(ctx, meta.Slug)
+		public = err == nil && prev.Status == "published"
+	}
 	rev, err := s.admin.pub.Save(ctx, publishing.Draft{Meta: meta, Body: []byte(req.Markdown)}, req.Revision, "web")
 	var invalid *publishing.InvalidError
 	switch {
@@ -179,7 +186,7 @@ func (s *Server) adminSave(c *gin.Context) {
 	}
 
 	out := gin.H{"revision": rev}
-	if s.admin.purge != nil {
+	if s.admin.purge != nil && public {
 		if err := s.admin.purge.Tags(ctx, purge.HTML); err != nil {
 			// Saved all the same; readers see it within the edge TTL.
 			slog.Error("admin: purge after save", "slug", meta.Slug, "err", err)

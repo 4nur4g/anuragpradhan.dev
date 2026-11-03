@@ -43,8 +43,9 @@ export function valuesFromForm(form: FormData): EditorValues {
   const text = (k: string) => String(form.get(k) ?? "");
   return {
     slug: text("slug").trim(),
-    title: text("title"),
-    description: text("description"),
+    // One line each, though the editor shows them as wrapping text boxes.
+    title: text("title").replace(/\s*[\r\n]+\s*/g, " "),
+    description: text("description").replace(/\s*[\r\n]+\s*/g, " "),
     tags: text("tags"),
     // The clicked button names the status: "Save draft" or "Publish".
     status: text("status") === "published" ? "published" : "draft",

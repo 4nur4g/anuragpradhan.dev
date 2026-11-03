@@ -18,6 +18,8 @@ interface Props {
   jsonLd?: Record<string, unknown>;
   /** Load the admin styles without an admin session (the login page). */
   adminStyles?: boolean;
+  /** Just the page: no header, admin bar or footer (the editor). */
+  bare?: boolean;
 }
 
 const SITE_NAME = "Anurag Pradhan";
@@ -28,6 +30,7 @@ const {
   image,
   jsonLd,
   adminStyles,
+  bare,
 } = Astro.props;
 const admin = Astro.locals.admin;
 
@@ -111,7 +114,7 @@ cacheAtEdge(Astro.response.headers, PAGE);
   <body>
     <a class="skip-link" href="#content">Skip to content</a>
 
-    <header class="site-header" transition:persist>
+    {!bare && <header class="site-header" transition:persist>
       <div class="wrap">
         <a class="wordmark" href="/">anuragpradhan<span class="slash">.dev</span></a>
         <nav class="site-nav" aria-label="Main">
@@ -125,11 +128,11 @@ cacheAtEdge(Astro.response.headers, PAGE);
           </button>
         </nav>
       </div>
-    </header>
+    </header>}
 
     {/* Outside the persisted header, so logging out removes it. Log out is a
         POST: links are prefetched on hover. */}
-    {admin && (
+    {admin && !bare && (
       <div class="admin-bar">
         <div class="wrap">
           <span class="label">admin</span>
@@ -146,7 +149,7 @@ cacheAtEdge(Astro.response.headers, PAGE);
       <slot />
     </main>
 
-    <footer class="site-footer" transition:persist>
+    {!bare && <footer class="site-footer" transition:persist>
       <div class="wrap">
         <span>© {new Date().getUTCFullYear()} Anurag Pradhan</span>
         <span class="footer-links">
@@ -154,7 +157,7 @@ cacheAtEdge(Astro.response.headers, PAGE);
           <a href="https://github.com/4nur4g">source</a>
         </span>
       </div>
-    </footer>
+    </footer>}
 
     {/* ClientRouter re-runs inline body scripts on navigation; the guard
         keeps this to one set of listeners (two would cancel each other out).

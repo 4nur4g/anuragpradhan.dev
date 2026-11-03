@@ -186,8 +186,35 @@ func TestAdminSaveConflictsAndInvalid(t *testing.T) {
 	if rec := sendJSON(h, http.MethodPut, "/admin/api/posts/Bad_Slug", ok); rec.Code != http.StatusUnprocessableEntity {
 		t.Errorf("bad slug: %d, want 422", rec.Code)
 	}
-	if purger.calls != 2 {
-		t.Errorf("purges = %d, want 2 (only successful saves)", purger.calls)
+	if purger.calls != 0 {
+		t.Errorf("purges = %d, want 0 (drafts only, and failures)", purger.calls)
+	}
+}
+
+func TestAdminSavePurgesOnlyWhatReadersSee(t *testing.T) {
+	_, _, purger, h := adminSetup()
+	save := func(status string, revision int) {
+		t.Helper()
+		body := map[string]any{"title": "T", "status": status, "published_at": "2026-10-06", "markdown": "x", "revision": revision}
+		if rec := sendJSON(h, http.MethodPut, "/admin/api/posts/p", body); rec.Code != http.StatusOK {
+			t.Fatalf("save %s: %d %s", status, rec.Code, rec.Body)
+		}
+	}
+	for i, step := range []struct {
+		status string
+		purges int
+	}{
+		{"draft", 0},     // a new draft
+		{"draft", 0},     // an autosave
+		{"published", 1}, // publish
+		{"published", 2}, // update
+		{"draft", 3},     // unpublish
+		{"draft", 3},     // a draft again
+	} {
+		save(step.status, i)
+		if purger.calls != step.purges {
+			t.Errorf("step %d (%s): purges = %d, want %d", i, step.status, purger.calls, step.purges)
+		}
 	}
 }
 

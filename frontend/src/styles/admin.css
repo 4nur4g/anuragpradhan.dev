@@ -130,52 +130,216 @@
 .dark .form-ok { color: #4ade80; }
 
 /* ---------------------------------------------------------------- editor */
-.editor { padding-top: 32px; padding-bottom: 64px; }
-.editor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.editor-grid .wide { grid-column: 1 / -1; }
-@media (max-width: 640px) { .editor-grid { grid-template-columns: 1fr; } }
+/* The page is the writing: title and body in the post's own type, in the
+   reading column, with a quiet bar above and the rest in panels. */
+.editor { min-height: 100vh; }
 
-.editor-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); }
-.editor-tabs button {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  background: none;
-  border: 1px solid transparent;
-  border-bottom: 0;
-  padding: 6px 12px;
-  color: var(--fg-muted);
-  cursor: pointer;
-  margin-bottom: -1px;
-}
-.editor-tabs button[aria-selected="true"] { color: var(--fg); border-color: var(--rule); background: var(--bg); }
-.editor-tabs .tools { margin-left: auto; display: flex; gap: 8px; align-items: center; }
-
-.editor-body {
-  font-family: var(--font-mono) !important;
-  font-size: 14px !important;
-  line-height: 1.6;
-  min-height: 60vh;
-  resize: vertical;
-  tab-size: 2;
-}
-.editor-body.dragging { outline: 2px dashed var(--link); }
-.editor-preview {
-  min-height: 60vh;
-  border: 1px solid var(--hairline);
-  padding: 8px 24px 24px;
-}
-
-.editor-actions {
+.editor-bar {
   position: sticky;
-  bottom: 0;
+  top: 0;
+  z-index: 10;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 0;
-  background: var(--bg);
-  border-top: 1px solid var(--rule);
+  gap: 16px;
+  padding: 10px var(--gutter);
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--rule);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--fg-faint);
+  transition: opacity 0.3s;
 }
-.editor-actions .status { margin-right: auto; font-size: 13px; color: var(--fg-faint); }
+.editor.typing .editor-bar,
+.editor.focus .editor-bar { opacity: 0.15; }
+.editor.focus .editor-bar:hover,
+.editor.typing .editor-bar:focus-within { opacity: 1; }
+.editor-back { color: var(--fg-muted); text-decoration: none; }
+.editor-back:hover { color: var(--fg); }
+.editor-status { color: var(--fg-muted); }
+.editor-count { margin-right: auto; }
+.editor-tools { display: flex; align-items: center; gap: 14px; }
+.editor-tool {
+  font: inherit;
+  color: var(--fg-muted);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: none;
+}
+.editor-tool:hover,
+.editor-tool[aria-pressed="true"] { color: var(--fg); }
+@media (max-width: 720px) {
+  .editor-bar { flex-wrap: wrap; gap: 8px 14px; }
+  .editor-count { display: none; }
+  .editor-status { margin-right: auto; }
+  .editor-tools { width: 100%; justify-content: flex-end; }
+}
+
+.editor-messages {
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+  display: grid;
+  gap: 8px;
+}
+.editor-messages:not(:empty) { padding-top: 16px; }
+
+/* The column inside the site's rails (body::before), as on a post page. */
+.editor-main { padding-top: 48px; }
+.editor-page,
+.editor-preview { max-width: var(--measure); margin: 0 auto; padding: 0 var(--gutter); box-sizing: border-box; }
+
+.editor-title {
+  display: block;
+  width: 100%;
+  border: 0;
+  padding: 0;
+  resize: none;
+  overflow: hidden;
+  background: none;
+  color: var(--fg-heading);
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+.editor-title:focus { outline: none; }
+.editor-title::placeholder { color: var(--fg-faint); opacity: 0.6; }
+@media (max-width: 640px) { .editor-title { font-size: 30px; } }
+
+.editor-meta {
+  margin: 10px 0 32px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--fg-faint);
+}
+
+/* The bare textarea (no JavaScript, or before CodeMirror loads) looks the same. */
+.editor-body {
+  display: block;
+  width: 100%;
+  min-height: 60vh;
+  border: 0;
+  padding: 0;
+  resize: none;
+  background: none;
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 1.7;
+  field-sizing: content;
+}
+.editor-body:focus { outline: none; }
+.editor-body[hidden] { display: none; }
+.editor-body-wrap { min-height: 60vh; }
+.editor-body-wrap.dragging { outline: 2px dashed var(--link); outline-offset: 8px; }
+
+/* Preview: beside the writing when there's room, instead of it when not. */
+.editor-preview { padding-bottom: 40vh; }
+.editor-preview-title {
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1.15;
+  margin: 0 0 32px;
+  color: var(--fg-heading);
+}
+/* Two columns don't fit the one set of rails: they give way to a divider. */
+body:has(.editor.previewing)::before { display: none; }
+.editor.previewing .editor-main { display: grid; grid-template-columns: 1fr 1fr; }
+.editor.previewing .editor-page,
+.editor.previewing .editor-preview { width: 100%; padding: 0 40px; margin: 0; }
+.editor.previewing .editor-page { justify-self: end; }
+.editor.previewing .editor-preview { justify-self: start; border-left: 1px solid var(--rule); }
+@media (max-width: 1100px) {
+  body:has(.editor.previewing)::before { display: block; }
+  .editor.previewing .editor-main { display: block; }
+  .editor.previewing .editor-page { display: none; }
+  .editor.previewing .editor-preview { border: 0; padding: 0 var(--gutter); margin: 0 auto; }
+}
+
+/* Panels: settings slides in from the right; publish drops from the bar. */
+.editor-panel {
+  margin: 0;
+  border: 1px solid var(--hairline);
+  background: var(--bg-elevated);
+  color: var(--fg);
+  padding: 20px;
+  box-sizing: border-box;
+  display: none;
+  gap: 18px;
+  font-size: 14px;
+}
+.editor-panel:popover-open { display: grid; align-content: start; }
+.editor-panel::backdrop { background: rgb(0 0 0 / 0.2); }
+.editor-settings {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(360px, 100vw);
+  height: 100vh;
+  max-height: none;
+  border-width: 0 0 0 1px;
+  overflow-y: auto;
+}
+.editor-publish {
+  position: fixed;
+  inset: 56px var(--gutter) auto auto;
+  width: min(320px, calc(100vw - 2 * var(--gutter)));
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
+}
+.editor-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+.editor-panel-head button { background: none; border: 0; color: var(--fg-faint); cursor: pointer; font: inherit; }
+.editor-panel-head button:hover { color: var(--fg); }
+.editor-panel label { display: grid; gap: 6px; }
+.editor-panel label > span:first-child,
+.editor-share-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+}
+.editor-panel input,
+.editor-panel textarea {
+  font: inherit;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--hairline);
+  padding: 7px 9px;
+  border-radius: 0;
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+}
+.editor-panel input:focus,
+.editor-panel textarea:focus { outline: 2px solid var(--link); outline-offset: -1px; }
+.editor-panel input:read-only { color: var(--fg-muted); background: var(--surface); }
+.editor-panel .hint { font-size: 12px; color: var(--fg-faint); }
+.editor-panel .hint .over { color: #b45309; }
+.editor-panel .button.primary { justify-content: center; }
+.editor-panel-foot { display: grid; gap: 6px; justify-items: start; padding-top: 6px; border-top: 1px solid var(--rule); }
+
+.editor-share { display: grid; gap: 3px; font-size: 13px; line-height: 1.4; }
+.editor-share-label { margin-bottom: 4px; }
+.editor-share-url { font-size: 12px; color: var(--fg-faint); }
+.editor-share-title { color: var(--link); font-size: 15px; }
+.editor-share-desc {
+  color: var(--fg-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 
 /* -------------------------------------------------------------- post table */
 .admin-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 24px; }

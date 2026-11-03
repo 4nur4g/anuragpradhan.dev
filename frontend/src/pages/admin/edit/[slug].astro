@@ -24,8 +24,6 @@ const warning = Astro.url.searchParams.get("warning");
 const message = saved ? `Saved · revision ${saved}` : undefined;
 ---
 
-<Base title={`Edit: ${values.title || slug}`}>
-  <section class="wrap">
-    <Editor values={values} isNew={false} error={error ?? warning ?? undefined} message={message} />
-  </section>
+<Base title={`Edit: ${values.title || slug}`} bare>
+  <Editor values={values} isNew={false} error={error ?? warning ?? undefined} message={message} />
 </Base>

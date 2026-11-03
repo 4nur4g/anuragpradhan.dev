@@ -42,17 +42,28 @@ S3Mock standing in for R2. The header comment in `docker-compose.yml` shows how 
 
 Visit `/login` (it isn't linked anywhere) and sign in. Admin mode adds a bar under the header
 (**new post**, **all posts**, **log out**), shows drafts and scheduled posts on the homepage, and
-puts an **edit** link on every post. In the editor:
+puts an **edit** link on every post.
 
-- **save draft** / **publish** (or **unpublish** / **update** once it's live). Cmd+S saves in place.
-- **preview** renders through the real renderer, so it matches the live page.
-- Paste, drop or pick images; they're uploaded and inserted at the cursor. A post needs its slug
-  first, and the slug is fixed after the first save or the first image.
+The editor is the page: the title and the text in the post's own type, in its column, with the
+markdown marks shown but dimmed. Above it, a quiet bar:
+
+- **save draft** and **publish…**. Drafts also save themselves a few seconds after you stop typing.
+  **publish…** asks for the date: today publishes now, a later date schedules the post for
+  midnight that day, an earlier one backdates it. Once a post is live, the bar has **update**
+  instead, and nothing changes on the site until you press it (or Cmd+S).
+- **settings** opens a drawer with the slug, description, tags (and, once live, the date and
+  **unpublish**), with a preview of how the post shows in search results.
+- **preview** (Cmd+Shift+P) renders through the real renderer, beside the writing on a wide
+  screen and in place of it on a narrow one, and follows your typing.
+- **image**, or paste or drop one into the text: it's uploaded and inserted at the cursor. The
+  slug follows the title until the first save or the first image, then it's fixed.
+- The bar fades while you type. Cmd+. keeps it faded.
 - Unsaved text is kept in the browser and offered back if you leave or reload.
 - If the post was saved somewhere else since you opened it, saving is refused rather than
-  overwriting. Copy your text, reload, and reapply.
+  overwriting, and autosave stops. Copy your text, reload, and reapply.
 
-A save purges Cloudflare's cached pages, as a publish does.
+Saving a published post, publishing and unpublishing purge Cloudflare's cached pages, as a
+publish does. Saving a draft doesn't: readers can't see it.
 
 Locally, `docker compose up --build` has the editor on, with the username `admin` and the password
 `local-admin-password`. For dev servers, give the API `ADMIN_API_TOKEN`, and give the site the same
