@@ -201,8 +201,8 @@
 
 /* ------------------------------------------------------------- admin bar */
 .admin-bar {
+  position: relative;
   border-bottom: 1px solid var(--rule);
-  background: var(--surface);
 }
 .admin-bar .wrap {
   display: flex;
@@ -219,12 +219,6 @@
 .admin-head { display: flex; align-items: baseline; gap: 16px; }
 .admin-head h1 { margin-right: auto; }
 
-.admin-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 24px; }
-.admin-table th { text-align: left; padding: 6px 8px 6px 0; }
-.admin-table td { padding: 10px 8px 10px 0; border-top: 1px solid var(--rule); vertical-align: baseline; }
-.admin-table td:last-child { text-align: right; padding-right: 0; }
-.admin-table .mono { font-family: var(--font-mono); font-size: 12px; color: var(--fg-muted); white-space: nowrap; }
-
 /* An admin's note on a post page: draft, scheduled or live, and edit. */
 .post-notice { margin-bottom: 24px; }
 
@@ -236,53 +230,44 @@
 /* The page is the writing: title and body in the post's own type, in the
    reading column, with a quiet bar above and the rest in panels. */
 .editor { min-height: 100vh; }
-/* <main> is a stacking context (its view-transition-name), so the bar's
-   z-index only counts inside it. Raised over the column's edges
-   (body::before), it hides them behind the bar; main itself is transparent,
-   so they still show everywhere else. */
-body > main:has(> .editor) { position: relative; z-index: 7; }
 
+/* The editor's header, built as the site's: sticky on the page's own
+   background, a rule edge to edge, the controls in the column, and the
+   column's edges (body::before) running through it to their marks
+   (global.css). */
 .editor-bar {
   position: sticky;
   top: 0;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 10px var(--gutter);
-  /* Solid, and over the column's edges (body::before): they'd cut between
-     the bar's controls, which span the whole width. */
+  z-index: 5;
   background: var(--bg);
   border-bottom: 1px solid var(--rule);
-  white-space: nowrap;
   font-family: var(--font-mono);
   font-size: 12px;
   color: var(--fg-faint);
   transition: opacity 0.3s;
 }
+.editor-bar .wrap {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+  white-space: nowrap;
+}
 .editor.typing .editor-bar,
 .editor.focus .editor-bar { opacity: 0.15; }
 .editor.focus .editor-bar:hover,
 .editor.typing .editor-bar:focus-within { opacity: 1; }
-.editor-status { color: var(--fg-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.editor-count { margin-right: auto; }
+.editor-status { color: var(--fg-muted); min-width: 0; margin-right: auto; overflow: hidden; text-overflow: ellipsis; }
 .editor-tools { display: flex; align-items: center; gap: 14px; flex: none; }
-/* Narrower, the count goes; then the bar takes two rows: where you are,
-   and the controls. */
-@media (max-width: 1100px) {
-  .editor-count { display: none; }
-  .editor-status { margin-right: auto; }
-}
 @media (max-width: 720px) {
-  .editor-bar { flex-wrap: wrap; gap: 8px 14px; }
+  /* The bar takes two rows: where you are, and the controls. */
+  .editor-bar .wrap { flex-wrap: wrap; gap: 8px 14px; padding-block: 10px; }
   /* Wraps rather than clips, on the narrowest phones. */
   .editor-tools { width: 100%; justify-content: flex-end; flex-wrap: wrap; gap: 8px 12px; }
 }
 @media (max-width: 480px) {
   .editor-tools { gap: 8px 10px; }
   .editor-tools .long { display: none; }
-  /* One row of controls: the post list links to the post too. */
-  .editor-tools [data-view] { display: none; }
 }
 
 .editor-messages {
@@ -292,7 +277,7 @@ body > main:has(> .editor) { position: relative; z-index: 7; }
   display: grid;
   gap: 8px;
 }
-.editor-messages:not(:empty) { padding-top: 16px; }
+.editor-messages:has(> :not([hidden])) { padding-top: 16px; }
 
 /* The column inside the site's rails (body::before), as on a post page. */
 .editor-main { padding-top: 48px; }
@@ -319,11 +304,15 @@ body > main:has(> .editor) { position: relative; z-index: 7; }
 @media (max-width: 640px) { .editor-title { font-size: 30px; } }
 
 .editor-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
   margin: 10px 0 32px;
   font-family: var(--font-mono);
   font-size: 12px;
   color: var(--fg-faint);
 }
+.editor-meta > :empty { display: none; }
 
 /* The bare textarea (no JavaScript, or before CodeMirror loads) looks the same. */
 .editor-body {
@@ -354,18 +343,34 @@ body > main:has(> .editor) { position: relative; z-index: 7; }
   margin: 0 0 32px;
   color: var(--fg-heading);
 }
-/* Two columns don't fit the one set of rails: they give way to a divider. */
-body:has(.editor.previewing)::before { display: none; }
-.editor.previewing .editor-main { display: grid; grid-template-columns: 1fr 1fr; }
-.editor.previewing .editor-page,
-.editor.previewing .editor-preview { width: 100%; padding: 0 40px; margin: 0; }
-.editor.previewing .editor-page { justify-self: end; }
-.editor.previewing .editor-preview { justify-self: start; border-left: 1px solid var(--rule); }
+/* Two columns don't fit the one set of rails: they give way to one rule
+   down the middle, which meets the bar's as the edges do, with a mark. */
+@media (min-width: 1101px) {
+  body:has(.editor.previewing)::before,
+  .editor.previewing .editor-bar::after { display: none; }
+  .editor.previewing .editor-bar .wrap { max-width: none; }
+  .editor.previewing .editor-main { display: grid; grid-template-columns: 1fr 1fr; padding-top: 0; }
+  .editor.previewing .editor-page,
+  .editor.previewing .editor-preview { width: 100%; max-width: var(--measure); padding: 48px 40px 0; margin: 0; }
+  .editor.previewing .editor-page { justify-self: end; }
+  .editor.previewing .editor-preview { justify-self: start; border-left: 1px solid var(--rule); padding-bottom: 40vh; }
+  /* Full height, so the rule runs down the page as the edges do. */
+  .editor.previewing .editor-main { min-height: calc(100vh - 57px); }
+  /* Its mark where it meets the bar's rule, drawn by the bar as the
+     edges' are (the bar would cover one drawn from below). Only when no
+     message sits between the two. */
+  .editor.previewing:not(:has(.editor-messages > :not([hidden]))) .editor-bar::after {
+    display: block;
+    width: calc(2 * var(--arm) + 1px);
+    margin-left: 0.5px;
+    background:
+      var(--ink) center / var(--weight) 100%,
+      var(--ink) center / 100% var(--weight);
+    background-repeat: no-repeat;
+  }
+}
 @media (max-width: 1100px) {
-  body:has(.editor.previewing)::before { display: block; }
-  .editor.previewing .editor-main { display: block; }
   .editor.previewing .editor-page { display: none; }
-  .editor.previewing .editor-preview { border: 0; padding: 0 var(--gutter); margin: 0 auto; }
 }
 
 /* The two panels (components/admin/Panel.astro): settings slides in from
@@ -422,3 +427,35 @@ body:has(.editor.previewing)::before { display: none; }
 .admin-table td { padding: 10px 8px 10px 0; border-top: 1px solid var(--rule); vertical-align: baseline; }
 .admin-table td:last-child { text-align: right; padding-right: 0; }
 .admin-table .mono { font-family: var(--font-mono); font-size: 12px; color: var(--fg-muted); white-space: nowrap; }
+/* Where the column's edges are drawn, each row's rule reaches out to meet
+   them, with the marks every such rule has (global.css). */
+@media screen and (min-width: 721px) {
+  .admin-table { width: calc(100% + 2 * var(--gutter)); margin-inline: calc(-1 * var(--gutter)); }
+  .admin-table :is(th, td):first-child { padding-left: var(--gutter); }
+  .admin-table :is(th, td):last-child { padding-right: var(--gutter); }
+  .admin-table td:first-child,
+  .admin-table td:last-child { position: relative; }
+  .admin-table td:first-child::before,
+  .admin-table td:last-child::after {
+    --arm: 5px;
+    --weight: 1.5px;
+    --ink: linear-gradient(var(--corner), var(--corner));
+    content: "";
+    position: absolute;
+    top: calc(-1 * var(--arm) - 1px);
+    width: var(--arm);
+    height: calc(2 * var(--arm) + 1px);
+    pointer-events: none;
+    background-repeat: no-repeat;
+  }
+  .admin-table td:first-child::before {
+    left: 0;
+    background: var(--ink) left top / var(--weight) 100%, var(--ink) left center / 100% var(--weight);
+    background-repeat: no-repeat;
+  }
+  .admin-table td:last-child::after {
+    right: 0;
+    background: var(--ink) right top / var(--weight) 100%, var(--ink) right center / 100% var(--weight);
+    background-repeat: no-repeat;
+  }
+}

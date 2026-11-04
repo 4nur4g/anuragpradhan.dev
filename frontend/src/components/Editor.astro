@@ -32,25 +32,27 @@ const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · rev
   data-post-status={values.status}
   data-astro-reload
 >
+  {/* Like the site's header: its rule runs edge to edge, and its controls sit
+      in the column, which the column's edges pass through. */}
   <header class="editor-bar">
-    <a class="quiet" href="/admin">← posts</a>
-    <span class="editor-status" aria-live="polite" data-status>{status}</span>
-    <span class="editor-count" data-count></span>
-    <span class="editor-tools">
-      <button class="quiet" type="button" data-pick-image title="Add an image. Or paste or drop one into the text.">image</button>
-      <input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" multiple hidden data-image-input />
-      <button class="quiet" type="button" aria-pressed="false" data-toggle-preview title="Preview (⌘⇧P)" hidden>preview</button>
-      <button class="quiet" type="button" popovertarget="editor-settings" title="Slug, description, tags">settings</button>
-      {!isNew && <a class="quiet" href={`/blog/${values.slug}`} data-astro-reload data-view>view</a>}
-      {published ? (
-        <button class="button primary" type="submit" name="status" value="published">update</button>
-      ) : (
-        <>
-          <button class="button" type="submit" name="status" value="draft">save<span class="long"> draft</span></button>
-          <button class="button primary" type="button" popovertarget="editor-publish">publish…</button>
-        </>
-      )}
-    </span>
+    <div class="wrap">
+      <a class="quiet" href="/admin">← posts</a>
+      <span class="editor-status" aria-live="polite" data-status>{status}</span>
+      <span class="editor-tools">
+        <button class="quiet" type="button" data-pick-image title="Add an image. Or paste or drop one into the text.">image</button>
+        <input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" multiple hidden data-image-input />
+        <button class="quiet" type="button" aria-pressed="false" data-toggle-preview title="Preview (⌘⇧P)" hidden>preview</button>
+        <button class="quiet" type="button" popovertarget="editor-settings" title="Slug, description, tags">settings</button>
+        {published ? (
+          <button class="button primary" type="submit" name="status" value="published">update</button>
+        ) : (
+          <>
+            <button class="button" type="submit" name="status" value="draft">save<span class="long"> draft</span></button>
+            <button class="button primary" type="button" popovertarget="editor-publish">publish…</button>
+          </>
+        )}
+      </span>
+    </div>
   </header>
 
   <div class="editor-messages" data-messages>
@@ -69,7 +71,11 @@ const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · rev
   <div class="editor-main">
     <div class="editor-page">
       <textarea class="editor-title" name="title" rows="1" required placeholder="Title" aria-label="Title" data-title>{values.title}</textarea>
-      <p class="editor-meta" data-slugline>/blog/{values.slug || "…"}</p>
+      <p class="editor-meta">
+        <span data-slugline>/blog/{values.slug || "…"}</span>
+        <span data-count></span>
+        {!isNew && <a class="quiet" href={`/blog/${values.slug}`} data-astro-reload>view</a>}
+      </p>
       <div class="editor-body-wrap" data-body-wrap>
         <textarea class="editor-body" name="markdown" spellcheck="true" placeholder="Write…" aria-label="Post body (markdown)" data-body>{values.markdown}</textarea>
       </div>

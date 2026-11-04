@@ -1003,6 +1003,8 @@ h1, h2, h3, h4 {
   .resume-entry, .timeline, .timeline-entry, hr { position: relative; }
 
   .site-header::after,
+  .admin-bar::after,
+  .editor-bar::after,
   .site-footer::before,
   .intro-card::before,
   .intro-card::after,
@@ -1040,10 +1042,14 @@ h1, h2, h3, h4 {
   .timeline-entry + .timeline-entry::before,
   hr::before { top: calc(-1 * var(--arm) - 1px); }
   .site-header::after,
+  .admin-bar::after,
+  .editor-bar::after,
   .intro-card::after { bottom: calc(-1 * var(--arm) - 1px); }
   /* The header and footer rules run edge to edge; their marks sit on the
      column, like body::before. */
   .site-header::after,
+  .admin-bar::after,
+  .editor-bar::after,
   .site-footer::before {
     left: 50%;
     right: auto;
