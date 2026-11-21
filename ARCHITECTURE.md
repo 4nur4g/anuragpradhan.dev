@@ -63,7 +63,10 @@ dropped: it only sees static routes, so on a server-rendered site it would miss 
 No ORM. No dependency-injection framework. No logging library — `log/slog` is in the standard
 library. No HTML sanitiser: goldmark does not render raw HTML unless you explicitly pass
 `html.WithUnsafe()`, and we don't, so there is no injection surface to sanitise. (If raw HTML in
-posts is ever wanted, that's the moment to add `bluemonday` — not before.)
+posts is ever wanted, that's the moment to add `bluemonday` — not before.) The one `<iframe>` the
+renderer emits, a video player, is written by the renderer itself from an allowlist (§4, Videos),
+not passed through from a post. If a page-wide Content-Security-Policy is ever added, it needs
+`frame-src` for `watchclueso.com`, `www.youtube-nocookie.com` and `player.vimeo.com`.
 
 ## 2. Repository layout
 
@@ -258,6 +261,30 @@ An unchanged image keeps its URL across republishes. Images uploaded in the edit
 same way, from their filename (or `image-<timestamp>` when pasted), and the editor inserts the
 same `name.hash.png?w=…&h=…` reference the CLI writes. A save checks that every image the body
 refers to exists in the bucket.
+
+### Videos
+
+A video is embedded with image syntax, and only that way:
+
+```markdown
+![What the video shows](https://youtu.be/dQw4w9WgXcQ "Optional caption")
+```
+
+If the source is a video on Clueso (`watchclueso.com/embed/<id>`), YouTube (`watch?v=`,
+`youtu.be`, `shorts/`, `embed/`) or Vimeo (`vimeo.com/<id>`, `player.vimeo.com/video/<id>`), and
+it stands alone in its paragraph, it renders as a player: an `<iframe>` in a `<figure>`, the alt
+text as the frame's accessible title, the quoted title as its caption. YouTube plays from
+`youtube-nocookie.com`, and Shorts get a tall frame. Bare and inline links to videos stay links.
+A video image mid-sentence becomes a link to it, since a player can't sit inside a line of text,
+and one inside a link keeps only its alt text. A malformed ID, an unsupported URL form or any
+other host leaves the markdown as it would be without this (an image, or a link).
+
+The providers are a table in `internal/render/embed.go`. Only the video ID comes from the post,
+checked against the provider's pattern; the player URL and every attribute (`allow`,
+`referrerpolicy`, lazy loading) are fixed there. Adding a provider is an entry and a test case.
+Not yet supported: Clueso share-page links, unlisted Vimeo links (`vimeo.com/<id>/<hash>`), and
+start times. The editor's preview swaps in only the blocks that changed, so a player doesn't
+reload each time typing pauses.
 
 ### Publish semantics
 
@@ -498,7 +525,8 @@ browser it's the only record of their titles, dates and tags until they're pulle
 
 No user accounts beyond the one admin login. No comments. No search — at this post count,
 Cmd+F on the homepage is sufficient. No client-side state or SPA framework — navigation is smooth via `<ClientRouter />`, but every URL is still a server-rendered page. No analytics beyond Cloudflare's cookieless
-beacon. Each of these is easy to add later and none of them earns its complexity today.
+beacon. (A post that embeds a video does load that provider's player, and whatever it measures,
+once the player nears the viewport; YouTube's no-cookie domain holds off cookies until play.) Each of these is easy to add later and none of them earns its complexity today.
 
 ## 10. Build order
 

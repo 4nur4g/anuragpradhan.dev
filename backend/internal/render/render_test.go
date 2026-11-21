@@ -121,11 +121,11 @@ func TestImageDimensions(t *testing.T) {
 }
 
 func TestFigureFromTitle(t *testing.T) {
-	html, err := New("").HTML("p", []byte("![alt](a.png \"How <it> flows\")\n\ntext ![alt](b.png \"t\") more\n"))
+	html, err := New("").HTML("p", []byte("![alt](a.png \"How <it> \\\"flows\\\" &amp; more\")\n\ntext ![alt](b.png \"t\") more\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`<figure><img src="/images/p/a.png" alt="alt"`, "<figcaption>How &lt;it&gt; flows</figcaption></figure>", `<p>text <img src="/images/p/b.png"`} {
+	for _, want := range []string{`<figure><img src="/images/p/a.png" alt="alt"`, "<figcaption>How &lt;it&gt; &quot;flows&quot; &amp; more</figcaption></figure>", `<p>text <img src="/images/p/b.png"`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("missing %q in:\n%s", want, html)
 		}

@@ -497,6 +497,35 @@ const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · rev
     const preview = $<HTMLElement>("[data-preview]");
     const previewHtml = $<HTMLElement>("[data-preview-html]");
     let previewing = false;
+    // Swap in a new render without touching blocks that didn't change.
+    // Replacing everything would reload every video player (and re-decode
+    // every image) each time typing pauses. Unchanged blocks keep their
+    // node, and are never moved: moving an iframe reloads it too.
+    const blockHtml = new WeakMap<ChildNode, string>();
+    function patchPreview(html: string) {
+      const t = document.createElement("template");
+      t.innerHTML = html;
+      const unused = new Map<string, ChildNode[]>();
+      for (const n of [...previewHtml.childNodes]) {
+        const key = blockHtml.get(n);
+        if (key === undefined) { n.remove(); continue; } // e.g. "Rendering…"
+        unused.set(key, [...(unused.get(key) ?? []), n]);
+      }
+      const want = [...t.content.childNodes].map((n) => {
+        const key = n instanceof Element ? n.outerHTML : n.textContent ?? "";
+        const kept = unused.get(key)?.shift();
+        if (kept) return kept;
+        blockHtml.set(n, key);
+        return n;
+      });
+      for (const list of unused.values()) list.forEach((n) => n.remove());
+      let at = previewHtml.firstChild;
+      for (const n of want) {
+        if (n === at) at = at.nextSibling;
+        else previewHtml.insertBefore(n, at);
+      }
+    }
+
     let rendered = "";
     let renderTimer: ReturnType<typeof setTimeout> | undefined;
     cleanups.push(() => clearTimeout(renderTimer));
@@ -515,7 +544,7 @@ const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · rev
         const out = await res.json();
         if (rendered !== f.markdown) return; // a newer render is on its way
         // The API's renderer drops raw HTML from markdown, as on the live page.
-        if (res.ok) previewHtml.innerHTML = out.html;
+        if (res.ok) patchPreview(out.html);
         else previewHtml.textContent = out.error ?? "Couldn't render.";
       } catch {
         previewHtml.textContent = "Couldn't reach the server.";

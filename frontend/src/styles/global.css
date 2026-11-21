@@ -620,6 +620,18 @@ h1, h2, h3, h4 {
   margin-top: 8px;
 }
 
+/* Video players (render/embed.go). The frame keeps its shape before the
+   player loads, so nothing below it moves. */
+.prose .embed iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: var(--surface);
+}
+.prose .embed-16x9 iframe { aspect-ratio: 16 / 9; }
+.prose .embed-9x16 iframe { aspect-ratio: 9 / 16; max-width: 360px; margin-inline: auto; }
+.prose .embed-9x16 figcaption { text-align: center; }
+
 .prose .table-wrap { overflow-x: auto; }
 
 .prose table {

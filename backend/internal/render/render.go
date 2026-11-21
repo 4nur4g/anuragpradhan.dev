@@ -3,7 +3,9 @@
 // relative image paths rewritten to wherever post images are served.
 //
 // Raw HTML in markdown is omitted (goldmark's default — html.WithUnsafe is
-// deliberately not set), so the output needs no separate sanitiser.
+// deliberately not set), so the output needs no separate sanitiser. The one
+// iframe it can emit, a video player, is built here from an allowlist
+// (embed.go).
 package render
 
 import (
@@ -25,6 +27,7 @@ import (
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/renderer"
+	gmhtml "github.com/yuin/goldmark/renderer/html"
 	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
 )
@@ -60,6 +63,9 @@ func New(assetBase string) *Renderer {
 			goldmark.WithParserOptions(
 				parser.WithAutoHeadingID(),
 				parser.WithASTTransformers(
+					// Lower runs first: videos must become players before
+					// imageTransformer sees them as pictures.
+					util.Prioritized(embedTransformer{}, 50),
 					util.Prioritized(imageTransformer{}, 100),
 					util.Prioritized(anchorTransformer{}, 100),
 				),
@@ -68,6 +74,7 @@ func New(assetBase string) *Renderer {
 				renderer.WithNodeRenderers(
 					util.Prioritized(codeRenderer{}, 100),
 					util.Prioritized(figureRenderer{}, 100),
+					util.Prioritized(embedRenderer{}, 100),
 					util.Prioritized(anchorRenderer{}, 100),
 				),
 			),
@@ -190,7 +197,11 @@ func (figureRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 		if entering {
 			_, _ = w.WriteString("<figure>")
 		} else {
-			fmt.Fprintf(w, "<figcaption>%s</figcaption></figure>\n", html.EscapeString(string(n.(*figure).caption)))
+			// The title is raw markdown: the writer resolves its backslash
+			// escapes and entities as goldmark does for a title attribute.
+			_, _ = w.WriteString("<figcaption>")
+			gmhtml.DefaultWriter.Write(w, n.(*figure).caption)
+			_, _ = w.WriteString("</figcaption></figure>\n")
 		}
 		return ast.WalkContinue, nil
 	})
