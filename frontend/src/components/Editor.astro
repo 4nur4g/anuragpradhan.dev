@@ -500,29 +500,39 @@ const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · rev
     // Swap in a new render without touching blocks that didn't change.
     // Replacing everything would reload every video player (and re-decode
     // every image) each time typing pauses. Unchanged blocks keep their
-    // node, and are never moved: moving an iframe reloads it too.
+    // node and are never moved, since moving an iframe reloads it too: the
+    // old and new blocks are lined up by their longest common subsequence,
+    // and only the blocks outside it are removed or inserted.
     const blockHtml = new WeakMap<ChildNode, string>();
     function patchPreview(html: string) {
       const t = document.createElement("template");
       t.innerHTML = html;
-      const unused = new Map<string, ChildNode[]>();
-      for (const n of [...previewHtml.childNodes]) {
-        const key = blockHtml.get(n);
-        if (key === undefined) { n.remove(); continue; } // e.g. "Rendering…"
-        unused.set(key, [...(unused.get(key) ?? []), n]);
+      const next = [...t.content.childNodes];
+      const nextKeys = next.map((n) => (n instanceof Element ? n.outerHTML : `#${n.textContent}`));
+      const old = [...previewHtml.childNodes];
+      const oldKeys = old.map((n) => blockHtml.get(n)); // undefined ("Rendering…") matches nothing
+      // common[i * w + j]: how many blocks old[i..] and next[j..] can share.
+      const w = next.length + 1;
+      const common = new Uint32Array((old.length + 1) * w);
+      for (let i = old.length - 1; i >= 0; i--) {
+        for (let j = next.length - 1; j >= 0; j--) {
+          common[i * w + j] = oldKeys[i] === nextKeys[j]
+            ? common[(i + 1) * w + j + 1] + 1
+            : Math.max(common[(i + 1) * w + j], common[i * w + j + 1]);
+        }
       }
-      const want = [...t.content.childNodes].map((n) => {
-        const key = n instanceof Element ? n.outerHTML : n.textContent ?? "";
-        const kept = unused.get(key)?.shift();
-        if (kept) return kept;
-        blockHtml.set(n, key);
-        return n;
-      });
-      for (const list of unused.values()) list.forEach((n) => n.remove());
-      let at = previewHtml.firstChild;
-      for (const n of want) {
-        if (n === at) at = at.nextSibling;
-        else previewHtml.insertBefore(n, at);
+      let i = 0, j = 0;
+      while (i < old.length || j < next.length) {
+        if (i < old.length && j < next.length && oldKeys[i] === nextKeys[j]) {
+          i++; j++; // unchanged: leave it where it is
+        } else if (j < next.length && (i === old.length || common[i * w + j + 1] >= common[(i + 1) * w + j])) {
+          blockHtml.set(next[j], nextKeys[j]);
+          previewHtml.insertBefore(next[j], old[i] ?? null);
+          j++;
+        } else {
+          old[i].remove();
+          i++;
+        }
       }
     }
 
