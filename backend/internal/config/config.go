@@ -90,6 +90,15 @@ type Config struct {
 	// CFZoneID and CFPurgeToken let a save purge Cloudflare's cached pages.
 	// Unset outside production.
 	CFZoneID, CFPurgeToken string
+	// MCPPort turns on the MCP server (internal/mcpserver), on a port of its
+	// own: the only one that's public. "" leaves it off. MCP_PORT.
+	MCPPort string
+	// MCPURL is the MCP server's public address, e.g.
+	// https://mcp.anuragpradhan.dev; locally http://localhost:8090. MCP_URL.
+	MCPURL string
+	// SiteURL is the site's public address: its sign-in page is where Claude
+	// sends the admin to sign in, and post links point there. SITE_URL.
+	SiteURL string
 }
 
 // FromEnv builds a Config, reporting every missing required variable at once.
@@ -117,9 +126,22 @@ func FromEnv() (Config, error) {
 		AdminToken:   os.Getenv("ADMIN_API_TOKEN"),
 		CFZoneID:     os.Getenv("CF_ZONE_ID"),
 		CFPurgeToken: os.Getenv("CF_PURGE_TOKEN"),
+		MCPPort:      os.Getenv("MCP_PORT"),
+		MCPURL:       strings.TrimSuffix(os.Getenv("MCP_URL"), "/"),
+		SiteURL:      strings.TrimSuffix(os.Getenv("SITE_URL"), "/"),
 	}
 	if cfg.AdminToken != "" && len(cfg.AdminToken) < 32 {
 		return Config{}, fmt.Errorf("ADMIN_API_TOKEN must be at least 32 characters")
+	}
+	if cfg.MCPPort != "" {
+		// Signing in goes through the site's sign-in page, which reaches this
+		// service with the admin token.
+		if cfg.AdminToken == "" || cfg.MCPURL == "" || cfg.SiteURL == "" {
+			return Config{}, fmt.Errorf("MCP_PORT needs ADMIN_API_TOKEN, MCP_URL and SITE_URL")
+		}
+		if cfg.MCPPort == cfg.Port {
+			return Config{}, fmt.Errorf("MCP_PORT must differ from PORT: the MCP port is public, PORT is not")
+		}
 	}
 	if len(missing) > 0 {
 		return Config{}, fmt.Errorf("missing environment variables: %s", strings.Join(missing, ", "))

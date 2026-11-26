@@ -4,8 +4,8 @@
 //
 // Admin mode: a request with a valid session is marked in locals.admin, and
 // whatever it gets back is private, even a page that opted into caching,
-// since it shows drafts and edit controls. /admin and /login are private to
-// everyone. Cloudflare doesn't cache requests that carry the session cookie
+// since it shows drafts and edit controls. /admin, /login and the MCP
+// server's sign-in (/oauth/) are private to everyone. Cloudflare doesn't cache requests that carry the session cookie
 // either (infra/alchemy.run.ts), so this is the second of two guards.
 import { defineMiddleware } from "astro:middleware";
 import { isAdmin } from "./lib/admin";
@@ -24,7 +24,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   const response = await next();
 
-  const private_ = context.locals.admin || isAdminPath(path) || path === "/login" || path === "/logout";
+  const private_ =
+    context.locals.admin || isAdminPath(path) || path === "/login" || path === "/logout" || path.startsWith("/oauth/");
   // A page that opted in but then failed must not be kept anywhere.
   const failed = response.status >= 500;
   if (!private_ && response.headers.has("Cache-Control") && !failed) return response;

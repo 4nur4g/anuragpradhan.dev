@@ -190,6 +190,10 @@ func TestGuardCLI(t *testing.T) {
 	if _, err := pub.GuardCLI(ctx, m, false); err == nil || !strings.Contains(err.Error(), "--pull my-post") {
 		t.Errorf("edited in the browser since: %v, want a refusal suggesting --pull", err)
 	}
+	s.posts["my-post"] = store.Post{Slug: "my-post", Revision: 5, EditedVia: "mcp"}
+	if _, err := pub.GuardCLI(ctx, m, false); err == nil || !strings.Contains(err.Error(), "through MCP") {
+		t.Errorf("edited through MCP since: %v, want a refusal naming MCP", err)
+	}
 	m.Revision = 5
 	if rev, err := pub.GuardCLI(ctx, m, false); err != nil || rev != 5 {
 		t.Errorf("pulled at the current revision: %d, %v; want 5", rev, err)

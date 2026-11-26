@@ -1,5 +1,6 @@
 // Command api serves the blog's JSON API: public reads, plus the editor's
-// admin routes when ADMIN_API_TOKEN is set.
+// admin routes when ADMIN_API_TOKEN is set. With MCP_PORT set it also
+// serves the MCP server, on that second port (internal/mcpserver).
 package main
 
 import (
@@ -18,9 +19,13 @@ import (
 
 	"anuragpradhan.dev/backend/internal/api"
 	"anuragpradhan.dev/backend/internal/config"
+	"anuragpradhan.dev/backend/internal/editing"
+	"anuragpradhan.dev/backend/internal/mcpserver"
+	"anuragpradhan.dev/backend/internal/oauth"
 	"anuragpradhan.dev/backend/internal/publishing"
 	"anuragpradhan.dev/backend/internal/purge"
 	"anuragpradhan.dev/backend/internal/render"
+	"anuragpradhan.dev/backend/internal/safefetch"
 	"anuragpradhan.dev/backend/internal/storage"
 	"anuragpradhan.dev/backend/internal/store"
 )
@@ -66,16 +71,17 @@ func run() error {
 
 	bucket := storage.New(cfg.R2)
 	server := api.New(db, bucket, render.New(cfg.AssetBase))
+	pub := &publishing.Publisher{Bucket: bucket, Store: db}
+	var cdn api.Purger
+	if cfg.CFZoneID != "" && cfg.CFPurgeToken != "" {
+		cdn = purge.New(cfg.CFZoneID, cfg.CFPurgeToken)
+	}
 	if cfg.AdminToken != "" {
-		var cdn api.Purger
-		if cfg.CFZoneID != "" && cfg.CFPurgeToken != "" {
-			cdn = purge.New(cfg.CFZoneID, cfg.CFPurgeToken)
-		}
-		server.EnableAdmin(cfg.AdminToken, db, &publishing.Publisher{Bucket: bucket, Store: db}, cdn)
+		server.EnableAdmin(cfg.AdminToken, db, pub, cdn)
 		slog.Info("admin routes enabled", "purge", cdn != nil)
 	}
 
-	srv := &http.Server{
+	servers := []*http.Server{{
 		// [::] — Railway's private network is IPv6; binding 0.0.0.0 would make
 		// this service unreachable from web.
 		Addr:              net.JoinHostPort("::", cfg.Port),
@@ -84,13 +90,37 @@ func run() error {
 		ReadTimeout:       30 * time.Second, // image uploads from the editor
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       120 * time.Second,
+	}}
+
+	if cfg.MCPPort != "" {
+		fetch := safefetch.New()
+		signIn := oauth.New(db, fetch, cfg.MCPURL, cfg.SiteURL)
+		server.EnableOAuth(signIn)
+		loc, _ := time.LoadLocation(cfg.TimeZone) // checked by SetTimeZone above
+		mcp := mcpserver.New(mcpserver.Config{
+			Store: db, Bucket: bucket, Auth: signIn, Fetch: fetch,
+			Edit:    &editing.Service{Store: db, Pub: pub, Purge: cdn},
+			BaseURL: cfg.MCPURL, SiteURL: cfg.SiteURL, Loc: loc,
+		})
+		servers = append(servers, &http.Server{
+			// Public, through its own domain. Nothing else listens here.
+			Addr:              net.JoinHostPort("::", cfg.MCPPort),
+			Handler:           mcp.Handler(),
+			ReadHeaderTimeout: 5 * time.Second,
+			ReadTimeout:       60 * time.Second, // image uploads over a phone connection
+			WriteTimeout:      60 * time.Second, // add_image_from_url fetches up to 30 s
+			IdleTimeout:       120 * time.Second,
+		})
+		slog.Info("mcp server enabled", "url", cfg.MCPURL)
 	}
 
-	errc := make(chan error, 1)
-	go func() {
-		slog.Info("listening", "addr", srv.Addr, "bucket", cfg.R2.Bucket, "timezone", cfg.TimeZone)
-		errc <- srv.ListenAndServe()
-	}()
+	errc := make(chan error, len(servers))
+	for _, srv := range servers {
+		go func() {
+			slog.Info("listening", "addr", srv.Addr, "bucket", cfg.R2.Bucket, "timezone", cfg.TimeZone)
+			errc <- srv.ListenAndServe()
+		}()
+	}
 
 	select {
 	case err := <-errc:
@@ -101,8 +131,10 @@ func run() error {
 	slog.Info("shutting down")
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if err := srv.Shutdown(shutdownCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		return err
+	for _, srv := range servers {
+		if err := srv.Shutdown(shutdownCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
 	}
 	return nil
 }

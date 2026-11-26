@@ -133,6 +133,26 @@ export async function uploadImage(slug: string, file: File): Promise<ApiResult> 
   );
 }
 
+/** The MCP server's sign-in, checked or approved by the API (backend/internal/oauth). */
+export type AuthorizeAnswer =
+  | { ok: true; client_name: string; issuer: string; code?: string }
+  | { ok: false; error: string; error_description: string; redirect: boolean };
+
+export async function authorize(
+  params: Omit<import("./oauth").AuthorizeParams, "state">,
+  approve: boolean,
+): Promise<AuthorizeAnswer> {
+  const res = await adminFetch("/admin/api/oauth/authorize", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ...params, approve }),
+  });
+  if (res.status === 200) return { ok: true, ...(await res.json()) };
+  if (res.status === 400) return { ok: false, ...(await res.json()) };
+  // 404: the API has no MCP server configured.
+  return { ok: false, error: "server_error", error_description: `The API answered ${res.status}.`, redirect: false };
+}
+
 // Dates are formatted in UTC: a post dated 2026-10-01 is midnight UTC, and
 // would read as Sep 30 if formatted in a western timezone.
 const short = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });

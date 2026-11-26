@@ -3,7 +3,7 @@
 //   pnpm deploy:staging   R2 staging bucket + keys → backend/.env.r2
 //   pnpm deploy:prod      R2 production bucket, CDN domain, a database on the shared Postgres,
 //                         api and web services, apex domain, edge caching, the editor's
-//                         secrets and rate limit; then purges
+//                         secrets and rate limit, the MCP server's domain; then purges
 //                         cached pages (see package.json)
 //
 // The Railway project and Postgres belong to the shared stack
@@ -36,6 +36,10 @@ const CDN_DOMAIN = `cdn.${DOMAIN}`;
 const TEST_DOMAIN = `test.${DOMAIN}`;
 const API_PORT = 8080;
 const WEB_PORT = 4321;
+// The MCP server: a second port on the api service, and the only public one
+// (backend/internal/mcpserver). API_PORT stays private.
+const MCP_PORT = 8090;
+const MCP_DOMAIN = `mcp.${DOMAIN}`;
 
 const BUCKETS = {
   staging: "anuragpradhan-dev-staging",
@@ -194,8 +198,8 @@ export default Alchemy.Stack(
       phase: "http_ratelimit",
       rules: [
         {
-          description: "Rate-limit the login and the editor",
-          expression: `(http.request.uri.path eq "/login" or starts_with(http.request.uri.path, "/admin"))`,
+          description: "Rate-limit the login, the editor and the MCP sign-in page",
+          expression: `(http.request.uri.path eq "/login" or starts_with(http.request.uri.path, "/admin") or starts_with(http.request.uri.path, "/oauth"))`,
           action: "block",
           ratelimit: {
             characteristics: ["cf.colo.id", "ip.src"],
@@ -311,6 +315,11 @@ export default Alchemy.Stack(
               // A save from the editor purges cached pages, as a publish does.
               CF_ZONE_ID: zone.zoneId,
               CF_PURGE_TOKEN: purgeToken.value.pipe(Output.map((value) => Redacted.value(value))),
+              // The MCP server. Claude signs in on the site's /oauth/authorize
+              // with the editor's password, so it's on whenever the editor is.
+              MCP_PORT: String(MCP_PORT),
+              MCP_URL: `https://${MCP_DOMAIN}`,
+              SITE_URL: `https://${DOMAIN}`,
             }
           : {}),
       },
@@ -395,6 +404,50 @@ export default Alchemy.Stack(
       });
     }
 
+    // ── the MCP server's address ────────────────────────────────────────────
+    // A custom domain on the api service, aimed at MCP_PORT only: Railway's
+    // edge sends a domain to its one target port, so API_PORT stays
+    // reachable only over the private network. The service keeps
+    // publicDomain: false (no *.up.railway.app address at all).
+    const mcp = adminOn
+      ? yield* Railway.CustomDomain("Mcp", {
+          service: api,
+          environment: project,
+          domain: MCP_DOMAIN,
+          targetPort: MCP_PORT,
+        })
+      : undefined;
+
+    // As for the apex: Railway's CNAME target is read from the dashboard
+    // once (Settings → Networking on anuragpradhan-api, next to the mcp
+    // domain) and passed in. DNS only, not proxied: Claude calls from
+    // Anthropic's servers, and the sign-in it needs is already rate-limited
+    // on the apex.
+    const mcpCnameTarget = yield* Config.option(Config.NonEmptyString("RAILWAY_MCP_CNAME_TARGET"));
+    if (mcp && Option.isSome(mcpCnameTarget)) {
+      yield* Cloudflare.DNS.Record("McpCname", {
+        zoneId: zone.zoneId,
+        name: MCP_DOMAIN,
+        type: "CNAME",
+        content: mcpCnameTarget.value,
+        proxied: false,
+        comment: "mcp.anuragpradhan.dev → Railway api, MCP port (managed by Alchemy)",
+      });
+      // A fixed name, for the reason given at ApexVerify. Check it against
+      // the mcpVerifyHost output after the first deploy.
+      yield* Cloudflare.DNS.Record("McpVerify", {
+        zoneId: zone.zoneId,
+        name: `_railway-verify.${MCP_DOMAIN}`,
+        type: "TXT",
+        content: mcp.verificationToken.pipe(
+          Output.map((token) =>
+            token?.startsWith("railway-verify=") ? token : `railway-verify=${token ?? ""}`,
+          ),
+        ),
+        comment: "Railway domain verification for mcp.anuragpradhan.dev (managed by Alchemy)",
+      });
+    }
+
     // The publisher runs on the laptop against prod.
     const envFile = yield* WriteEnvFile({
       path: "../backend/.env.r2.production",
@@ -420,6 +473,10 @@ export default Alchemy.Stack(
       dnsManaged: Option.isSome(cnameTarget),
       apexProxied,
       adminEnabled: adminOn,
+      mcpUrl: mcp ? `https://${MCP_DOMAIN}/mcp` : undefined,
+      mcpVerified: mcp?.verified,
+      mcpVerifyHost: mcp?.verificationDnsHost,
+      mcpDnsManaged: Option.isSome(mcpCnameTarget),
       publisherEnvFile: envFile.path,
     };
   }),

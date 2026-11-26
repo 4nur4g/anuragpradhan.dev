@@ -9,6 +9,10 @@
 #   open http://localhost:4321
 #
 # The editor: http://localhost:4321/login as admin / local-admin-password.
+#
+# The MCP server: http://localhost:8090/mcp. Connect Claude Code to it with
+#   claude mcp add --transport http blog-local http://localhost:8090/mcp
+# and sign in with the same username and password when it asks.
 
 services:
   db:
@@ -39,7 +43,11 @@ services:
       R2_SECRET_ACCESS_KEY: local
       ASSET_BASE: /assets
       ADMIN_API_TOKEN: &admin-token local-admin-api-token-0123456789abcdef
-    ports: ["8080:8080"]
+      # The MCP server, on its own port (backend/internal/mcpserver).
+      MCP_PORT: "8090"
+      MCP_URL: http://localhost:8090
+      SITE_URL: http://localhost:4321
+    ports: ["8080:8080", "8090:8090"]
     depends_on:
       db: { condition: service_healthy }
       r2: { condition: service_started }

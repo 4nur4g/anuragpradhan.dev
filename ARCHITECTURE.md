@@ -81,7 +81,8 @@ anuragpradhan/
 ├── backend/           one Go module, two entry points
 │   ├── cmd/api/       main.go — the HTTP API
 │   ├── cmd/publish/   main.go — the publisher CLI
-│   ├── internal/      api, publishing, store (pgx), storage (R2), render (goldmark), frontmatter
+│   ├── internal/      api, publishing, editing, store (pgx), storage (R2), render (goldmark), frontmatter,
+│   │                  mcpserver + oauth + safefetch (the MCP server and its sign-in)
 │   └── migrations/    0001_init.up.sql, …
 ├── posts/             markdown sources, committed to git
 ├── infra/             alchemy.run.ts — every cloud resource, as code; README is the runbook
@@ -114,7 +115,7 @@ CREATE TABLE posts (
     og_key       TEXT NOT NULL DEFAULT '',                -- 0002: the share card
     revision     INT  NOT NULL DEFAULT 1,                 -- 0003: counts saves
     edited_via   TEXT NOT NULL DEFAULT 'cli'              -- 0003: who saved last
-                 CHECK (edited_via IN ('cli', 'web'))
+                 CHECK (edited_via IN ('cli', 'web', 'mcp'))  -- 0004: mcp
 );
 
 CREATE INDEX posts_published_idx
@@ -123,6 +124,10 @@ CREATE INDEX posts_published_idx
 ```
 
 The post *body* is never in Postgres — only the pointer to it.
+
+`0005` adds the MCP server's sign-in state: `oauth_secrets` (codes, access and refresh tokens,
+image upload links, stored only as SHA-256 hashes) and `oauth_clients` (apps that registered
+themselves). See [MCP server](#mcp-server).
 
 `revision` is an optimistic lock. Every save sends the revision it loaded and the `UPDATE` matches
 on it (`WHERE slug = $1 AND revision = $2`), so of two saves made from the same starting point
@@ -236,7 +241,7 @@ before this keep their old `posts/<slug>.md` key until their next save.
 ### Files and the browser, together
 
 The CLI overwrites a post it last saved itself without asking: the file is the source. A post last
-saved in the browser is only overwritten by a file that was pulled after that save, which
+saved in the browser or through MCP is only overwritten by a file that was pulled after that save, which
 `--pull` marks with `revision:` in the frontmatter. Otherwise the CLI refuses and says to pull
 first (or pass `--force`).
 
@@ -375,6 +380,54 @@ is built from a few shared pieces, styled once in `frontend/src/styles/admin.css
 in `frontend/src/components/admin/` (`Field`, `Notice`, `Panel`, `StatusTag`) and toasts in
 `frontend/src/lib/toast.ts`.
 
+### MCP server
+
+Claude can write and publish posts as the admin through an MCP server
+(`backend/internal/mcpserver`), from Claude Code, claude.ai or the Claude apps. It is a thin
+layer over the same code as the editor: `internal/editing` saves for both, so a post saved
+through either is stored, checked and purged identically, and `edited_via` says which.
+
+It runs inside `api`, on a **second port** (`MCP_PORT`, 8090) that is the service's only public
+one, at `https://mcp.anuragpradhan.dev/mcp`. Port 8080, with the admin routes, stays private: the
+MCP port serves only what's listed here and answers 404 to anything else. Claude calls it
+directly; nothing goes through `web`.
+
+| Tool | Does |
+|---|---|
+| `list_posts`, `get_post` | Read posts, drafts included, with `revision` and the markdown |
+| `save_post` | Create (revision 0, as a draft) or change a post; fields left out are kept. Keeps the status, so saving a live post updates the site at once |
+| `edit_post` | Find-and-replace edits to the markdown, all or none |
+| `publish_post`, `unpublish_post` | Change the status; publishing defaults the date to today in `SITE_TIMEZONE` |
+| `add_image_from_url` | Copy an image from a public https URL (`internal/safefetch` refuses private addresses) |
+| `request_image_upload`, `get_image_upload` | A one-time link (10 minutes) where the user uploads an image from their device, by browser or `curl -F file=@…` |
+
+There is no delete. Every change needs the revision last read, as in the editor.
+
+**Sign-in** is standard MCP authorization: OAuth 2.1 with PKCE (S256), the MCP server as the
+resource server, discovery through `/.well-known/oauth-protected-resource/mcp` and
+`/.well-known/oauth-authorization-server`. The authorization server is our own
+(`backend/internal/oauth`), split across the two services:
+
+1. A request to `/mcp` without a token gets a 401 pointing at the discovery documents.
+2. Claude sends the browser to the site's `/oauth/authorize`
+   (`frontend/src/pages/oauth/authorize.astro`). The site asks the API (privately, with
+   `X-Admin-Token`) whether the app and its redirect are acceptable, then asks for the editor's
+   username and password, through the same `login()` and lockout as `/login`. It always asks: an
+   editor session isn't enough, and signing in here doesn't create one.
+3. Once the password checks out, the API mints a one-time code (2 minutes), and the site sends
+   the browser back to the app with it.
+4. The app swaps the code for tokens at `mcp.anuragpradhan.dev/oauth/token`, proving with PKCE
+   that it started the sign-in. Access tokens last an hour. Refresh tokens last 30 days and are
+   replaced on every use. Replaying a used code or refresh token revokes everything issued from
+   that sign-in.
+
+Which apps may sign in is decided by **where a code may go**: Claude's own callback
+(`https://claude.ai/api/mcp/auth_callback`, and the same on claude.com) or a loopback address on
+the signing-in computer (Claude Code), any port. Apps identify themselves with a Client ID
+Metadata Document (an https URL, fetched and checked), or by dynamic registration, which only
+accepts those same redirects. A look-alike page that collected the password still couldn't get a
+code sent anywhere else.
+
 ## 6. Environments
 
 Every value in the production column is set by `infra/alchemy.run.ts`; none is typed into a
@@ -397,6 +450,9 @@ no build flag.
 | `ADMIN_API_TOKEN` (api, frontend) | any 32+ characters; unset turns the editor off | generated by Alchemy, kept in state |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` (frontend) | unset, or your own | from `infra/.env`; the hash from `pnpm --filter anuragpradhan-web admin:hash-password`. Unset turns the editor off |
 | `SESSION_SECRET` (frontend) | any 32+ characters | generated by Alchemy, kept in state |
+| `MCP_PORT` (api) | `8090`, or unset to turn the MCP server off | `8090`, whenever the editor is on. Needs `ADMIN_API_TOKEN`, `MCP_URL` and `SITE_URL` |
+| `MCP_URL` (api) | `http://localhost:8090` | `https://mcp.anuragpradhan.dev` |
+| `SITE_URL` (api) | `http://localhost:4321`: the sign-in page, and links to posts | `https://anuragpradhan.dev` |
 
 Frontend variables are declared with `astro:env` as server secrets, so they're **read when the
 server starts** rather than baked in at build time. That matters on Railway, where they only exist
@@ -471,8 +527,10 @@ are unique per project (`web` and `api` below):
    `dist/` — no `node_modules` (240 MB, of which ~235 MB is the Node base image). The only public service; custom
    domain `anuragpradhan.dev`. Must bind `HOST=::` and honour Railway's injected `PORT`.
 2. **`api`** — Dockerfile in `backend/`. Multi-stage: `golang:1.27-alpine` builds a static binary,
-   final stage is `gcr.io/distroless/static`. Not publicly exposed; reachable at
-   `anuragpradhan-api.railway.internal:8080`. Must listen on `[::]:8080` — Railway private networking resolves
+   final stage is `gcr.io/distroless/static`. Its API port is not publicly exposed; reachable at
+   `anuragpradhan-api.railway.internal:8080`. Its second port, 8090, is the MCP server, public
+   only through the custom domain `mcp.anuragpradhan.dev`, whose target port is 8090. The service
+   has no generated `*.up.railway.app` domain. Must listen on `[::]:8080` — Railway private networking resolves
    to IPv6 (new environments are dual-stack, legacy ones IPv6-only), and a server bound to
    `0.0.0.0` will be unreachable.
 3. **Postgres 18**, owned by the shared stack so future projects can use the same server.
@@ -512,7 +570,8 @@ that opted in. So an admin sees drafts and edit controls fresh, from the origin,
 can't land in a cache that serves readers. Login lands on `/admin`, which is never cached; another
 page the browser fetched in the last minute may show its public copy until that expires (not
 `Clear-Site-Data`, which can stall Chrome's redirect while it empties the cache). A Cloudflare rate limit (50 requests per
-10 s per IP) covers `/login` and `/admin`.
+10 s per IP) covers `/login`, `/admin` and the MCP sign-in page under `/oauth`, which is also
+never cached.
 
 A post dated in the future goes live at midnight `SITE_TIMEZONE` with no publish to purge the
 edge, so it can take up to the edge TTL (an hour) to appear on `/`, in the feed and the sitemap.
@@ -540,6 +599,7 @@ once the player nears the viewport; YouTube's no-cookie domain holds off cookies
 | 6 | Dockerfiles | done — both images built and run together via `docker-compose.yml` |
 | 7 | RSS, sitemap, robots, OG tags, analytics beacon | done |
 | 7b | In-browser editor (`/login`, `/admin`) | done — Go, auth and browser tests; end to end via `docker-compose.yml` |
+| 7c | MCP server (`mcp.anuragpradhan.dev`) | done locally — Go and Postgres tests; sign-in and every tool end to end via `docker-compose.yml` |
 | 8 | `pnpm infra:deploy:staging` | **needs your Cloudflare login** (`infra/README.md`) |
 | 9 | `pnpm infra:deploy:prod`, then the apex CNAME | **needs Cloudflare + Railway logins** |
 

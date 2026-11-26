@@ -5,16 +5,15 @@ import (
 	"crypto/subtle"
 	"errors"
 	"io"
-	"log/slog"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 
+	"anuragpradhan.dev/backend/internal/editing"
 	"anuragpradhan.dev/backend/internal/frontmatter"
 	"anuragpradhan.dev/backend/internal/publishing"
-	"anuragpradhan.dev/backend/internal/purge"
 	"anuragpradhan.dev/backend/internal/store"
 )
 
@@ -29,20 +28,20 @@ type AdminStore interface {
 }
 
 // Purger clears cached pages; *purge.Client is one.
-type Purger interface {
-	Tags(ctx context.Context, tags ...string) error
-}
+type Purger = editing.Purger
 
 type admin struct {
 	token string
 	store AdminStore
 	pub   *publishing.Publisher
-	purge Purger // nil: nothing caches this environment
+	edit  *editing.Service
+	oauth Authorizer // nil unless EnableOAuth was called
 }
 
 // EnableAdmin turns on the /admin/api routes. Without it they don't exist.
+// p may be nil: nothing caches this environment.
 func (s *Server) EnableAdmin(token string, st AdminStore, pub *publishing.Publisher, p Purger) {
-	s.admin = &admin{token: token, store: st, pub: pub, purge: p}
+	s.admin = &admin{token: token, store: st, pub: pub, edit: &editing.Service{Store: st, Pub: pub, Purge: p}}
 }
 
 // maxMarkdownBytes caps a saved or previewed post body.
@@ -55,6 +54,7 @@ func (s *Server) adminRoutes(r *gin.Engine) {
 	g.PUT("/posts/:slug", s.adminSave)
 	g.POST("/posts/:slug/images", s.adminUpload)
 	g.POST("/preview", s.adminPreview)
+	g.POST("/oauth/authorize", s.adminAuthorize) // 404 until EnableOAuth
 }
 
 // requireToken answers 404, not 401, so the routes don't advertise themselves.
@@ -163,15 +163,7 @@ func (s *Server) adminSave(c *gin.Context) {
 		meta.PublishedAt = &day
 	}
 
-	ctx := c.Request.Context()
-	// A draft that stays a draft changes nothing a reader sees, so it doesn't
-	// purge the edge cache. The editor autosaves drafts every few seconds.
-	public := true
-	if meta.Status == "draft" {
-		prev, err := s.admin.store.GetAny(ctx, meta.Slug)
-		public = err == nil && prev.Status == "published"
-	}
-	rev, err := s.admin.pub.Save(ctx, publishing.Draft{Meta: meta, Body: []byte(req.Markdown)}, req.Revision, "web")
+	saved, err := s.admin.edit.Save(c.Request.Context(), publishing.Draft{Meta: meta, Body: []byte(req.Markdown)}, req.Revision, "web")
 	var invalid *publishing.InvalidError
 	switch {
 	case errors.As(err, &invalid):
@@ -185,13 +177,9 @@ func (s *Server) adminSave(c *gin.Context) {
 		return
 	}
 
-	out := gin.H{"revision": rev}
-	if s.admin.purge != nil && public {
-		if err := s.admin.purge.Tags(ctx, purge.HTML); err != nil {
-			// Saved all the same; readers see it within the edge TTL.
-			slog.Error("admin: purge after save", "slug", meta.Slug, "err", err)
-			out["warning"] = "Saved, but Cloudflare still has the old pages; they update within the hour."
-		}
+	out := gin.H{"revision": saved.Revision}
+	if saved.Warning != "" {
+		out["warning"] = saved.Warning
 	}
 	c.JSON(http.StatusOK, out)
 }

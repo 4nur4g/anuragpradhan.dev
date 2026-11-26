@@ -63,3 +63,24 @@ func TestFromEnvReportsAllMissing(t *testing.T) {
 		}
 	}
 }
+
+func TestFromEnvMCP(t *testing.T) {
+	for k, v := range map[string]string{
+		"DATABASE_URL": "x", "R2_ENDPOINT": "x", "R2_BUCKET": "x", "R2_ACCESS_KEY_ID": "x", "R2_SECRET_ACCESS_KEY": "x",
+		"PORT": "8080", "ADMIN_API_TOKEN": "", "MCP_PORT": "8090", "MCP_URL": "https://mcp.example.dev/", "SITE_URL": "https://example.dev",
+	} {
+		t.Setenv(k, v)
+	}
+	if _, err := FromEnv(); err == nil || !strings.Contains(err.Error(), "MCP_PORT needs") {
+		t.Errorf("MCP without the admin token: %v", err)
+	}
+	t.Setenv("ADMIN_API_TOKEN", strings.Repeat("t", 32))
+	cfg, err := FromEnv()
+	if err != nil || cfg.MCPURL != "https://mcp.example.dev" || cfg.SiteURL != "https://example.dev" {
+		t.Errorf("cfg = %+v, %v", cfg, err)
+	}
+	t.Setenv("MCP_PORT", "8080")
+	if _, err := FromEnv(); err == nil {
+		t.Error("MCP_PORT equal to PORT was accepted")
+	}
+}

@@ -163,6 +163,37 @@ The same deploy also creates Railway's verification TXT record (`_railway-verify
 Alchemy does report, so that one needs no copying. Any existing A or CNAME record on the apex
 (a registrar's parking page, say) must be deleted first, or Cloudflare rejects the CNAME.
 
+## The MCP server
+
+With the editor on, the deploy also turns on the MCP server: `api` gets `MCP_PORT=8090`, and the
+custom domain `mcp.anuragpradhan.dev` is attached to that port only (resource `Mcp`). Port 8080
+stays private. As for the apex, the CNAME target is copied by hand once:
+
+1. Railway dashboard → `apps` → `anuragpradhan-api` → Settings → Networking →
+   `mcp.anuragpradhan.dev` → copy the CNAME target.
+2. Add it to `infra/.env`:
+   ```
+   RAILWAY_MCP_CNAME_TARGET=xxxx.up.railway.app
+   ```
+3. `pnpm deploy:prod` again. That creates the CNAME (DNS only) and Railway's verification TXT
+   record at `_railway-verify.mcp`. The deploy prints `mcpVerifyHost`. If it isn't
+   `_railway-verify.mcp`, change the `McpVerify` record's name to match it.
+
+Then check it, from anywhere:
+
+```sh
+curl -s https://mcp.anuragpradhan.dev/.well-known/oauth-protected-resource/mcp   # JSON
+curl -s -o /dev/null -w "%{http_code}\n" -X POST https://mcp.anuragpradhan.dev/mcp            # 401
+curl -s -o /dev/null -w "%{http_code}\n" https://mcp.anuragpradhan.dev/admin/api/posts        # 404
+curl -s -o /dev/null -w "%{http_code}\n" https://mcp.anuragpradhan.dev/api/posts              # 404
+```
+
+The last two prove the private port isn't reachable through the MCP domain.
+
+- **Revoke every Claude sign-in at once:** in the database, `DELETE FROM oauth_secrets WHERE kind
+  IN ('access', 'refresh');`. Each app then asks to sign in again.
+- **Turn it off:** unset `MCP_PORT` on `api` (remove it from `alchemy.run.ts`) and deploy.
+
 ## Web Analytics: one manual step
 
 Cloudflare's Web Analytics API refuses API tokens, even ones with Account Settings Edit (Cloudflare
@@ -247,7 +278,8 @@ Then `pnpm deploy:prod`. Alchemy generates the two other secrets once and keeps 
 `ADMIN_API_TOKEN`, which the site sends to the API, and `SESSION_SECRET`, which signs login
 cookies. With admin on, the deploy also gives `api` the zone ID and purge key, so a save purges
 cached pages. The same deploy creates the cache rule that skips the cache for signed-in requests
-and the rate limit on `/login` and `/admin`. Neither needs the editor to be on.
+and the rate limit on `/login`, `/admin` and `/oauth` (the MCP sign-in page). Neither needs the
+editor to be on.
 
 `api` now has a **read-write** key for the production bucket (resource `ApiWriteKey`; the old
 read-only `ApiReadKey` is deleted on the deploy that adds it).

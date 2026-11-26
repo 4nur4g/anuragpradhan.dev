@@ -1,0 +1,140 @@
+---
+// Sign-in for the MCP server: Claude sends the admin here to allow it to
+// manage the blog. See src/lib/oauth.ts for the flow and
+// backend/internal/oauth for the rest of it.
+//
+// It always asks for the password, even with an editor session: a token
+// lets Claude publish, so it's handed out only to someone who just typed
+// it. A failed password counts towards the same lockout as /login.
+import Field from "../../components/admin/Field.astro";
+import Notice from "../../components/admin/Notice.astro";
+import Base from "../../layouts/Base.astro";
+import { adminEnabled, login } from "../../lib/admin";
+import { authorize } from "../../lib/api";
+import { destination, hiddenFields, readParams, redirectBack } from "../../lib/oauth";
+
+if (!adminEnabled) return Astro.rewrite("/404");
+
+// Never inside someone else's frame: a hidden frame could collect the
+// password, or trick a click on "allow".
+Astro.response.headers.set("X-Frame-Options", "DENY");
+Astro.response.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
+Astro.response.headers.set("Referrer-Policy", "no-referrer");
+
+const back = (location: string) => new Response(null, { status: 303, headers: { Location: location } });
+
+const post = Astro.request.method === "POST";
+let form: FormData | undefined;
+if (post) {
+  // Anyone can post here, so don't read an unbounded body into memory.
+  const length = Number(Astro.request.headers.get("content-length") ?? NaN);
+  if (!(length <= 16384)) return new Response(null, { status: 413 });
+  form = await Astro.request.formData();
+}
+const params = readParams(form ?? Astro.url.searchParams);
+const { state, ...request } = params;
+
+// The API checks the app and where the code would go before anything else.
+const check = await authorize(request, false);
+if (!check.ok) {
+  if (check.redirect) return back(redirectBack(params.redirect_uri, check, state));
+  Astro.response.status = 400;
+}
+
+let error = "";
+let username = "";
+if (post && check.ok && form) {
+  if (form.get("action") === "deny") {
+    return back(redirectBack(params.redirect_uri, { error: "access_denied" }, state, check.issuer));
+  }
+  username = String(form.get("username") ?? "");
+  const result = await login(username, String(form.get("password") ?? ""));
+  if (result.ok) {
+    // The session cookie login() made is dropped: signing in here doesn't
+    // sign the browser in to the editor.
+    const minted = await authorize(request, true);
+    if (minted.ok && minted.code) return back(redirectBack(params.redirect_uri, { code: minted.code }, state, minted.issuer));
+    error = minted.ok ? "Couldn't sign in. Try again." : minted.error_description;
+  } else {
+    error = result.error;
+    Astro.response.status = 401;
+  }
+}
+---
+
+<Base title="Allow access" adminStyles>
+  <section class="hero wrap">
+    {
+      check.ok ? (
+        <>
+          <h1>Allow {check.client_name}?</h1>
+          <p class="oauth-lede">
+            <strong>{check.client_name}</strong> wants to read, write and publish posts on this blog as you. Once you allow it,
+            you'll be sent back to <strong>{destination(params.redirect_uri)}</strong>.
+          </p>
+          {/* data-astro-reload: a plain form post, so the redirect back to the app is a real navigation. */}
+          <form class="login-form" method="post" data-astro-reload>
+            {error && <Notice kind="error">{error}</Notice>}
+            {hiddenFields(params).map(([name, value]) => (
+              <input type="hidden" name={name} value={value} />
+            ))}
+            <Field label="Username">
+              <input name="username" autocomplete="username" required value={username} autofocus={!username} />
+            </Field>
+            <Field label="Password">
+              <input name="password" type="password" autocomplete="current-password" required autofocus={!!username} />
+            </Field>
+            <div class="oauth-actions">
+              <button class="button primary" type="submit" name="action" value="allow">allow</button>
+              <button class="button" type="submit" name="action" value="deny" formnovalidate>deny</button>
+            </div>
+          </form>
+        </>
+      ) : (
+        <>
+          <h1>Can't sign in</h1>
+          <Notice kind="error">{check.error_description || "This sign-in request isn't valid."}</Notice>
+          <p class="oauth-lede">Start again from the app that sent you here.</p>
+        </>
+      )
+    }
+  </section>
+</Base>
+
+<style>
+  .oauth-lede {
+    max-width: 34rem;
+    color: var(--fg-muted);
+  }
+  .oauth-actions {
+    display: flex;
+    gap: 0.75rem;
+  }
+</style>
+
+<script>
+  // Checking a password takes a moment on purpose (scrypt), so show that the
+  // form went, and stop a second submit.
+  function setup() {
+    const form = document.querySelector<HTMLFormElement>(".login-form");
+    if (!form) return;
+    const buttons = [...form.querySelectorAll<HTMLButtonElement>("button[type=submit]")];
+    form.addEventListener("submit", (e) => {
+      if (buttons.some((b) => b.disabled)) return e.preventDefault();
+      const clicked = (e as SubmitEvent).submitter as HTMLButtonElement | null;
+      // After this event, or the buttons' disabling would cancel the submit.
+      setTimeout(() => {
+        if (clicked?.value === "allow") clicked.textContent = "checking…";
+        for (const b of buttons) b.disabled = true;
+      });
+    });
+    addEventListener(
+      "pageshow",
+      (e) => {
+        if (e.persisted) for (const b of buttons) b.disabled = false;
+      },
+      { once: true },
+    );
+  }
+  document.addEventListener("astro:page-load", setup);
+</script>

@@ -269,8 +269,9 @@ func CleanName(s string) string {
 
 // GuardCLI decides the revision a CLI publish may overwrite. A post last
 // saved by the CLI is simply overwritten: its file is the source. A post
-// last saved from the browser is overwritten only if the file was pulled
-// after that save (its frontmatter revision matches), or with force.
+// last saved anywhere else (the browser, or through MCP) is overwritten only
+// if the file was pulled after that save (its frontmatter revision
+// matches), or with force.
 func (p *Publisher) GuardCLI(ctx context.Context, m frontmatter.Meta, force bool) (int, error) {
 	cur, err := p.Store.GetAny(ctx, m.Slug)
 	if errors.Is(err, store.ErrNotFound) {
@@ -279,9 +280,13 @@ func (p *Publisher) GuardCLI(ctx context.Context, m frontmatter.Meta, force bool
 	if err != nil {
 		return 0, err
 	}
-	if cur.EditedVia == "web" && !force && m.Revision != cur.Revision {
-		return 0, fmt.Errorf("last edited in the browser (revision %d; this file says %d). "+
-			"Pull it first with --pull %s, or overwrite with --force", cur.Revision, m.Revision, m.Slug)
+	if cur.EditedVia != "cli" && !force && m.Revision != cur.Revision {
+		where := "in the browser"
+		if cur.EditedVia == "mcp" {
+			where = "through MCP"
+		}
+		return 0, fmt.Errorf("last edited %s (revision %d; this file says %d). "+
+			"Pull it first with --pull %s, or overwrite with --force", where, cur.Revision, m.Revision, m.Slug)
 	}
 	return cur.Revision, nil
 }

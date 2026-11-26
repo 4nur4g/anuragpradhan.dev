@@ -44,7 +44,8 @@ type Post struct {
 	OGKey string
 	// Revision counts saves; every Save increments it.
 	Revision int
-	// EditedVia is "cli" or "web": whichever saved the post last.
+	// EditedVia is "cli", "web" (the site's editor) or "mcp" (the MCP
+	// server): whichever saved the post last.
 	EditedVia string
 }
 

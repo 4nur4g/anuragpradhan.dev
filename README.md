@@ -86,6 +86,39 @@ go run ./cmd/publish --env production --pull my-post   # writes ../posts/my-post
 It won't replace a `posts/my-post.md` that has changes git doesn't have, since those may be
 unpublished edits. Commit or move them first, or pass `--force`.
 
+## Write with Claude (MCP)
+
+The blog has an MCP server, so Claude can read, write and publish posts for you: from Claude
+Code, claude.ai, or the Claude apps on your phone. It has the editor's powers, minus delete, and
+needs the editor's password once per device. How it works:
+[`ARCHITECTURE.md`](./ARCHITECTURE.md#mcp-server).
+
+Ask for things in plain words ("draft a post about…", "fix the typo in the second paragraph of
+colors", "publish it"). Saving a post that's already live updates the site at once, as the
+editor's **update** does. A new post starts as a draft until you ask Claude to publish it. For an
+image on your phone or laptop, Claude gives you a one-time upload link.
+
+**Locally**, with `docker compose up --build`:
+
+```sh
+claude mcp add --transport http blog-local http://localhost:8090/mcp
+```
+
+Then `/mcp` in Claude Code → **blog-local** → authenticate. A browser opens on
+`localhost:4321/oauth/authorize`; sign in as `admin` / `local-admin-password` and press
+**allow**.
+
+**In production**, the server is `https://mcp.anuragpradhan.dev/mcp`:
+
+- Claude Code: `claude mcp add --transport http blog https://mcp.anuragpradhan.dev/mcp`
+- claude.ai: Settings → Connectors → **Add custom connector** → that URL. Sign in when asked.
+  The same connector is then available in the Claude apps.
+
+To sign Claude out everywhere, change the editor's password and deploy: the next sign-in
+needs the new one. (Tokens already issued keep working until they run out: an hour, or 30 days
+for a refresh token that keeps being used. See [`infra/README.md`](./infra/README.md#the-mcp-server)
+to revoke them at once.)
+
 ## Write and publish a post as a file
 
 ```sh
