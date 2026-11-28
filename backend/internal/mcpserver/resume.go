@@ -19,7 +19,7 @@ import (
 
 const resumeInstructions = `
 
-The resume (anuragpradhan.dev/resume and resume.pdf) has a working draft and published versions. get_resume reads the draft and its revision; update_resume replaces the whole draft (send the full resume back, changed) and readers see nothing until publish_resume. Publishing prints a fresh resume.pdf. A role with "draft": true is hidden from readers. list_resume_versions and restore_resume_version undo a bad publish: restoring publishes the old version again as the newest.`
+The resume (anuragpradhan.dev/resume and resume.pdf) has a working draft and published versions. get_resume reads the draft and its revision; update_resume replaces the whole draft (send the full resume back, changed) and readers see nothing until publish_resume. Publishing prints a fresh resume.pdf. A bullet is one string and may use inline markdown: **bold**, *italic*, [text](https://link). A role with "draft": true is hidden from readers. list_resume_versions and restore_resume_version undo a bad publish: restoring publishes the old version again as the newest.`
 
 func (s *Server) addResumeTools(srv *mcp.Server) {
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true}

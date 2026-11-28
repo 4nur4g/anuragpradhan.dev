@@ -1,7 +1,7 @@
 ---
-// The resume editor. A form generated from schema/resume.schema.json
-// (lib/resume-form.ts) with the draft previewed beside it, as it will
-// render on /resume. Edits save themselves to the draft; readers see
+// The resume editor. A form built from schema/resume.schema.json
+// (lib/resume-fields.ts, laid out by lib/resume-form.ts) with the draft
+// previewed beside it, as it will render on /resume. Edits save themselves to the draft; readers see
 // nothing until "publish". Admin only (src/middleware.ts).
 //
 // Without JavaScript the form is the draft's JSON in a textarea, and the
@@ -19,7 +19,6 @@ import {
   saveResumeDraft,
   type ResumeResult,
 } from "../../../lib/api";
-import { formSchema } from "../../../lib/resume-form";
 import schema from "../../../lib/resume.schema.json";
 
 let error: string | undefined;
@@ -142,7 +141,7 @@ const pdfProblem =
     </Panel>
 
     <input type="hidden" name="revision" value={draft.revision} />
-    <script is:inline type="application/json" data-schema set:html={JSON.stringify(formSchema(schema)).replaceAll("<", "\\u003c")} />
+    <script is:inline type="application/json" data-schema set:html={JSON.stringify(schema).replaceAll("<", "\\u003c")} />
   </form>
 </Base>
 

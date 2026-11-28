@@ -67,7 +67,7 @@ func TestParseRejects(t *testing.T) {
 	for name, fn := range map[string]func(m map[string]any){
 		"missing name":          func(m map[string]any) { delete(m, "name") },
 		"empty name":            func(m map[string]any) { m["name"] = "" },
-		"future schema version": func(m map[string]any) { m["schema_version"] = 2 },
+		"future schema version": func(m map[string]any) { m["schema_version"] = 3 },
 		"javascript link": func(m map[string]any) {
 			m["links"] = []any{map[string]any{"label": "x", "name": "X", "href": "javascript:alert(1)", "print": "x"}}
 		},
@@ -83,9 +83,15 @@ func TestParseRejects(t *testing.T) {
 		"screen lists a hidden section": func(m map[string]any) {
 			m["layout"] = map[string]any{"main": []any{"experience"}, "side": []any{}, "screen": []any{"experience", "skills"}}
 		},
-		"bullet without text": func(m map[string]any) {
-			role := m["experience"].([]any)[0].(map[string]any)
-			role["bullets"] = []any{map[string]any{"lead": "Only a lead"}}
+		"empty bullet": func(m map[string]any) {
+			m["schema_version"] = 2
+			m["experience"] = []any{map[string]any{
+				"title": "T", "org": "O", "start": "2020", "end": "2021", "location": "L", "bullets": []any{""},
+			}}
+			m["projects"] = []any{}
+		},
+		"old-shape bullet in a current resume": func(m map[string]any) {
+			m["schema_version"] = 2 // so nothing upgrades the seed's {lead, text} bullets
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -95,6 +101,35 @@ func TestParseRejects(t *testing.T) {
 				t.Errorf("err = %v, want an *InvalidError", err)
 			}
 		})
+	}
+}
+
+// Resumes stored before schema_version 2 had {lead, text} bullets; the seed
+// in migration 0006 is one.
+func TestParseUpgradesOldBullets(t *testing.T) {
+	r, err := resume.Parse(Seed(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.SchemaVersion != 2 {
+		t.Errorf("schema_version = %d, want 2", r.SchemaVersion)
+	}
+	got := r.Experience[0].Bullets
+	if got[0] != "**Led the rebuild of the guide editor's storage engine**, from whole-document saves to server-authoritative patches; migrated ~379k guides in one night with no data lost." {
+		t.Errorf("bullet with a lead: %q", got[0])
+	}
+	if !strings.HasPrefix(got[1], "Built the real-time layer from scratch") {
+		t.Errorf("bullet without a lead: %q", got[1])
+	}
+	// Policybazaar's lead ends without punctuation: the bold wraps all of it.
+	if b := r.Experience[2].Bullets[0]; !strings.HasPrefix(b, "**Cut API response times by 46% (900 ms → 500 ms)** and development time") {
+		t.Errorf("lead without trailing punctuation: %q", b)
+	}
+	// Upgrading is stable: what it produces parses to the same thing.
+	again, _ := json.Marshal(r)
+	r2, err := resume.Parse(again)
+	if out, _ := json.Marshal(r2); err != nil || string(out) != string(again) {
+		t.Errorf("re-parsing an upgraded resume changed it: %v", err)
 	}
 }
 

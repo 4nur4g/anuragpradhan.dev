@@ -8,42 +8,6 @@ import "reflect"
 import "regexp"
 import "unicode/utf8"
 
-type Bullet struct {
-	// Bolded lead-in phrase, read as the bullet's headline. Use it on one bullet per
-	// entry at most: bold everywhere is bold nowhere.
-	Lead *string `json:"lead,omitempty,omitzero"`
-
-	// Text corresponds to the JSON schema field "text".
-	Text string `json:"text"`
-}
-
-// UnmarshalJSON implements json.Unmarshaler.
-func (j *Bullet) UnmarshalJSON(value []byte) error {
-	var raw map[string]interface{}
-	if err := json.Unmarshal(value, &raw); err != nil {
-		return err
-	}
-	if _, ok := raw["text"]; raw != nil && !ok {
-		return fmt.Errorf("field text in Bullet: required")
-	}
-	type Plain Bullet
-	var plain Plain
-	if err := json.Unmarshal(value, &plain); err != nil {
-		return err
-	}
-	if plain.Lead != nil && utf8.RuneCountInString(string(*plain.Lead)) > 200 {
-		return fmt.Errorf("field %s length: must be <= %d", "lead", 200)
-	}
-	if utf8.RuneCountInString(string(plain.Text)) < 1 {
-		return fmt.Errorf("field %s length: must be >= %d", "text", 1)
-	}
-	if utf8.RuneCountInString(string(plain.Text)) > 600 {
-		return fmt.Errorf("field %s length: must be <= %d", "text", 600)
-	}
-	*j = Bullet(plain)
-	return nil
-}
-
 type Education struct {
 	// Degree corresponds to the JSON schema field "degree".
 	Degree string `json:"degree"`
@@ -235,8 +199,8 @@ func (j *Link) UnmarshalJSON(value []byte) error {
 }
 
 type Project struct {
-	// Bullets corresponds to the JSON schema field "bullets".
-	Bullets []Bullet `json:"bullets"`
+	// One per bullet. Inline markdown: **bold**, *italic*, [text](https://link).
+	Bullets []string `json:"bullets"`
 
 	// Name corresponds to the JSON schema field "name".
 	Name string `json:"name"`
@@ -316,7 +280,8 @@ type Resume struct {
 	Projects []Project `json:"projects"`
 
 	// Bumped when a change to this file breaks stored resumes; internal/resume
-	// upgrades old ones when it reads them.
+	// upgrades old ones when it reads them. 2: a bullet is one string with inline
+	// markdown, not {lead, text}.
 	SchemaVersion ResumeSchemaVersion `json:"schema_version"`
 
 	// Where the live version lives; the PDF masthead links here.
@@ -332,7 +297,7 @@ type Resume struct {
 type ResumeSchemaVersion int
 
 var enumValues_ResumeSchemaVersion = []interface{}{
-	1,
+	2,
 }
 
 // UnmarshalJSON implements json.Unmarshaler.
@@ -434,8 +399,8 @@ func (j *Resume) UnmarshalJSON(value []byte) error {
 }
 
 type Role struct {
-	// Bullets corresponds to the JSON schema field "bullets".
-	Bullets []Bullet `json:"bullets"`
+	// One per bullet. Inline markdown: **bold**, *italic*, [text](https://link).
+	Bullets []string `json:"bullets"`
 
 	// Shown only to a signed-in admin, never to readers or in the PDF. For an entry
 	// that still has TODOs in it.

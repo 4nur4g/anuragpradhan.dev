@@ -20,7 +20,7 @@ func TestResumeTools(t *testing.T) {
 	if role["org"] != "Clueso" {
 		t.Fatalf("first role: %v", role["org"])
 	}
-	role["bullets"] = append(role["bullets"].([]any), map[string]any{"text": "Added over MCP."})
+	role["bullets"] = append(role["bullets"].([]any), "**Added** over MCP.")
 
 	saved := mustCall(t, cs, "update_resume", map[string]any{"revision": 1, "resume": r})
 	if saved["revision"] != 2.0 {
@@ -51,7 +51,7 @@ func TestResumeTools(t *testing.T) {
 
 	v2 := mustCall(t, cs, "get_resume", map[string]any{"version": 2})["version"].(map[string]any)
 	bullets := v2["resume"].(map[string]any)["experience"].([]any)[0].(map[string]any)["bullets"].([]any)
-	if v2["published_via"] != "mcp" || bullets[len(bullets)-1].(map[string]any)["text"] != "Added over MCP." {
+	if v2["published_via"] != "mcp" || bullets[len(bullets)-1] != "**Added** over MCP." {
 		t.Errorf("version 2: %v", v2)
 	}
 

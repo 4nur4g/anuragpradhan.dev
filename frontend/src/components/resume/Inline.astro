@@ -1,0 +1,16 @@
+---
+// A line of resume text with its inline markdown rendered (lib/inline.ts).
+import { parseInline } from "../../lib/inline";
+
+interface Props {
+  text: string;
+}
+const tokens = parseInline(Astro.props.text);
+---
+
+{tokens.map((t) =>
+  t.type === "strong" ? <strong>{t.text}</strong>
+  : t.type === "em" ? <em>{t.text}</em>
+  : t.type === "link" ? <a href={t.href}>{t.text}</a>
+  : t.text,
+)}

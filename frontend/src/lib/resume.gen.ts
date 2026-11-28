@@ -14,9 +14,9 @@ export type SectionKey = "experience" | "projects" | "skills" | "education";
  */
 export interface Resume {
   /**
-   * Bumped when a change to this file breaks stored resumes; internal/resume upgrades old ones when it reads them.
+   * Bumped when a change to this file breaks stored resumes; internal/resume upgrades old ones when it reads them. 2: a bullet is one string with inline markdown, not {lead, text}.
    */
-  schema_version: 1;
+  schema_version: 2;
   name: string;
   /**
    * Where the live version lives; the PDF masthead links here.
@@ -101,24 +101,15 @@ export interface Role {
   end: string;
   location: string;
   /**
+   * One per bullet. Inline markdown: **bold**, *italic*, [text](https://link).
+   *
    * @maxItems 10
    */
-  bullets: Bullet[];
+  bullets: string[];
   /**
    * Shown only to a signed-in admin, never to readers or in the PDF. For an entry that still has TODOs in it.
    */
   draft?: boolean;
-}
-/**
- * This interface was referenced by `Resume`'s JSON-Schema
- * via the `definition` "Bullet".
- */
-export interface Bullet {
-  /**
-   * Bolded lead-in phrase, read as the bullet's headline. Use it on one bullet per entry at most: bold everywhere is bold nowhere.
-   */
-  lead?: string;
-  text: string;
 }
 /**
  * This interface was referenced by `Resume`'s JSON-Schema
@@ -135,9 +126,11 @@ export interface Project {
    */
   stack: string[];
   /**
+   * One per bullet. Inline markdown: **bold**, *italic*, [text](https://link).
+   *
    * @maxItems 10
    */
-  bullets: Bullet[];
+  bullets: string[];
 }
 /**
  * This interface was referenced by `Resume`'s JSON-Schema

@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { generate, output, schemaCopy, schemaSource } from "../../scripts/gen-types.mjs";
-import { formSchema, humanize, renderTitle } from "./resume-form.ts";
+import {
+  blank, fieldRows, hints, linesToText, renderTitle, resolve, tagsToText, textToLines, textToTags, validate,
+} from "./resume-form.ts";
 
 // The Go side has the same check: TestGeneratedCodeIsCurrent.
 test("resume.gen.ts matches schema/resume.schema.json", async () => {
@@ -18,35 +20,63 @@ test("resume.schema.json is a current copy of schema/resume.schema.json", () => 
   assert.equal(readFileSync(schemaCopy, "utf8"), schemaSource(), "run `pnpm gen:types` from the repository root");
 });
 
-test("the form schema labels every field and leaves the schema alone", () => {
-  const source = JSON.parse(schemaSource());
-  const before = JSON.stringify(source);
-  const form = formSchema(source);
-  assert.equal(JSON.stringify(source), before, "formSchema changed its argument");
+const schema = JSON.parse(schemaSource());
+const def = (name: string) => schema.definitions[name];
 
-  const objects = [form, ...Object.values<any>(form.definitions).filter((d) => d.type === "object")];
-  for (const o of objects) {
-    assert.deepEqual(o.defaultProperties, Object.keys(o.properties), "every field shows, optional ones too");
-    assert.equal(o.options.remove_empty_properties, true, "empty optional fields are left out, not saved as \"\"");
-    for (const [key, p] of Object.entries<any>(o.properties)) assert.ok(p.title, `${key} has a label`);
+test("every hint names fields the schema has", () => {
+  for (const [name, hint] of Object.entries(hints)) {
+    const s = name === "Resume" ? schema : def(name);
+    assert.ok(s, `${name} is a definition`);
+    for (const key of (hint.rows ?? []).flat()) assert.ok(s.properties[key], `${name}.${key} exists`);
+    for (const t of [hint.title, hint.subtitle]) {
+      for (const m of (t ?? "").matchAll(/{{\s*(\w+)\s*}}/g)) assert.ok(s.properties[m[1]!], `${name}.${m[1]} exists`);
+    }
   }
-  assert.equal(form.definitions.Role.properties.org_note.title, "What the organization does");
-  assert.equal(form.definitions.Bullet.properties.text.format, "textarea");
-  assert.equal(form.definitions.Project.properties.stack.format, "table");
-  assert.equal(form.definitions.Layout.properties.screen.format, "table");
-  assert.equal(form.definitions.Role.options.collapsed, true);
-  assert.equal(form.definitions.Role.headerTemplate, "{{ self.title }}, {{ self.org }}");
-  assert.equal(form.properties.schema_version.options.hidden, true);
-  assert.equal(humanize("org_note"), "Org note");
 });
 
-test("item titles leave out what isn't filled in yet", () => {
-  const t = "{{ self.title }}, {{ self.org }}";
-  assert.equal(renderTitle(t, { self: { title: "Engineer", org: "Clueso" } }), "Engineer, Clueso");
-  assert.equal(renderTitle(t, { self: { title: "Engineer" } }), "Engineer");
-  assert.equal(renderTitle(t, { self: {} }), "New item");
-  const bullet = "{{ self.lead || self.text }}";
-  assert.equal(renderTitle(bullet, { self: { lead: "Led it,", text: "and more" } }), "Led it");
-  assert.equal(renderTitle(bullet, { self: { text: "No lead here." } }), "No lead here");
-  assert.equal(renderTitle(bullet, { self: {} }), "New item");
+test("a field the hints don't mention still gets a row", () => {
+  const role = structuredClone(def("Role"));
+  role.properties.team = { type: "string" };
+  const rows = fieldRows(role, "Role");
+  assert.deepEqual(rows[0], ["title", "org"]);
+  assert.deepEqual(rows.at(-1), ["team"]);
+  assert.ok(!fieldRows(schema, "Resume").flat().includes("schema_version"), "schema_version is never edited by hand");
+});
+
+test("entry titles leave out what isn't filled in yet", () => {
+  const t = "{{ title }}, {{ org }}";
+  assert.equal(renderTitle(t, { title: "Engineer", org: "Clueso" }), "Engineer, Clueso");
+  assert.equal(renderTitle(t, { title: "Engineer", org: "" }), "Engineer");
+  assert.equal(renderTitle(t, {}), "");
+  assert.equal(renderTitle("{{ start }} – {{ end }}", { start: "Jul 2023" }), "Jul 2023");
+  assert.equal(renderTitle("{{ stack }}", { stack: ["Go", "Kafka"] }), "Go · Kafka");
+});
+
+test("a new entry has its required fields, empty, and fails validation until filled", () => {
+  const role = blank(schema, { $ref: "#/definitions/Role" }) as Record<string, unknown>;
+  assert.deepEqual(role, { title: "", org: "", start: "", end: "", location: "", bullets: [] });
+  const resume = { ...(blank(schema, schema) as object), experience: [role] } as Record<string, any>;
+  const problems = validate(schema, resume).filter((p) => p.owner === role);
+  assert.deepEqual(problems.map((p) => p.key).sort(), ["end", "location", "org", "start", "title"]);
+  assert.ok(problems.every((p) => p.message === "Required"));
+});
+
+test("validation says what's wrong in words", () => {
+  const link = { label: "Git Hub", name: "GitHub", href: "http://github.com/x", print: "x" };
+  const project = { name: "P", url: "", stack: [], bullets: ["ok", "x".repeat(801)] };
+  const resume = { ...(blank(schema, schema) as object), name: "A", site: "https://a.dev", tagline: "t", links: [link], projects: [project] };
+  const by = Object.fromEntries(validate(schema, resume).map((p) => [p.key, p.message]));
+  assert.equal(by.label, "Lowercase letters, numbers and hyphens only");
+  assert.equal(by.href, "Must start with https:// or mailto:");
+  assert.equal(by.bullets, "Line 2 is too long: 801 of 800 characters");
+  assert.equal(by.url, undefined, "an empty optional field is fine");
+  assert.equal(resolve(schema, schema.properties.layout).name, "Layout");
+});
+
+test("bullets and tags round-trip through their text", () => {
+  const bullets = ["**Led it**, from a to b.", "Built the other thing."];
+  assert.equal(linesToText(bullets), "- **Led it**, from a to b.\n\n- Built the other thing.");
+  assert.deepEqual(textToLines(linesToText(bullets)), bullets);
+  assert.deepEqual(textToLines("first\n\n  - second \n* third\n- "), ["first", "second", "third"]);
+  assert.deepEqual(textToTags(tagsToText(["Go", "Kafka"]) + ", , React "), ["Go", "Kafka", "React"]);
 });

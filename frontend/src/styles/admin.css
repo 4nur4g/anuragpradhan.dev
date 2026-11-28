@@ -461,8 +461,7 @@
 }
 
 /* --------------------------------------------------------- resume editor */
-/* pages/admin/resume: the form (json-editor's "barebones" markup, styled
-   here) beside a live preview of the draft. */
+/* pages/admin/resume: the form beside a live preview of the draft. */
 /* Wider than the reading column, so the site's column rails would cut
    through it. */
 body:has(.resume-editor)::before { display: none; }
@@ -471,16 +470,12 @@ body:has(.resume-editor)::before { display: none; }
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 32px;
-  padding: 32px var(--gutter) 96px;
+  padding: 8px var(--gutter) 96px;
   max-width: 1400px;
   margin: 0 auto;
 }
 @media (min-width: 1100px) {
-  /* Wider than the reading column, so the site's column rails would cut
-   through it. */
-body:has(.resume-editor)::before { display: none; }
-.resume-editor .editor-bar .wrap { max-width: 1400px; }
-.resume-editor-main { grid-template-columns: minmax(0, 560px) minmax(0, 1fr); }
+  .resume-editor-main { grid-template-columns: minmax(0, 560px) minmax(0, 1fr); }
   .resume-preview {
     position: sticky;
     top: 72px;
@@ -492,81 +487,179 @@ body:has(.resume-editor)::before { display: none; }
 
 .resume-json textarea { font-family: var(--font-mono); font-size: 13px; line-height: 1.5; }
 
-/* json-editor's markup. Everything is a div; the schema path says what. */
-.resume-form-fields { font-size: 14px; }
-.resume-form-fields > [data-schematype="object"] > .je-header { display: none; } /* "Resume" */
-.resume-form-fields .je-indented-panel { margin: 0; padding: 0; border: 0; }
-.resume-form-fields [data-schematype] { min-width: 0; }
-.resume-form-fields .row + .row { margin-top: 14px; }
+/* The form (lib/resume-fields.ts). In the site's voice: hairlines, small
+   mono labels, no boxes inside boxes. An entry is a line until it's opened. */
+.rf { font-size: 14px; min-width: 0; }
 
-.resume-form-fields .je-header {
+/* Jump links: where you are in a long form. */
+.rf-nav {
+  position: sticky;
+  top: 57px; /* under the bar */
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 10px 0;
+  margin-bottom: 8px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--rule);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+/* The bar wraps to two rows on a phone; the links just scroll with the page there. */
+@media (max-width: 720px) { .rf-nav { position: static; } }
+.rf-nav a { color: var(--fg-muted); text-decoration: none; }
+.rf-nav a:hover { color: var(--fg); }
+
+.rf-section { padding: 28px 0 8px; scroll-margin-top: 100px; }
+.rf-section-title {
   display: flex;
   align-items: baseline;
-  gap: 10px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--fg-faint);
-  margin: 0 0 8px;
+  gap: 8px;
+  margin: 0 0 14px;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--fg-heading);
 }
-.resume-form-fields .je-header > span:not(:has(*)) { margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.resume-form-fields [data-schematype="array"] > .je-indented-panel > div > [data-schematype],
-.resume-form-fields .je-object__container .je-object__container {
-  border: 1px solid var(--rule);
-  padding: 14px;
-  margin-bottom: 10px;
-}
-.resume-form-fields [data-schemapath$=".bullets"] [data-schematype="object"] { padding: 10px; background: var(--surface); }
+.rf-count { font-family: var(--font-mono); font-size: 12px; font-weight: 400; color: var(--fg-faint); }
 
-.resume-form-fields .form-control { display: grid; gap: 6px; }
-.resume-form-fields label {
+/* Fields: a small label over its control, in rows of one to four. */
+.rf-rows { display: grid; gap: 14px; }
+.rf-row { display: grid; gap: 12px; grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr)); }
+.rf-row[data-n="2"] { --n: 2; }
+.rf-row[data-n="3"] { --n: 3; }
+.rf-row[data-n="4"] { --n: 4; }
+@media (max-width: 560px) { .rf-row { --n: 1 !important; } }
+.rf-field { display: grid; gap: 5px; align-content: start; min-width: 0; }
+.rf-label {
   font-family: var(--font-mono);
   font-size: 11px;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--fg-faint);
 }
-.resume-form-fields label.required::after { content: " *"; color: var(--fg-faint); }
-.resume-form-fields :is(input[type="text"], input:not([type]), select, textarea) {
+.rf-optional { text-transform: none; letter-spacing: 0; opacity: 0.7; }
+.rf :is(input[type="text"], textarea, select) {
   font: inherit;
   font-size: 15px;
   color: var(--fg);
   background: var(--bg);
   border: 1px solid var(--hairline);
-  padding: 7px 10px;
   border-radius: 0;
+  padding: 7px 10px;
   width: 100%;
   box-sizing: border-box;
+  min-width: 0;
 }
-.resume-form-fields textarea { height: auto; min-height: 3.2em; max-height: 16em; field-sizing: content; resize: vertical; line-height: 1.5; }
-.resume-form-fields :is(input, select, textarea):focus { outline: 2px solid var(--link); outline-offset: -1px; }
-.resume-form-fields input[type="checkbox"] { width: auto; margin-right: 8px; }
-.resume-form-fields p { margin: 0 0 8px; font-size: 12px; color: var(--fg-faint); }
-/* Validation: json-editor adds the message after the control. */
-.resume-form-fields .errmsg,
-.resume-form-fields .form-control > div:not(:empty) { font-size: 12px; color: var(--danger); }
+.rf textarea { resize: none; overflow: hidden; line-height: 1.55; display: block; }
+.rf :is(input, textarea, select):focus { outline: 2px solid var(--link); outline-offset: -1px; }
+.rf ::placeholder { color: var(--fg-faint); opacity: 0.7; }
+.rf [aria-invalid="true"] { border-color: var(--danger); }
+.rf-error { font-size: 12px; color: var(--danger); }
+/* What a field is for, while you're in it; a few hints always show. */
+.rf-hint { display: none; font-size: 12px; color: var(--fg-faint); }
+.rf-field:focus-within > .rf-hint, .rf-hint.always { display: block; }
+.rf-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--fg-muted); cursor: pointer; }
+.rf-check input { margin: 0; accent-color: var(--fg-heading); }
+.rf-group { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; }
 
-/* Its buttons: add, delete, move, collapse. Quiet, in the bar's voice. */
-.resume-form-fields button {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--fg-muted);
+/* Lists. Entries are divided by hairlines, like the post list. */
+.rf-list { border-top: 1px solid var(--rule); }
+.rf-item { border-bottom: 1px solid var(--rule); }
+.rf-item-head { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.rf-handle { width: 14px; flex: none; color: var(--fg-faint); cursor: grab; user-select: none; text-align: center; opacity: 0; transition: opacity 0.15s; }
+.rf-item:hover > .rf-item-head > .rf-handle,
+.rf-item:focus-within > .rf-item-head > .rf-handle { opacity: 1; }
+@media (hover: none) { .rf-handle { opacity: 1; } }
+.rf-columns .rf-handle { visibility: hidden; }
+.rf-toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 0;
   background: none;
-  border: 1px solid var(--rule);
-  padding: 2px 8px;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
   cursor: pointer;
 }
-.resume-form-fields button:hover { color: var(--fg); border-color: var(--fg-faint); }
-.resume-form-fields .json-editor-btntype-delete:hover { color: var(--danger); }
-.resume-form-fields .json-editor-btn-collapse { border: 0; padding: 0; }
-.resume-form-fields .je-object__controls,
-.resume-form-fields [data-schematype="array"] > span:not(.je-header) { display: inline-flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
-/* Tables: a project's stack, one word per row. */
-.resume-form-fields table { width: 100%; border-collapse: collapse; }
-.resume-form-fields td { padding: 2px 0; vertical-align: top; }
-.resume-form-fields td + td { width: 1%; white-space: nowrap; padding-left: 6px; }
-.resume-form-fields th { display: none; }
+.rf-chevron { flex: none; width: 10px; color: var(--fg-faint); transition: transform 0.15s; }
+.rf-item.open > .rf-item-head .rf-chevron { transform: rotate(90deg); }
+.rf-title { font-size: 15px; font-weight: 600; color: var(--fg-heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rf-toggle .status-tag { margin: 0; flex: none; }
+.rf-subtitle { margin-left: auto; flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 12px; color: var(--fg-faint); }
+.rf-item.has-problem > .rf-item-head .rf-title::after { content: " · needs attention"; font-weight: 400; font-size: 12px; color: var(--danger); }
+.rf-item-body { padding: 4px 0 22px 22px; }
+@media (max-width: 560px) { .rf-item-body { padding-left: 0; } }
+
+/* Move and delete: quiet until the entry is pointed at or focused. On a
+   card they sit over the end of its title line, so the line keeps its width. */
+.rf-actions { display: flex; flex: none; gap: 2px; }
+.rf-item-head { position: relative; }
+.rf-list[data-style="cards"] > .rf-item > .rf-item-head > .rf-actions {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  padding-left: 12px;
+  background: var(--bg);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.rf-list[data-style="cards"] > .rf-item:hover > .rf-item-head > .rf-actions,
+.rf-list[data-style="cards"] > .rf-item > .rf-item-head:focus-within > .rf-actions { opacity: 1; }
+.rf-list[data-style="rows"] .rf-icon { color: var(--fg-faint); }
+@media (hover: none) { .rf-list[data-style="cards"] > .rf-item > .rf-item-head > .rf-actions { position: static; transform: none; opacity: 1; } }
+.rf-icon {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  background: none;
+  border: 0;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.rf-icon:hover:not(:disabled) { color: var(--fg); background: var(--surface); }
+.rf-icon.danger:hover { color: var(--danger); }
+.rf-icon:disabled { opacity: 0.25; cursor: default; }
+
+/* Rows: every field of an entry on one line, under one set of labels. */
+.rf-list[data-style="rows"] .rf-item { border-bottom: 0; }
+.rf-list[data-style="rows"] { border-top: 0; display: grid; gap: 6px; }
+.rf-list[data-style="rows"] .rf-item-head { min-height: 0; align-items: start; }
+.rf-list[data-style="rows"] .rf-handle,
+.rf-list[data-style="rows"] .rf-actions { margin-top: 7px; }
+.rf-cells { flex: 1; min-width: 0; display: grid; gap: 8px; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+@media (max-width: 560px) { .rf-cells { grid-auto-flow: row; grid-template-columns: 1fr 1fr !important; } }
+.rf-columns .rf-actions { visibility: hidden; }
+
+.rf-list-foot { display: flex; align-items: center; gap: 12px; padding: 12px 0 0; }
+.rf-list[data-style="rows"] .rf-list-foot { padding-left: 22px; }
+
+/* Dragging. */
+.rf-item.dragging { opacity: 0.4; }
+.rf-item.drop-before { box-shadow: 0 -2px 0 var(--link); }
+.rf-item.drop-after { box-shadow: 0 2px 0 var(--link); }
+
+/* Layout: which PDF column each section is in, and the order on screen. */
+.rf-layout { display: grid; gap: 22px; }
+.rf-layout-title { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--fg-heading); }
+.rf-layout-title .hint { font-weight: 400; }
+.rf-layout-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+@media (max-width: 560px) { .rf-layout-cols { grid-template-columns: 1fr; } }
+.rf-layout-col { display: grid; gap: 6px; }
+.rf-layout-part { display: grid; gap: 6px; }
+.rf-chip { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 10px; border: 1px solid var(--rule); min-height: 36px; }
+.rf-chip-name { flex: 1; min-width: 0; }
+.rf .rf-chip select { width: auto; font-size: 13px; padding: 3px 6px; color: var(--fg-muted); }
 
 .resume-versions { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-family: var(--font-mono); font-size: 12px; }
 .resume-versions li { display: flex; justify-content: space-between; gap: 16px; }

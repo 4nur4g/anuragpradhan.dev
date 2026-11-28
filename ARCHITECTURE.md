@@ -189,8 +189,9 @@ redirects to `public/resume-fallback.pdf`, the last PDF printed by hand. `?print
 Layout is data too: `layout.main` and `layout.side` are the PDF's two columns, `layout.screen` the
 single column on screen, each a list of section keys. A new kind of section is a value in
 `SectionKey`, a property, and a component in `frontend/src/components/resume/`. `schema_version`
-is there for the day a change breaks stored resumes: `Parse` would upgrade the old shape before
-checking it.
+is for changes that break stored resumes: `Parse` upgrades an older shape before checking it, so
+old versions still open and the API only ever serves the current one. Version 2 made a bullet one
+string with inline markdown; version 1 had `{lead, text}`, the lead shown bold.
 
 ### Why Postgres and not a document store
 
@@ -448,16 +449,23 @@ is built from a few shared pieces, styled once in `frontend/src/styles/admin.css
 in `frontend/src/components/admin/` (`Field`, `Notice`, `Panel`, `StatusTag`) and toasts in
 `frontend/src/lib/toast.ts`.
 
-**The resume editor** is `/admin/resume`. Its form isn't written by hand: `@json-editor/json-editor`
-builds it from the schema, so a field added to `schema/resume.schema.json` appears in the form
-with nothing else to change. `frontend/src/lib/resume-form.ts` adds only presentation (labels,
-textareas, how list items are titled, what starts collapsed), kept out of the schema because a
-`title` there would rename the generated TypeScript types. Edits save to the draft 1.5 s after
-the last change, once the form validates; the preview beside it is `/resume?draft=embed` (an
-admin-only view of the draft, without the site's header) reloaded after each save. Publish and
-restore go through the same draft revision lock. json-editor (~540 KB) is bundled only into that
-page. Without JavaScript the page is the draft's JSON in a textarea, and its buttons still save,
-publish and restore.
+**The resume editor** is `/admin/resume`. Its form isn't written by hand, and isn't a form
+library's either: `frontend/src/lib/resume-fields.ts` builds it from the schema, so a field or
+section added to `schema/resume.schema.json` appears in the form with nothing else to change.
+`frontend/src/lib/resume-form.ts` holds only how it looks, as data: labels, which fields share a
+row, how a collapsed entry is titled. (A first version used `@json-editor/json-editor`; its
+generated markup couldn't be made calm, and one text box per bolded phrase was the wrong way to
+write a bullet.) The page is a row of jump links, "Basics", and a section per list. Roles,
+projects and education are entries that collapse to a title and open to edit; links and skills
+are one line each. Entries reorder by dragging or with arrow buttons. An entry's bullets are one
+text box, a `- ` line each, with the inline markdown `frontend/src/lib/inline.ts` renders:
+`**bold**`, `*italic*`, `[text](https://link)`. The form checks itself against the schema
+(`validate` in `resume-form.ts`) and says what's wrong beside the field, once the cursor has left
+it or a save was refused. Edits save to the draft 1.5 s after the last change, once the form is
+valid; the preview beside it is `/resume?draft=embed` (an admin-only view of the draft, without
+the site's header) reloaded after each save. Publish and restore go through the same draft
+revision lock. Without JavaScript the page is the draft's JSON in a textarea, and its buttons
+still save, publish and restore.
 
 ### MCP server
 

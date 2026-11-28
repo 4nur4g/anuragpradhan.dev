@@ -1,14 +1,20 @@
 ---
-import type { Bullet } from "../../lib/resume";
+import Inline from "./Inline.astro";
 
 interface Props {
-  items: Bullet[];
+  items: string[];
 }
-const { items } = Astro.props;
+// Mid-deploy, the site can be up before the API that upgrades stored
+// resumes: until then a bullet is still { lead?, text }. Safe to delete
+// once every environment runs the schema_version 2 API.
+type Old = { lead?: string; text: string };
+const items = (Astro.props.items as (string | Old)[]).map((b) =>
+  typeof b === "string" ? b : b.lead ? `**${b.lead}** ${b.text}` : b.text,
+);
 ---
 
 {items.length > 0 && (
   <ul>
-    {items.map((b) => <li>{b.lead && <strong>{b.lead}</strong>} {b.text}</li>)}
+    {items.map((b) => <li><Inline text={b} /></li>)}
   </ul>
 )}
