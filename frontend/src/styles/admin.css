@@ -570,4 +570,5 @@ body:has(.resume-editor)::before { display: none; }
 
 .resume-versions { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-family: var(--font-mono); font-size: 12px; }
 .resume-versions li { display: flex; justify-content: space-between; gap: 16px; }
+.resume-version-actions { display: flex; gap: 12px; flex: none; }
 .resume-history { position: fixed; inset: 64px var(--gutter) auto auto; width: min(380px, calc(100vw - 2 * var(--gutter))); }

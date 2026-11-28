@@ -144,3 +144,44 @@ func TestResumeConcurrentPublish(t *testing.T) {
 		t.Errorf("%d publishes landed, %d versions; want 1 and 2", ok, len(vs))
 	}
 }
+
+func TestResumePDF(t *testing.T) {
+	s, _ := resumeStore(t)
+	ctx := context.Background()
+	if _, err := s.LatestResumePDF(ctx); !errors.Is(err, ErrNotFound) {
+		t.Errorf("no PDFs yet: %v", err)
+	}
+	if err := s.SetResumePDF(ctx, 1, ResumePDF{Status: "ready", Key: "resume/a.pdf", Pages: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SaveResumeDraft(ctx, []byte(`{"v":2}`), 1, "web"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.PublishResume(ctx, 2, "web"); err != nil {
+		t.Fatal(err)
+	}
+	// Version 2 is printing: version 1's PDF still serves.
+	if err := s.MarkResumePDFPending(ctx, 2); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := s.LatestResumePDF(ctx); err != nil || v.Version != 1 || v.PDF.Key != "resume/a.pdf" {
+		t.Errorf("while printing: %+v, %v", v, err)
+	}
+	// A failed reprint of version 1 keeps its PDF.
+	if err := s.SetResumePDF(ctx, 1, ResumePDF{Status: "failed", Error: "timeout"}); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := s.GetResumeVersion(ctx, 1); v.PDF.Key != "resume/a.pdf" || v.PDF.Status != "failed" || v.PDF.Error != "timeout" {
+		t.Errorf("after a failed reprint: %+v", v.PDF)
+	}
+	if err := s.SetResumePDF(ctx, 2, ResumePDF{Status: "ready", Key: "resume/b.pdf", Pages: 2}); err != nil {
+		t.Fatal(err)
+	}
+	v, err := s.LatestResumePDF(ctx)
+	if err != nil || v.Version != 2 || v.PDF.Pages != 2 || v.PDF.GeneratedAt == nil {
+		t.Errorf("after printing: %+v, %v", v, err)
+	}
+	if err := s.MarkResumePDFPending(ctx, 9); !errors.Is(err, ErrNotFound) {
+		t.Errorf("missing version: %v", err)
+	}
+}

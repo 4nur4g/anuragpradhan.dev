@@ -3,11 +3,17 @@
 //   POST /admin/resume/save      {resume, revision}
 //   POST /admin/resume/publish   {revision}
 //   POST /admin/resume/restore   {version, revision}
+//   POST /admin/resume/pdf       {version}   print it to PDF again
 import type { APIRoute } from "astro";
-import { publishResume, restoreResume, saveResumeDraft, type ResumeResult } from "../../../lib/api";
+import { printResume, publishResume, restoreResume, saveResumeDraft, type ResumeResult } from "../../../lib/api";
 
 export const POST: APIRoute = async ({ params, request }) => {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  if (params.action === "pdf") {
+    if (typeof body?.version !== "number") return Response.json({ error: "Bad request." }, { status: 400 });
+    const out = await printResume(body.version);
+    return Response.json(out.body, { status: out.status });
+  }
   const revision = body?.revision;
   if (!body || typeof revision !== "number") return Response.json({ error: "Bad request." }, { status: 400 });
 

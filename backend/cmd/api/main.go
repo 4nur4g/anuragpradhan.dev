@@ -22,6 +22,7 @@ import (
 	"anuragpradhan.dev/backend/internal/editing"
 	"anuragpradhan.dev/backend/internal/mcpserver"
 	"anuragpradhan.dev/backend/internal/oauth"
+	"anuragpradhan.dev/backend/internal/pdf"
 	"anuragpradhan.dev/backend/internal/publishing"
 	"anuragpradhan.dev/backend/internal/purge"
 	"anuragpradhan.dev/backend/internal/render"
@@ -39,6 +40,29 @@ func main() {
 		slog.Error("api stopped", "err", err)
 		os.Exit(1)
 	}
+}
+
+// printing picks how the resume is printed to PDF: Cloudflare in
+// production, a local Chrome in development, or not at all. The printer
+// loads the site, which checks a token signed with the admin token.
+func printing(cfg config.Config, bucket *storage.Client) *resume.Printing {
+	if cfg.AdminToken == "" || cfg.SiteURL == "" {
+		slog.Info("resume pdf off: needs ADMIN_API_TOKEN and SITE_URL")
+		return nil
+	}
+	p := &resume.Printing{Bucket: bucket, SiteURL: cfg.SiteURL, Secret: cfg.AdminToken}
+	if cfg.CFAccountID != "" && cfg.CFBrowserToken != "" {
+		p.Printer = pdf.NewCloudflare(cfg.CFAccountID, cfg.CFBrowserToken)
+		slog.Info("resume pdf: printing with Cloudflare Browser Rendering")
+		return p
+	}
+	if chrome, ok := pdf.FindChrome(); ok {
+		p.Printer = chrome
+		slog.Info("resume pdf: printing with local Chrome", "path", chrome.Path)
+		return p
+	}
+	slog.Info("resume pdf off: no CF_BROWSER_TOKEN and no Chrome found")
+	return nil
 }
 
 func run() error {
@@ -77,8 +101,13 @@ func run() error {
 	if cfg.CFZoneID != "" && cfg.CFPurgeToken != "" {
 		cdn = purge.New(cfg.CFZoneID, cfg.CFPurgeToken)
 	}
-	cv := &resume.Service{Store: db, Purge: cdn}
+	cv := &resume.Service{Store: db, Purge: cdn, Printing: printing(cfg, bucket)}
 	server.EnableResume(cv)
+	if cv.Printing != nil {
+		// Version 1 after migration 0006 has no PDF. A moment's wait lets
+		// the site come up first when both deploy together.
+		time.AfterFunc(30*time.Second, func() { cv.PrintMissing(ctx) })
+	}
 	if cfg.AdminToken != "" {
 		server.EnableAdmin(cfg.AdminToken, db, pub, cdn)
 		slog.Info("admin routes enabled", "purge", cdn != nil)

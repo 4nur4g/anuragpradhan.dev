@@ -1116,7 +1116,8 @@ h1, h2, h3, h4 {
 .pdf-masthead { display: none; }
 
 /* Printing gives a plain, light, A4 document: no site chrome, black text,
-   two columns. `pnpm resume:pdf` prints /resume this way to public/resume.pdf. */
+   two columns. Each published version is printed this way to resume.pdf
+   (backend/internal/resume/print.go). */
 @page { size: A4; margin: 11mm 16mm 12mm; }
 
 @media print {

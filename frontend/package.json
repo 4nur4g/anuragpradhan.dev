@@ -5,7 +5,6 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "resume:pdf": "astro build && node scripts/resume-pdf.mjs",
     "preview": "astro preview",
     "check": "astro check",
     "start": "node ./dist/server/entry.mjs",

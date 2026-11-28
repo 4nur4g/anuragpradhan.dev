@@ -121,6 +121,44 @@ func (m *Resume) ListResumeVersions(context.Context) ([]store.ResumeVersion, err
 	return out, nil
 }
 
+func (m *Resume) MarkResumePDFPending(_ context.Context, version int) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if version < 1 || version > len(m.versions) {
+		return store.ErrNotFound
+	}
+	m.versions[version-1].PDF.Status, m.versions[version-1].PDF.Error = "pending", ""
+	return nil
+}
+
+func (m *Resume) SetResumePDF(_ context.Context, version int, pdf store.ResumePDF) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if version < 1 || version > len(m.versions) {
+		return store.ErrNotFound
+	}
+	cur := &m.versions[version-1].PDF
+	cur.Status, cur.Error = pdf.Status, pdf.Error
+	if pdf.Status == "ready" {
+		now := time.Now()
+		cur.Key, cur.Pages, cur.GeneratedAt = pdf.Key, pdf.Pages, &now
+	}
+	return nil
+}
+
+func (m *Resume) LatestResumePDF(context.Context) (store.ResumeVersion, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i := len(m.versions) - 1; i >= 0; i-- {
+		if m.versions[i].PDF.Key != "" {
+			v := m.versions[i]
+			v.Data = nil
+			return v, nil
+		}
+	}
+	return store.ResumeVersion{}, store.ErrNotFound
+}
+
 // ResumeSeed is the resume migration 0006 seeds the database with: a
 // known-good resume for tests (and TestSeedParses proves it is one).
 func ResumeSeed() []byte {

@@ -203,3 +203,38 @@ func (s *Store) ListResumeVersions(ctx context.Context) ([]ResumeVersion, error)
 	}
 	return out, rows.Err()
 }
+
+// MarkResumePDFPending records that a print of version has started. A PDF
+// the version already has keeps serving until the new one replaces it.
+func (s *Store) MarkResumePDFPending(ctx context.Context, version int) error {
+	tag, err := s.pool.Exec(ctx,
+		`UPDATE resume_versions SET pdf_status = 'pending', pdf_error = '' WHERE version = $1`, version)
+	if err == nil && tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return err
+}
+
+// SetResumePDF records how a print of version went. A failure keeps the
+// key of any PDF it had, so that one goes on serving.
+func (s *Store) SetResumePDF(ctx context.Context, version int, pdf ResumePDF) error {
+	tag, err := s.pool.Exec(ctx, `
+		UPDATE resume_versions
+		   SET pdf_status = $2, pdf_error = $3,
+		       pdf_key = CASE WHEN $2 = 'ready' THEN $4 ELSE pdf_key END,
+		       pdf_pages = CASE WHEN $2 = 'ready' THEN $5 ELSE pdf_pages END,
+		       pdf_generated_at = CASE WHEN $2 = 'ready' THEN now() ELSE pdf_generated_at END
+		 WHERE version = $1`, version, pdf.Status, pdf.Error, pdf.Key, pdf.Pages)
+	if err == nil && tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return err
+}
+
+// LatestResumePDF returns the newest version that has a PDF, without its
+// data: the PDF /resume.pdf serves. Usually the latest version; an older one
+// while the latest is still printing, or if its print failed.
+func (s *Store) LatestResumePDF(ctx context.Context) (ResumeVersion, error) {
+	return scanVersion(s.pool.QueryRow(ctx,
+		`SELECT `+versionColumns+` FROM resume_versions WHERE pdf_key <> '' ORDER BY version DESC LIMIT 1`), false)
+}

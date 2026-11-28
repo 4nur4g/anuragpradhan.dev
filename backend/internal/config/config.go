@@ -90,6 +90,11 @@ type Config struct {
 	// CFZoneID and CFPurgeToken let a save purge Cloudflare's cached pages.
 	// Unset outside production.
 	CFZoneID, CFPurgeToken string
+	// CFAccountID and CFBrowserToken print the resume to PDF with
+	// Cloudflare Browser Rendering. Unset, the API prints with a local
+	// Chrome if it finds one (development), or not at all.
+	// CF_ACCOUNT_ID, CF_BROWSER_TOKEN.
+	CFAccountID, CFBrowserToken string
 	// MCPPort turns on the MCP server (internal/mcpserver), on a port of its
 	// own: the only one that's public. "" leaves it off. MCP_PORT.
 	MCPPort string
@@ -121,14 +126,16 @@ func FromEnv() (Config, error) {
 			AccessKeyID:     need("R2_ACCESS_KEY_ID"),
 			SecretAccessKey: need("R2_SECRET_ACCESS_KEY"),
 		},
-		TimeZone:     envOr("SITE_TIMEZONE", "Asia/Kolkata"),
-		AssetBase:    strings.TrimSuffix(envOr("ASSET_BASE", "/assets"), "/"),
-		AdminToken:   os.Getenv("ADMIN_API_TOKEN"),
-		CFZoneID:     os.Getenv("CF_ZONE_ID"),
-		CFPurgeToken: os.Getenv("CF_PURGE_TOKEN"),
-		MCPPort:      os.Getenv("MCP_PORT"),
-		MCPURL:       strings.TrimSuffix(os.Getenv("MCP_URL"), "/"),
-		SiteURL:      strings.TrimSuffix(os.Getenv("SITE_URL"), "/"),
+		TimeZone:       envOr("SITE_TIMEZONE", "Asia/Kolkata"),
+		AssetBase:      strings.TrimSuffix(envOr("ASSET_BASE", "/assets"), "/"),
+		AdminToken:     os.Getenv("ADMIN_API_TOKEN"),
+		CFZoneID:       os.Getenv("CF_ZONE_ID"),
+		CFPurgeToken:   os.Getenv("CF_PURGE_TOKEN"),
+		CFAccountID:    os.Getenv("CF_ACCOUNT_ID"),
+		CFBrowserToken: os.Getenv("CF_BROWSER_TOKEN"),
+		MCPPort:        os.Getenv("MCP_PORT"),
+		MCPURL:         strings.TrimSuffix(os.Getenv("MCP_URL"), "/"),
+		SiteURL:        strings.TrimSuffix(os.Getenv("SITE_URL"), "/"),
 	}
 	if cfg.AdminToken != "" && len(cfg.AdminToken) < 32 {
 		return Config{}, fmt.Errorf("ADMIN_API_TOKEN must be at least 32 characters")

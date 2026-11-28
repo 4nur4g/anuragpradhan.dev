@@ -161,10 +161,19 @@ export function bind(form: HTMLFormElement): () => void {
     location.reload();
   }
 
+  async function reprint(version: number) {
+    const { status, body } = await post("pdf", { version });
+    if (status !== 202) return toast({ kind: "error", title: "Not printed", detail: body.error });
+    leaving = true;
+    toastNext({ kind: "ok", title: `Printing version ${version}`, detail: "Reload in a moment to see how it went." });
+    location.reload();
+  }
+
   const onSubmit = (e: SubmitEvent) => {
     e.preventDefault();
     const by = e.submitter as HTMLButtonElement | null;
     if (by?.name === "restore") return void restore(Number(by.value));
+    if (by?.name === "pdf") return void reprint(Number(by.value));
     if (by?.value === "publish") return void publish();
     void save().then((ok) => ok && toast({ title: "Saved", detail: `Revision ${revision}` }));
   };

@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strconv"
 	"time"
@@ -26,6 +27,7 @@ func (s *Server) EnableResume(svc *resume.Service) { s.resume = svc }
 
 func (s *Server) resumeRoutes(r *gin.Engine) {
 	r.GET("/api/resume", s.getResume)
+	r.GET("/api/resume.pdf", s.getResumePDF)
 	if s.admin == nil {
 		return
 	}
@@ -36,6 +38,7 @@ func (s *Server) resumeRoutes(r *gin.Engine) {
 	g.GET("/versions", s.adminResumeVersions)
 	g.GET("/versions/:version", s.adminResumeVersion)
 	g.POST("/versions/:version/restore", s.adminRestoreResume)
+	g.POST("/versions/:version/pdf", s.adminPrintResume)
 }
 
 type resumeVersionJSON struct {
@@ -54,6 +57,10 @@ type resumePDFJSON struct {
 }
 
 func toResumeVersionJSON(v resume.Version) resumeVersionJSON {
+	if v.PDF.GeneratedAt != nil {
+		t := v.PDF.GeneratedAt.UTC()
+		v.PDF.GeneratedAt = &t
+	}
 	return resumeVersionJSON{
 		Version: v.Version, PublishedAt: v.PublishedAt.UTC(), PublishedVia: v.PublishedVia, Resume: v.Resume,
 		PDF: resumePDFJSON{Status: v.PDF.Status, Error: v.PDF.Error, Pages: v.PDF.Pages, GeneratedAt: v.PDF.GeneratedAt},
@@ -73,6 +80,51 @@ func (s *Server) getResume(c *gin.Context) {
 	pub := resume.Public(*v.Resume)
 	v.Resume = &pub
 	c.JSON(http.StatusOK, toResumeVersionJSON(v))
+}
+
+// getResumePDF streams the newest printed PDF, for the site's /resume.pdf.
+func (s *Server) getResumePDF(c *gin.Context) {
+	ctx := c.Request.Context()
+	v, err := s.resume.LatestPDF(ctx)
+	if errors.Is(err, store.ErrNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "no PDF yet"})
+		return
+	}
+	if err != nil {
+		internalError(c, "resume pdf", err)
+		return
+	}
+	obj, err := s.bucket.Open(ctx, v.PDF.Key)
+	if err != nil {
+		// A row pointing at a missing object is a bug, not a 404.
+		internalError(c, "read resume pdf "+v.PDF.Key, err)
+		return
+	}
+	defer obj.Body.Close()
+	c.Header("Content-Type", "application/pdf")
+	c.Header("Content-Length", strconv.FormatInt(obj.Size, 10))
+	c.Header("X-Resume-Version", strconv.Itoa(v.Version))
+	c.Status(http.StatusOK)
+	_, _ = io.Copy(c.Writer, obj.Body)
+}
+
+// adminPrintResume prints a version to PDF again, in the background: for a
+// print that failed. 202; the versions list shows how it went.
+func (s *Server) adminPrintResume(c *gin.Context) {
+	n, ok := versionParam(c)
+	if !ok {
+		return
+	}
+	err := s.resume.PrintVersion(c.Request.Context(), n)
+	if errors.Is(err, store.ErrNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+		return
+	}
+	if err != nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusAccepted, gin.H{"status": "pending"})
 }
 
 type resumeDraftJSON struct {

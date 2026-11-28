@@ -166,9 +166,8 @@ Postgres), and `pnpm infra:deploy:prod`.
 - Review the **draft copy** on the homepage (`frontend/src/pages/index.astro`, hero and "Now") and
   the resume tagline. Both are marked `DRAFT`. The resume lives in the database (seeded by
   migration `0006`) and is edited at `/admin/resume`; a role marked `draft` is shown only to a
-  signed-in admin. After publishing a change, run
-  `pnpm resume:pdf` in `frontend/` with the API running (needs Chrome, or set `CHROME_PATH`),
-  check `public/resume.pdf`, and commit it. Its shape is `schema/resume.schema.json`: after
+  signed-in admin. Publishing prints `resume.pdf` by itself: with
+  Cloudflare in production, with a local Chrome (or `CHROME_PATH`) in development. Its shape is `schema/resume.schema.json`: after
   changing it, run `pnpm gen:types` from the root.
 - Rewrite the **journey** in `frontend/src/lib/journey.ts` in your own words. The entries are drafts
   written from the resume; the ones with TODOs are marked `draft: true` and show (dimmed) only in

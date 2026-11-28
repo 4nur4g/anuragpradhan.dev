@@ -191,3 +191,90 @@ func TestDraftPublishRestore(t *testing.T) {
 		t.Errorf("versions: %+v, %v", vs, err)
 	}
 }
+
+type memBucket struct{ objects map[string][]byte }
+
+func (b *memBucket) Put(_ context.Context, key, _ string, body []byte) error {
+	b.objects[key] = body
+	return nil
+}
+
+type fakePrinter struct {
+	urls []string
+	fail error
+	pdf  string
+}
+
+func (p *fakePrinter) Print(_ context.Context, url string) ([]byte, error) {
+	p.urls = append(p.urls, url)
+	return []byte(p.pdf), p.fail
+}
+
+const onePagePDF = "%PDF-1.7\n1 0 obj << /Type /Pages >>\n2 0 obj << /Type /Page >>\n%%EOF"
+
+func TestPublishPrintsAPDF(t *testing.T) {
+	ctx := context.Background()
+	st := storetest.NewResume(Seed(t))
+	printer := &fakePrinter{pdf: onePagePDF}
+	bucket := &memBucket{objects: map[string][]byte{}}
+	p := &countPurger{}
+	svc := &resume.Service{Store: st, Purge: p, Printing: &resume.Printing{
+		Printer: printer, Bucket: bucket, SiteURL: "https://site.test", Secret: "s3cret",
+		Go: func(f func()) { f() },
+	}}
+
+	// Startup prints version 1, which migration 0006 left without a PDF.
+	svc.PrintMissing(ctx)
+	v1, err := svc.LatestPDF(ctx)
+	if err != nil || v1.Version != 1 || v1.PDF.Status != "ready" || v1.PDF.Pages != 1 {
+		t.Fatalf("after PrintMissing: %+v, %v", v1, err)
+	}
+	if want := "https://site.test/resume?print=" + resume.PrintToken("s3cret", 1); printer.urls[0] != want {
+		t.Errorf("printed %s, want %s", printer.urls[0], want)
+	}
+	if string(bucket.objects[v1.PDF.Key]) != onePagePDF || !strings.HasPrefix(v1.PDF.Key, "resume/resume.") {
+		t.Errorf("stored %q under %s", bucket.objects[v1.PDF.Key], v1.PDF.Key)
+	}
+	svc.PrintMissing(ctx)
+	if len(printer.urls) != 1 {
+		t.Error("PrintMissing printed a version that has a PDF")
+	}
+
+	// A publish prints the new version; a failed print keeps v1's PDF serving.
+	if _, err := svc.SaveDraft(ctx, edit(t, func(m map[string]any) { m["tagline"] = "v2" }), 1, "web"); err != nil {
+		t.Fatal(err)
+	}
+	printer.fail = errors.New("navigation timeout")
+	pub, err := svc.Publish(ctx, 2, "web")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v2, _ := svc.Version(ctx, pub.Version.Version)
+	if v2.PDF.Status != "failed" || v2.PDF.Error != "navigation timeout" {
+		t.Errorf("failed print: %+v", v2.PDF)
+	}
+	if latest, _ := svc.LatestPDF(ctx); latest.Version != 1 {
+		t.Errorf("after a failed print /resume.pdf serves v%d, want v1", latest.Version)
+	}
+
+	// Retrying succeeds, and purges the cached /resume.pdf.
+	printer.fail = nil
+	purges := p.n
+	if err := svc.PrintVersion(ctx, 2); err != nil {
+		t.Fatal(err)
+	}
+	if latest, _ := svc.LatestPDF(ctx); latest.Version != 2 || latest.PDF.Status != "ready" || p.n != purges+1 {
+		t.Errorf("after retry: v%d %s, purges %d", latest.Version, latest.PDF.Status, p.n-purges)
+	}
+	if err := svc.PrintVersion(ctx, 9); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("printing a missing version: %v", err)
+	}
+}
+
+// The site checks the same token (frontend/src/lib/print.test.ts pins the
+// same value), so the two must never drift.
+func TestPrintTokenMatchesSite(t *testing.T) {
+	if got := resume.PrintToken("test-secret", 7); got != "7.49c3745becc6a0242cc645c77ec3b09f" {
+		t.Errorf("PrintToken(test-secret, 7) = %s", got)
+	}
+}

@@ -13,6 +13,7 @@ import {
   formatDate,
   getResumeDraft,
   listResumeVersions,
+  printResume,
   publishResume,
   restoreResume,
   saveResumeDraft,
@@ -28,8 +29,12 @@ if (Astro.request.method === "POST") {
   const form = await Astro.request.formData();
   const revision = Number(form.get("revision"));
   const restore = Number(form.get("restore"));
+  const reprint = Number(form.get("pdf"));
   let out: ResumeResult | undefined;
-  if (restore) {
+  if (reprint) {
+    out = await printResume(reprint);
+    if (out.status === 202) return Astro.redirect("/admin/resume?printing=" + reprint, 303);
+  } else if (restore) {
     out = await restoreResume(restore, revision);
   } else {
     submitted = String(form.get("resume") ?? "");
@@ -59,6 +64,19 @@ const unpublished = draft.revision !== draft.published_revision;
 const status = `Draft · revision ${draft.revision} · ${unpublished ? "unpublished changes" : `live as version ${versions[0]?.version ?? "?"}`}`;
 const saved = Astro.url.searchParams.get("saved");
 const published = Astro.url.searchParams.get("published");
+const printingNote = Astro.url.searchParams.get("printing");
+
+// How each version's PDF is doing, in a word; and whether the live one has a problem.
+const pdfNote = (pdf: (typeof versions)[number]["pdf"]) =>
+  pdf.status === "ready" ? (pdf.pages && pdf.pages > 1 ? `pdf: ${pdf.pages} pages` : "pdf")
+  : pdf.status === "pending" ? "pdf printing…"
+  : pdf.status === "failed" ? "pdf failed"
+  : "no pdf";
+const live = versions[0];
+const pdfProblem =
+  live?.pdf.status === "failed" ? `The PDF of version ${live.version} didn't print: ${live.pdf.error}. resume.pdf is still the previous one.`
+  : live?.pdf.status === "ready" && (live.pdf.pages ?? 1) > 1 ? `resume.pdf runs to ${live.pdf.pages} pages; it should fit on one. Tighten the resume and publish again.`
+  : undefined;
 ---
 
 <Base title="Edit resume" bare>
@@ -86,6 +104,8 @@ const published = Astro.url.searchParams.get("published");
       {error && <Notice kind="error">{error}</Notice>}
       {saved && <Notice kind="ok">Saved · revision {saved}</Notice>}
       {published && <Notice kind="ok">Published · version {published}</Notice>}
+      {printingNote && <Notice kind="info">Printing version {printingNote} to PDF. Reload in a moment to see how it went.</Notice>}
+      {pdfProblem && <Notice kind="error" data-pdf-problem>{pdfProblem}</Notice>}
     </div>
 
     <div class="resume-editor-main">
@@ -105,10 +125,16 @@ const published = Astro.url.searchParams.get("published");
             <span>
               <strong>v{v.version}</strong> · {formatDate(v.published_at)} · {v.published_via}
               {i === 0 && <span class="hint"> · live</span>}
+              <span class="hint" title={v.pdf.error}> · {v.pdf.status === "ready" && i === 0 ? <a class="quiet" href="/resume.pdf" target="_blank">{pdfNote(v.pdf)}</a> : pdfNote(v.pdf)}</span>
             </span>
-            {i > 0 && (
-              <button class="quiet" type="submit" name="restore" value={v.version} data-restore={v.version}>restore</button>
-            )}
+            <span class="resume-version-actions">
+              {i === 0 && (v.pdf.status === "failed" || v.pdf.status === "none") && (
+                <button class="quiet" type="submit" name="pdf" value={v.version} data-print={v.version}>print pdf</button>
+              )}
+              {i > 0 && (
+                <button class="quiet" type="submit" name="restore" value={v.version} data-restore={v.version}>restore</button>
+              )}
+            </span>
           </li>
         ))}
       </ol>

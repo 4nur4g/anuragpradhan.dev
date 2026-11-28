@@ -236,6 +236,21 @@ export default Alchemy.Stack(
       ),
     });
 
+    // Prints the resume to PDF each time it's published, and nothing else
+    // (backend/internal/pdf). Browser Rendering bills by browser time: a
+    // print takes seconds, well inside the free allowance.
+    const browserToken = yield* Cloudflare.ApiToken.AccountApiToken("BrowserKey", {
+      name: `${DOMAIN}-resume-pdf`,
+      accountId,
+      policies: [
+        {
+          effect: "allow" as const,
+          permissionGroups: ["Browser Rendering Write" as const],
+          resources: { [`com.cloudflare.api.account.${accountId}`]: "*" },
+        },
+      ],
+    });
+
     const bucket = yield* Cloudflare.R2.Bucket("Posts", {
       name: BUCKETS.prod,
       locationHint: "apac",
@@ -320,6 +335,11 @@ export default Alchemy.Stack(
               MCP_PORT: String(MCP_PORT),
               MCP_URL: `https://${MCP_DOMAIN}`,
               SITE_URL: `https://${DOMAIN}`,
+              // Each published resume version is printed to PDF by
+              // Cloudflare's browser loading SITE_URL/resume. Needs the admin
+              // token too: it signs the print link.
+              CF_ACCOUNT_ID: accountId,
+              CF_BROWSER_TOKEN: browserToken.value.pipe(Output.map((value) => Redacted.value(value))),
             }
           : {}),
       },

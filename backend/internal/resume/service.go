@@ -21,6 +21,9 @@ type Store interface {
 	LatestResume(ctx context.Context) (store.ResumeVersion, error)
 	GetResumeVersion(ctx context.Context, version int) (store.ResumeVersion, error)
 	ListResumeVersions(ctx context.Context) ([]store.ResumeVersion, error)
+	MarkResumePDFPending(ctx context.Context, version int) error
+	SetResumePDF(ctx context.Context, version int, pdf store.ResumePDF) error
+	LatestResumePDF(ctx context.Context) (store.ResumeVersion, error)
 }
 
 // Purger clears cached pages; *purge.Client is one.
@@ -33,8 +36,9 @@ type Purger interface {
 // identically. Store errors (store.ErrNotFound, store.ErrConflict,
 // store.ErrUnchanged) pass through unwrapped.
 type Service struct {
-	Store Store
-	Purge Purger // nil: nothing caches this environment
+	Store    Store
+	Purge    Purger    // nil: nothing caches this environment
+	Printing *Printing // nil: versions aren't printed to PDF (print.go)
 }
 
 // PurgeWarning is set on a publish that went through while Cloudflare kept
@@ -122,6 +126,13 @@ func (s *Service) published(ctx context.Context, v store.ResumeVersion, draftRev
 		return Published{}, err
 	}
 	p := Published{Version: out, DraftRevision: draftRev}
+	if s.Printing != nil {
+		if err := s.PrintVersion(ctx, v.Version); err != nil {
+			slog.Error("resume pdf", "version", v.Version, "err", err)
+		} else {
+			p.Version.PDF.Status = "pending"
+		}
+	}
 	if s.Purge != nil {
 		if err := s.Purge.Tags(ctx, purge.HTML); err != nil {
 			slog.Error("purge after resume publish", "version", v.Version, "via", via, "err", err)
@@ -143,6 +154,15 @@ func (s *Service) Latest(ctx context.Context) (Version, error) {
 // Version returns one published version.
 func (s *Service) Version(ctx context.Context, n int) (Version, error) {
 	v, err := s.Store.GetResumeVersion(ctx, n)
+	if err != nil {
+		return Version{}, err
+	}
+	return toVersion(v)
+}
+
+// LatestPDF returns the newest version with a PDF, without content.
+func (s *Service) LatestPDF(ctx context.Context) (Version, error) {
+	v, err := s.Store.LatestResumePDF(ctx)
 	if err != nil {
 		return Version{}, err
 	}

@@ -2,7 +2,7 @@
 import Notice from "../components/admin/Notice.astro";
 import Section from "../components/resume/Section.astro";
 import Base from "../layouts/Base.astro";
-import { getResume, getResumeDraft } from "../lib/api";
+import { getResume, getResumeDraft, getResumeVersion } from "../lib/api";
 
 // The newest published version. An admin also sees its draft roles, tagged,
 // and with ?draft sees the unpublished draft instead. ?draft=embed is the
@@ -10,9 +10,16 @@ import { getResume, getResumeDraft } from "../lib/api";
 const admin = Astro.locals.admin;
 const draft = admin && Astro.url.searchParams.has("draft") ? await getResumeDraft() : undefined;
 const embedded = draft !== undefined && Astro.url.searchParams.get("draft") === "embed";
+
+// The PDF printer asks for the version it's printing, which may not be the
+// newest by the time it loads (lib/print.ts). It prints what readers saw:
+// no draft roles.
+const printing = Astro.locals.printVersion ? await getResumeVersion(Astro.locals.printVersion) : undefined;
+if (printing) printing.resume.experience = printing.resume.experience.filter((r) => !r.draft);
+
 const { resume, published_at } = draft
   ? { resume: draft.resume, published_at: draft.updated_at }
-  : await getResume(admin);
+  : (printing ?? (await getResume(admin)));
 
 // The PDF's date: when this version was published, not when it was printed.
 const updated = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" }).format(
@@ -38,7 +45,8 @@ const updated = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeri
             <li><a href={l.href}><span class="screen-only">{l.label}</span><span class="print-only">{l.print}</span></a></li>
           ))}
         </ul>
-        {/* public/resume.pdf, printed from this page by `pnpm resume:pdf`. */}
+        {/* This page, printed to PDF each time a version is published
+            (backend/internal/resume/print.go); pages/resume.pdf.ts serves it. */}
         <a
           class="pdf-button"
           href="/resume.pdf"

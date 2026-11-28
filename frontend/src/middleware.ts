@@ -5,17 +5,23 @@
 // Admin mode: a request with a valid session is marked in locals.admin, and
 // whatever it gets back is private, even a page that opted into caching,
 // since it shows drafts and edit controls. /admin, /login and the MCP
-// server's sign-in (/oauth/) are private to everyone. Cloudflare doesn't cache requests that carry the session cookie
+// server's sign-in (/oauth/) are private to everyone, as is anything asked
+// for with ?print= (the resume's PDF printer). Cloudflare doesn't cache requests that carry the session cookie
 // either (infra/alchemy.run.ts), so this is the second of two guards.
 import { defineMiddleware } from "astro:middleware";
+import { ADMIN_API_TOKEN } from "astro:env/server";
 import { isAdmin } from "./lib/admin";
 import { SESSION_COOKIE } from "./lib/auth";
+import { verifyPrintToken } from "./lib/print";
 
 const isAdminPath = (path: string) => path === "/admin" || path.startsWith("/admin/");
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const path = context.url.pathname;
   context.locals.admin = isAdmin(context.cookies.get(SESSION_COOKIE)?.value);
+  // The resume's PDF printer asking for one version (lib/print.ts).
+  const print = context.url.searchParams.get("print");
+  if (print !== null) context.locals.printVersion = verifyPrintToken(print, ADMIN_API_TOKEN);
 
   // Not "unauthorized": to anyone else, these pages don't exist.
   if (isAdminPath(path) && !context.locals.admin) {
@@ -24,8 +30,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   const response = await next();
 
+  // A print request is never cached, valid token or not: it may show a
+  // version readers no longer see.
   const private_ =
-    context.locals.admin || isAdminPath(path) || path === "/login" || path === "/logout" || path.startsWith("/oauth/");
+    context.locals.admin || print !== null || isAdminPath(path) || path === "/login" || path === "/logout" || path.startsWith("/oauth/");
   // A page that opted in but then failed must not be kept anywhere.
   const failed = response.status >= 500;
   if (!private_ && response.headers.has("Cache-Control") && !failed) return response;

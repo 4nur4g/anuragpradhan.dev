@@ -63,6 +63,19 @@ export async function getResume(admin: boolean): Promise<ResumeVersion> {
   return v;
 }
 
+/** One published version, draft roles included. */
+export function getResumeVersion(version: number): Promise<ResumeVersion | undefined> {
+  return adminJSON<ResumeVersion>(`/admin/api/resume/versions/${version}`);
+}
+
+/** The newest printed PDF, streamed from the API; undefined until there is one. */
+export async function getResumePDF(): Promise<Response | undefined> {
+  const res = await fetch(new URL("/api/resume.pdf", API_URL), { signal: AbortSignal.timeout(15_000) });
+  if (res.status === 404) return undefined;
+  if (!res.ok) throw new Error(`API /api/resume.pdf → ${res.status}`);
+  return res;
+}
+
 /** The working copy, saved as often as the editor likes and never public. */
 export interface ResumeDraft {
   revision: number;
@@ -198,6 +211,9 @@ export const publishResume = (revision: number) => resumeWrite("/admin/api/resum
 
 export const restoreResume = (version: number, revision: number) =>
   resumeWrite(`/admin/api/resume/versions/${version}/restore`, "POST", { revision });
+
+/** Prints a version to PDF again (after a failed print). 202 when started. */
+export const printResume = (version: number) => resumeWrite(`/admin/api/resume/versions/${version}/pdf`, "POST", {});
 
 /** The MCP server's sign-in, checked or approved by the API (backend/internal/oauth). */
 export type AuthorizeAnswer =

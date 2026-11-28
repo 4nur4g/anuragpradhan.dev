@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -133,5 +134,41 @@ func TestResumeAdminRoutesNeedTheToken(t *testing.T) {
 	}
 	if rec := send(h, http.MethodGet, "/api/resume", "", nil, ""); rec.Code != http.StatusOK {
 		t.Errorf("public resume: %d", rec.Code)
+	}
+}
+
+type stubPrinter struct{}
+
+func (stubPrinter) Print(context.Context, string) ([]byte, error) {
+	return []byte("%PDF-1.7\n2 0 obj << /Type /Page >>\n%%EOF"), nil
+}
+
+func TestResumePDFRoutes(t *testing.T) {
+	st := &memStore{posts: map[string]store.Post{}}
+	b := &memBucket{objects: map[string][]byte{}}
+	s := New(st, b, render.New(""))
+	s.EnableAdmin(token, st, &publishing.Publisher{Bucket: b, Store: st}, nil)
+	s.EnableResume(&resume.Service{Store: storetest.NewResume(storetest.ResumeSeed()), Printing: &resume.Printing{
+		Printer: stubPrinter{}, Bucket: b, SiteURL: "https://site.test", Secret: token, Go: func(f func()) { f() },
+	}})
+	h := s.Handler()
+
+	if rec := send(h, http.MethodGet, "/api/resume.pdf", "", nil, ""); rec.Code != http.StatusNotFound {
+		t.Errorf("before any print: %d, want 404", rec.Code)
+	}
+	if rec := send(h, http.MethodPost, "/admin/api/resume/versions/1/pdf", token, nil, ""); rec.Code != http.StatusAccepted {
+		t.Fatalf("print: %d %s", rec.Code, rec.Body)
+	}
+	rec := send(h, http.MethodGet, "/api/resume.pdf", "", nil, "")
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/pdf" ||
+		!strings.HasPrefix(rec.Body.String(), "%PDF-") || rec.Header().Get("X-Resume-Version") != "1" {
+		t.Errorf("pdf: %d %v %q", rec.Code, rec.Header(), rec.Body.String()[:8])
+	}
+	list := decode[[]resumeVersionJSON](t, send(h, http.MethodGet, "/admin/api/resume/versions", token, nil, "").Body.Bytes())
+	if list[0].PDF.Status != "ready" || list[0].PDF.Pages != 1 {
+		t.Errorf("versions: %+v", list[0].PDF)
+	}
+	if rec := send(h, http.MethodPost, "/admin/api/resume/versions/7/pdf", token, nil, ""); rec.Code != http.StatusNotFound {
+		t.Errorf("missing version: %d", rec.Code)
 	}
 }
