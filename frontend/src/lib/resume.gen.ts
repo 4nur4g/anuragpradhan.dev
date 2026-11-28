@@ -1,0 +1,163 @@
+// Generated from schema/resume.schema.json by scripts/gen-types.mjs. Do not edit:
+// change the schema and run `pnpm gen:types` from the repository root.
+
+/**
+ * A section of the resume. A new kind of section is a new value here, a new top-level property, and a component in frontend/src/components/resume/.
+ *
+ * This interface was referenced by `Resume`'s JSON-Schema
+ * via the `definition` "SectionKey".
+ */
+export type SectionKey = "experience" | "projects" | "skills" | "education";
+
+/**
+ * The resume on /resume and in resume.pdf. Edit this file, then run `pnpm gen:types` from the repository root. Keywords go-jsonschema can't express (oneOf, anyOf, const, uniqueItems) are left out on purpose; internal/resume checks the rest by hand.
+ */
+export interface Resume {
+  /**
+   * Bumped when a change to this file breaks stored resumes; internal/resume upgrades old ones when it reads them.
+   */
+  schema_version: 1;
+  name: string;
+  /**
+   * Where the live version lives; the PDF masthead links here.
+   */
+  site: string;
+  tagline: string;
+  /**
+   * @maxItems 10
+   */
+  links: Link[];
+  layout: Layout;
+  /**
+   * @maxItems 20
+   */
+  experience: Role[];
+  /**
+   * @maxItems 20
+   */
+  projects: Project[];
+  /**
+   * @maxItems 20
+   */
+  skills: Skill[];
+  /**
+   * @maxItems 10
+   */
+  education: Education[];
+}
+/**
+ * This interface was referenced by `Resume`'s JSON-Schema
+ * via the `definition` "Link".
+ */
+export interface Link {
+  /**
+   * Shown on screen, and picks the homepage icon (frontend/src/components/ContactIcon.astro).
+   */
+  label: string;
+  /**
+   * Proper name, read out for the homepage's icon-only links.
+   */
+  name: string;
+  href: string;
+  /**
+   * What the PDF shows instead of the label.
+   */
+  print: string;
+}
+/**
+ * Which sections appear, and where. On paper there are two columns, main and side; on screen there is one, in screen order. A section left out of all three lists is hidden.
+ *
+ * This interface was referenced by `Resume`'s JSON-Schema
+ * via the `definition` "Layout".
+ */
+export interface Layout {
+  /**
+   * @maxItems 4
+   */
+  main: SectionKey[];
+  /**
+   * @maxItems 4
+   */
+  side: SectionKey[];
+  /**
+   * Every section in main and side, each once, in the order a phone or browser shows them.
+   *
+   * @maxItems 4
+   */
+  screen: SectionKey[];
+}
+/**
+ * This interface was referenced by `Resume`'s JSON-Schema
+ * via the `definition` "Role".
+ */
+export interface Role {
+  title: string;
+  org: string;
+  /**
+   * One line on what the company does, shown under the role.
+   */
+  org_note?: string;
+  start: string;
+  end: string;
+  location: string;
+  /**
+   * @maxItems 10
+   */
+  bullets: Bullet[];
+  /**
+   * Shown only to a signed-in admin, never to readers or in the PDF. For an entry that still has TODOs in it.
+   */
+  draft?: boolean;
+}
+/**
+ * This interface was referenced by `Resume`'s JSON-Schema
+ * via the `definition` "Bullet".
+ */
+export interface Bullet {
+  /**
+   * Bolded lead-in phrase, read as the bullet's headline. Use it on one bullet per entry at most: bold everywhere is bold nowhere.
+   */
+  lead?: string;
+  text: string;
+}
+/**
+ * This interface was referenced by `Resume`'s JSON-Schema
+ * via the `definition` "Project".
+ */
+export interface Project {
+  name: string;
+  /**
+   * The repository, shown as a "→ github" link beside the name.
+   */
+  url?: string;
+  /**
+   * @maxItems 15
+   */
+  stack: string[];
+  /**
+   * @maxItems 10
+   */
+  bullets: Bullet[];
+}
+/**
+ * This interface was referenced by `Resume`'s JSON-Schema
+ * via the `definition` "Skill".
+ */
+export interface Skill {
+  area: string;
+  /**
+   * Comma-separated.
+   */
+  items: string;
+}
+/**
+ * This interface was referenced by `Resume`'s JSON-Schema
+ * via the `definition` "Education".
+ */
+export interface Education {
+  degree: string;
+  school: string;
+  start: string;
+  end: string;
+  location: string;
+}

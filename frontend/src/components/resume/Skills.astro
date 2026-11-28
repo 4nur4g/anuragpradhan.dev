@@ -1,0 +1,17 @@
+---
+import type { Skill } from "../../lib/resume";
+
+interface Props {
+  items: Skill[];
+}
+const { items } = Astro.props;
+---
+
+<dl class="skills">
+  {items.map((s) => (
+    <div>
+      <dt>{s.area}</dt>
+      <dd>{s.items}</dd>
+    </div>
+  ))}
+</dl>

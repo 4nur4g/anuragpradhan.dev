@@ -17,6 +17,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"anuragpradhan.dev/backend/internal/render"
+	"anuragpradhan.dev/backend/internal/resume"
 	"anuragpradhan.dev/backend/internal/storage"
 	"anuragpradhan.dev/backend/internal/store"
 )
@@ -40,7 +41,8 @@ type Server struct {
 	bucket   Bucket
 	renderer *render.Renderer
 	cache    htmlCache
-	admin    *admin // nil unless EnableAdmin was called
+	admin    *admin          // nil unless EnableAdmin was called
+	resume   *resume.Service // nil unless EnableResume was called
 }
 
 // New builds a Server.
@@ -61,6 +63,9 @@ func (s *Server) Handler() http.Handler {
 	r.GET("/assets/*key", s.asset)
 	if s.admin != nil {
 		s.adminRoutes(r)
+	}
+	if s.resume != nil {
+		s.resumeRoutes(r)
 	}
 	return r
 }

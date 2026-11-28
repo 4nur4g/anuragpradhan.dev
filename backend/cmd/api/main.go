@@ -25,6 +25,7 @@ import (
 	"anuragpradhan.dev/backend/internal/publishing"
 	"anuragpradhan.dev/backend/internal/purge"
 	"anuragpradhan.dev/backend/internal/render"
+	"anuragpradhan.dev/backend/internal/resume"
 	"anuragpradhan.dev/backend/internal/safefetch"
 	"anuragpradhan.dev/backend/internal/storage"
 	"anuragpradhan.dev/backend/internal/store"
@@ -76,6 +77,8 @@ func run() error {
 	if cfg.CFZoneID != "" && cfg.CFPurgeToken != "" {
 		cdn = purge.New(cfg.CFZoneID, cfg.CFPurgeToken)
 	}
+	cv := &resume.Service{Store: db, Purge: cdn}
+	server.EnableResume(cv)
 	if cfg.AdminToken != "" {
 		server.EnableAdmin(cfg.AdminToken, db, pub, cdn)
 		slog.Info("admin routes enabled", "purge", cdn != nil)

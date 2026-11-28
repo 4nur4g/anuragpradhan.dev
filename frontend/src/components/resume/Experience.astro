@@ -1,0 +1,19 @@
+---
+import type { Role } from "../../lib/resume";
+import StatusTag from "../admin/StatusTag.astro";
+import Bullets from "./Bullets.astro";
+
+interface Props {
+  items: Role[];
+}
+const { items } = Astro.props;
+---
+
+{items.map((role) => (
+  <div class="resume-entry">
+    <h3>{role.title}, {role.org}{role.draft && <StatusTag status="draft" />}</h3>
+    {role.org_note && <p class="org-note">{role.org_note}</p>}
+    <p class="resume-meta">{role.start} – {role.end} · {role.location}</p>
+    <Bullets items={role.bullets} />
+  </div>
+))}

@@ -1,12 +1,15 @@
 ---
+import Section from "../components/resume/Section.astro";
 import Base from "../layouts/Base.astro";
-import { resume, type Bullet } from "../lib/resume";
+import { getResume } from "../lib/api";
 
-// `pnpm resume:pdf` renders the page when it prints, so this is the PDF's date.
-const updated = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric" }).format(new Date());
+// The newest published version. An admin also sees its draft roles, tagged.
+const { resume, published_at } = await getResume(Astro.locals.admin);
 
-// Draft entries are visible while editing (`pnpm dev`) and nowhere else.
-const experience = resume.experience.filter((role) => import.meta.env.DEV || !role.draft);
+// The PDF's date: when this version was published, not when it was printed.
+const updated = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" }).format(
+  new Date(published_at),
+);
 ---
 
 <Base title="Resume" description={`Resume of ${resume.name}: experience, projects, and skills.`}>
@@ -30,77 +33,22 @@ const experience = resume.experience.filter((role) => import.meta.env.DEV || !ro
         <a
           class="pdf-button"
           href="/resume.pdf"
-          download="Anurag-Pradhan-Resume.pdf"
+          download={`${resume.name.replaceAll(" ", "-")}-Resume.pdf`}
           data-astro-reload
           data-astro-prefetch="false"
         >resume.pdf</a>
       </div>
     </header>
 
-    {/* Two columns on paper (experience | everything else), like a printed
-        resume; one column on screen, ordered by the `order` rules in global.css. */}
+    {/* Two columns on paper (main | side), like a printed resume; one
+        column on screen, in layout.screen order (see .resume-section in
+        global.css). Which section goes where is data: resume.layout. */}
     <div class="resume-body">
       <div class="resume-main">
-        <section class="resume-section resume-experience">
-          <h2 class="label">Experience</h2>
-          {experience.map((role) => (
-            <div class="resume-entry">
-              <h3>{role.title}, {role.org}</h3>
-              {role.orgNote && <p class="org-note">{role.orgNote}</p>}
-              <p class="resume-meta">{role.start} – {role.end} · {role.location}</p>
-              {role.bullets.length > 0 && (
-                <ul>
-                  {role.bullets.map((b: Bullet) => <li>{b.lead && <strong>{b.lead}</strong>} {b.text}</li>)}
-                </ul>
-              )}
-            </div>
-          ))}
-        </section>
+        {resume.layout.main.map((section) => <Section section={section} resume={resume} />)}
       </div>
-
       <div class="resume-side">
-        <section class="resume-section resume-education">
-          <h2 class="label">Education</h2>
-          {resume.education.map((e) => (
-            <div class="resume-entry">
-              <h3>{e.degree}, {e.school}</h3>
-              <p class="resume-meta">{e.start} – {e.end} · {e.location}</p>
-            </div>
-          ))}
-        </section>
-
-        <section class="resume-section resume-skills">
-          <h2 class="label">Skills</h2>
-          <dl class="skills">
-            {resume.skills.map(([area, items]) => (
-              <div>
-                <dt>{area}</dt>
-                <dd>{items}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-
-        <section class="resume-section resume-projects">
-          <h2 class="label">Projects</h2>
-          {resume.projects.map((p) => (
-            <div class="resume-entry">
-              <div class="entry-title">
-                <h3>{p.name}</h3>
-                {p.url && (
-                  <a class="entry-link" href={p.url}>
-                    <span class="screen-only">github</span>
-                    <span class="print-only">{p.url.replace(/^https:\/\//, "")}</span>
-                  </a>
-                )}
-              </div>
-              <p class="resume-meta">{p.stack.join(" · ")}</p>
-              <ul>
-                {p.bullets.map((b: Bullet) => <li>{b.lead && <strong>{b.lead}</strong>} {b.text}</li>)}
-              </ul>
-            </div>
-          ))}
-        </section>
+        {resume.layout.side.map((section) => <Section section={section} resume={resume} />)}
       </div>
     </div>
   </article>

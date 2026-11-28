@@ -20,6 +20,9 @@ interface Props {
   adminStyles?: boolean;
   /** Just the page: no header, admin bar or footer (the editor). */
   bare?: boolean;
+  /** Keep this response out of every cache: it's missing something that
+   *  will be back shortly (see the homepage's contact links). */
+  uncached?: boolean;
 }
 
 const SITE_NAME = "Anurag Pradhan";
@@ -31,6 +34,7 @@ const {
   jsonLd,
   adminStyles,
   bare,
+  uncached,
 } = Astro.props;
 const admin = Astro.locals.admin;
 
@@ -43,7 +47,7 @@ const current = (href: string) => (href === "/" ? path === "/" : path.startsWith
 // Cloudflare keeps pages for an hour; publishing and deploying purge them.
 // Browsers keep them for a minute, since nothing can purge a browser.
 // An admin's copy is made private by src/middleware.ts.
-cacheAtEdge(Astro.response.headers, PAGE);
+if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
 ---
 
 <!doctype html>

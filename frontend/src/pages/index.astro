@@ -2,13 +2,21 @@
 import ContactIcon from "../components/ContactIcon.astro";
 import PostList from "../components/PostList.astro";
 import Base from "../layouts/Base.astro";
-import { listAll, listPosts } from "../lib/api";
-import { resume } from "../lib/resume";
+import { getResume, listAll, listPosts } from "../lib/api";
 import { SITE_URL } from "astro:env/server";
 
 // An admin also sees drafts and scheduled posts, each with an edit link.
 const admin = Astro.locals.admin;
-const posts = admin ? await listAll() : await listPosts();
+// The contact links are the resume's. If the API can't give it (mid-deploy,
+// the site can be up before the API has the resume routes), the page still
+// renders, without the links and uncached, so they're back on the next load.
+const [posts, links] = await Promise.all([
+  admin ? listAll() : listPosts(),
+  getResume(admin).then(
+    (v) => v.resume.links,
+    (err) => (console.error("homepage: no resume, so no contact links:", err), undefined),
+  ),
+]);
 
 // Who the site is about, for search engines. sameAs mirrors the rel="me" links.
 const person = {
@@ -18,11 +26,11 @@ const person = {
   url: new URL("/", SITE_URL).href,
   jobTitle: "Software Engineer",
   worksFor: { "@type": "Organization", name: "Clueso", url: "https://clueso.io" },
-  sameAs: resume.links.filter((l) => !l.href.startsWith("mailto:")).map((l) => l.href),
+  sameAs: (links ?? []).filter((l) => !l.href.startsWith("mailto:")).map((l) => l.href),
 };
 ---
 
-<Base jsonLd={person}>
+<Base jsonLd={person} uncached={!links}>
   {/* DRAFT COPY — edit freely. The longer version lives on /about. Classes
       are an h-card (indieweb.org/h-card), so readers and tools can tell who
       the site is. */}
@@ -36,10 +44,10 @@ const person = {
         write down the problems that were harder than they looked.
       </p>
 
-      {/* Same contact links as /resume, as icons; edit them in src/lib/resume.ts.
+      {/* Same contact links as /resume, as icons: they're the resume's links.
           rel="me" tells other sites these profiles are mine. */}
       <ul class="links contact-icons intro-card-foot">
-        {resume.links.map((l) => (
+        {(links ?? []).map((l) => (
           <li>
             {l.href.startsWith("mailto:")
               ? <a class="u-email" href={l.href} aria-label={l.name} title={l.name}><ContactIcon label={l.label} /></a>

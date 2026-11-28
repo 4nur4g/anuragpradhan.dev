@@ -1,0 +1,15 @@
+---
+import type { Education } from "../../lib/resume";
+
+interface Props {
+  items: Education[];
+}
+const { items } = Astro.props;
+---
+
+{items.map((e) => (
+  <div class="resume-entry">
+    <h3>{e.degree}, {e.school}</h3>
+    <p class="resume-meta">{e.start} – {e.end} · {e.location}</p>
+  </div>
+))}

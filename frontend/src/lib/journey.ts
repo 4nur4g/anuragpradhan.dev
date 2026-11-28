@@ -2,7 +2,7 @@
 //
 // Not the resume: this is the story in your own words, and it can hold what a
 // resume leaves out (the move from biotech, side projects, the homelab, this
-// site). Roles appear in both files on purpose; resume.ts says what you
+// site). Roles appear in both on purpose; the resume says what you
 // shipped, this says what the time was like. Newest first.
 
 export type Kind = "role" | "project" | "education" | "milestone";
@@ -26,7 +26,7 @@ export const journey = {
   intro:
     "How I got here, roughly in order: the jobs, the detours, and the things I built on the side.",
 
-  // DRAFT COPY below, written from resume.ts for you to rewrite in your own voice.
+  // DRAFT COPY below, written from the resume for you to rewrite in your own voice.
   entries: [
     {
       when: "Oct 2026",

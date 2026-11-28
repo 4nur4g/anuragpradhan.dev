@@ -1,0 +1,25 @@
+---
+import type { Project } from "../../lib/resume";
+import Bullets from "./Bullets.astro";
+
+interface Props {
+  items: Project[];
+}
+const { items } = Astro.props;
+---
+
+{items.map((p) => (
+  <div class="resume-entry">
+    <div class="entry-title">
+      <h3>{p.name}</h3>
+      {p.url && (
+        <a class="entry-link" href={p.url}>
+          <span class="screen-only">github</span>
+          <span class="print-only">{p.url.replace(/^https:\/\//, "")}</span>
+        </a>
+      )}
+    </div>
+    <p class="resume-meta">{p.stack.join(" · ")}</p>
+    <Bullets items={p.bullets} />
+  </div>
+))}

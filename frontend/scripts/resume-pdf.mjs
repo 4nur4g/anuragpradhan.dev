@@ -1,5 +1,9 @@
-// Prints /resume to public/resume.pdf. Run `pnpm resume:pdf` after editing
-// src/lib/resume.ts, check the PDF, and commit it.
+// Prints /resume to public/resume.pdf. Run `pnpm resume:pdf` after
+// publishing a change to the resume, check the PDF, and commit it.
+//
+// The page reads the resume from the API, so the API must be running and
+// API_URL (default http://localhost:8080) must point at the database with
+// the version you want printed.
 //
 // Starts the built server (`pnpm resume:pdf` builds first) on a spare port,
 // has headless Chrome print the page, and fails if it runs past one A4 page.
@@ -69,7 +73,7 @@ try {
   }
   const pages = readFileSync(out).toString("latin1").match(/\/Type\s*\/Page[^s]/g)?.length ?? 0;
   if (pages !== 1) {
-    throw new Error(`resume.pdf is ${pages} pages; it should fit on one. Tighten src/lib/resume.ts or the print styles.`);
+    throw new Error(`resume.pdf is ${pages} pages; it should fit on one. Tighten the resume or the print styles.`);
   }
   console.log(`public/resume.pdf: 1 page, ${(statSync(out).size / 1024).toFixed(0)} KB. Check it, then commit it.`);
 } finally {

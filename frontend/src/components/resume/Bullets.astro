@@ -1,0 +1,14 @@
+---
+import type { Bullet } from "../../lib/resume";
+
+interface Props {
+  items: Bullet[];
+}
+const { items } = Astro.props;
+---
+
+{items.length > 0 && (
+  <ul>
+    {items.map((b) => <li>{b.lead && <strong>{b.lead}</strong>} {b.text}</li>)}
+  </ul>
+)}

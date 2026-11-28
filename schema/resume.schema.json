@@ -1,0 +1,180 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://anuragpradhan.dev/schema/resume.json",
+  "title": "Resume",
+  "description": "The resume on /resume and in resume.pdf. Edit this file, then run `pnpm gen:types` from the repository root. Keywords go-jsonschema can't express (oneOf, anyOf, const, uniqueItems) are left out on purpose; internal/resume checks the rest by hand.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "name", "site", "tagline", "links", "layout", "experience", "projects", "skills", "education"],
+  "properties": {
+    "schema_version": {
+      "description": "Bumped when a change to this file breaks stored resumes; internal/resume upgrades old ones when it reads them.",
+      "type": "integer",
+      "enum": [1]
+    },
+    "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "site": {
+      "description": "Where the live version lives; the PDF masthead links here.",
+      "type": "string",
+      "pattern": "^https://",
+      "maxLength": 200
+    },
+    "tagline": { "type": "string", "minLength": 1, "maxLength": 240 },
+    "links": {
+      "type": "array",
+      "maxItems": 10,
+      "items": { "$ref": "#/definitions/Link" }
+    },
+    "layout": { "$ref": "#/definitions/Layout" },
+    "experience": {
+      "type": "array",
+      "maxItems": 20,
+      "items": { "$ref": "#/definitions/Role" }
+    },
+    "projects": {
+      "type": "array",
+      "maxItems": 20,
+      "items": { "$ref": "#/definitions/Project" }
+    },
+    "skills": {
+      "type": "array",
+      "maxItems": 20,
+      "items": { "$ref": "#/definitions/Skill" }
+    },
+    "education": {
+      "type": "array",
+      "maxItems": 10,
+      "items": { "$ref": "#/definitions/Education" }
+    }
+  },
+  "definitions": {
+    "SectionKey": {
+      "description": "A section of the resume. A new kind of section is a new value here, a new top-level property, and a component in frontend/src/components/resume/.",
+      "type": "string",
+      "enum": ["experience", "projects", "skills", "education"]
+    },
+    "Layout": {
+      "description": "Which sections appear, and where. On paper there are two columns, main and side; on screen there is one, in screen order. A section left out of all three lists is hidden.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["main", "side", "screen"],
+      "properties": {
+        "main": { "type": "array", "maxItems": 4, "items": { "$ref": "#/definitions/SectionKey" } },
+        "side": { "type": "array", "maxItems": 4, "items": { "$ref": "#/definitions/SectionKey" } },
+        "screen": {
+          "description": "Every section in main and side, each once, in the order a phone or browser shows them.",
+          "type": "array",
+          "maxItems": 4,
+          "items": { "$ref": "#/definitions/SectionKey" }
+        }
+      }
+    },
+    "Bullet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text"],
+      "properties": {
+        "lead": {
+          "description": "Bolded lead-in phrase, read as the bullet's headline. Use it on one bullet per entry at most: bold everywhere is bold nowhere.",
+          "type": "string",
+          "maxLength": 200
+        },
+        "text": { "type": "string", "minLength": 1, "maxLength": 600 }
+      }
+    },
+    "Link": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "name", "href", "print"],
+      "properties": {
+        "label": {
+          "description": "Shown on screen, and picks the homepage icon (frontend/src/components/ContactIcon.astro).",
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$",
+          "maxLength": 20
+        },
+        "name": {
+          "description": "Proper name, read out for the homepage's icon-only links.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "href": { "type": "string", "pattern": "^(https://|mailto:)", "maxLength": 300 },
+        "print": {
+          "description": "What the PDF shows instead of the label.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      }
+    },
+    "Role": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "org", "start", "end", "location", "bullets"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "org": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "org_note": {
+          "description": "One line on what the company does, shown under the role.",
+          "type": "string",
+          "maxLength": 120
+        },
+        "start": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "end": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "location": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "bullets": { "type": "array", "maxItems": 10, "items": { "$ref": "#/definitions/Bullet" } },
+        "draft": {
+          "description": "Shown only to a signed-in admin, never to readers or in the PDF. For an entry that still has TODOs in it.",
+          "type": "boolean"
+        }
+      }
+    },
+    "Project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "stack", "bullets"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "url": {
+          "description": "The repository, shown as a \"→ github\" link beside the name.",
+          "type": "string",
+          "pattern": "^https://",
+          "maxLength": 300
+        },
+        "stack": {
+          "type": "array",
+          "maxItems": 15,
+          "items": { "type": "string", "minLength": 1, "maxLength": 40 }
+        },
+        "bullets": { "type": "array", "maxItems": 10, "items": { "$ref": "#/definitions/Bullet" } }
+      }
+    },
+    "Skill": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["area", "items"],
+      "properties": {
+        "area": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "items": {
+          "description": "Comma-separated.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        }
+      }
+    },
+    "Education": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["degree", "school", "start", "end", "location"],
+      "properties": {
+        "degree": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "school": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "start": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "end": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "location": { "type": "string", "minLength": 1, "maxLength": 80 }
+      }
+    }
+  }
+}

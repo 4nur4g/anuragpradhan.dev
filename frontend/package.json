@@ -10,7 +10,8 @@
     "check": "astro check",
     "start": "node ./dist/server/entry.mjs",
     "test": "node --test src/lib/*.test.ts",
-    "admin:hash-password": "node scripts/hash-password.ts"
+    "admin:hash-password": "node scripts/hash-password.ts",
+    "gen:types": "node scripts/gen-types.mjs"
   },
   "dependencies": {
     "@astrojs/node": "11.1.6",
@@ -25,6 +26,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "0.9.10",
+    "json-schema-to-typescript": "16.0.0",
     "typescript": "6.0.3"
   }
 }

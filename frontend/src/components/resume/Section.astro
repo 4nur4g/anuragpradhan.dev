@@ -1,0 +1,37 @@
+---
+// One section of /resume, chosen by its key. A new kind of section is a value
+// in SectionKey (schema/resume.schema.json), a component here, and a line
+// in each map below.
+import type { Resume, SectionKey } from "../../lib/resume";
+import Education from "./Education.astro";
+import Experience from "./Experience.astro";
+import Projects from "./Projects.astro";
+import Skills from "./Skills.astro";
+
+interface Props {
+  section: SectionKey;
+  resume: Resume;
+}
+const { section, resume } = Astro.props;
+
+const titles: Record<SectionKey, string> = {
+  experience: "Experience",
+  education: "Education",
+  skills: "Skills",
+  projects: "Projects",
+};
+
+// Screen shows one column in layout.screen order; print ignores it.
+const order = resume.layout.screen.indexOf(section);
+---
+
+{/* A section with nothing in it isn't shown, heading included. */}
+{resume[section].length > 0 && (
+  <section class={`resume-section resume-${section}`} style={`--screen-order: ${order}`}>
+    <h2 class="label">{titles[section]}</h2>
+    {section === "experience" && <Experience items={resume.experience} />}
+    {section === "education" && <Education items={resume.education} />}
+    {section === "skills" && <Skills items={resume.skills} />}
+    {section === "projects" && <Projects items={resume.projects} />}
+  </section>
+)}

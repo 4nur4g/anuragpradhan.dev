@@ -1,6 +1,7 @@
 // Server-side client for the Go API. Only ever runs inside Astro's server —
 // on Railway the API is on the private network and unreachable from browsers.
 import { ADMIN_API_TOKEN, API_URL } from "astro:env/server";
+import type { Resume } from "./resume.gen";
 
 export interface Post {
   slug: string;
@@ -34,6 +35,32 @@ export async function listPosts(): Promise<Post[]> {
 
 export async function getPost(slug: string): Promise<PostWithContent | undefined> {
   return get<PostWithContent>(`/api/posts/${encodeURIComponent(slug)}`);
+}
+
+// ------------------------------------------------------------------ resume
+// The resume lives in the API's database (backend/internal/resume); its
+// shape is schema/resume.schema.json, generated into resume.gen.ts.
+
+/** A published resume. */
+export interface ResumeVersion {
+  version: number;
+  published_at: string;
+  published_via: "seed" | "web" | "mcp";
+  pdf: { status: "none" | "pending" | "ready" | "failed"; error?: string; pages?: number; generated_at?: string };
+  resume: Resume;
+}
+
+/**
+ * The resume readers see. An admin gets the same version with its draft
+ * roles still in; everyone else gets it without them.
+ */
+export async function getResume(admin: boolean): Promise<ResumeVersion> {
+  const v = admin
+    ? await adminJSON<ResumeVersion>("/admin/api/resume/versions/latest")
+    : await get<ResumeVersion>("/api/resume");
+  // Migration 0006 seeds version 1, so there is always one.
+  if (!v) throw new Error("API has no published resume");
+  return v;
 }
 
 // ------------------------------------------------------------------- admin

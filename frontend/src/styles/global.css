@@ -725,14 +725,13 @@ h1, h2, h3, h4 {
 }
 .pdf-button:hover { color: var(--fg); border-color: var(--fg-faint); text-decoration: none; }
 
-/* Screen: one column. The column wrappers dissolve and `order` sets the
-   reading order. Print (below) turns the wrappers into two columns. */
+/* Screen: one column. The column wrappers dissolve and each section's
+   --screen-order (its place in the resume's layout.screen, set inline by
+   components/resume/Section.astro) sets the reading order. Print (below)
+   turns the wrappers into two columns. */
 .resume-body { display: flex; flex-direction: column; }
 .resume-main, .resume-side { display: contents; }
-.resume-education  { order: 1; }
-.resume-experience { order: 2; }
-.resume-projects   { order: 3; }
-.resume-skills     { order: 4; }
+.resume-section { order: var(--screen-order, 0); }
 
 .resume-section { margin-top: 40px; }
 

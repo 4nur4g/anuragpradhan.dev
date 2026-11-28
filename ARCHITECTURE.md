@@ -77,13 +77,16 @@ anuragpradhan/
 │   ├── src/pages/     index.astro, blog/[slug].astro, rss.xml.ts
 │   ├── src/layouts/   Base.astro (theme script, meta tags, header, footer)
 │   ├── src/lib/api.ts typed fetch wrapper for the Go API
+│   ├── src/lib/resume.gen.ts  generated from schema/ (pnpm gen:types)
 │   └── src/styles/    global.css  ← port of design/mockups/style.css
 ├── backend/           one Go module, two entry points
 │   ├── cmd/api/       main.go — the HTTP API
 │   ├── cmd/publish/   main.go — the publisher CLI
 │   ├── internal/      api, publishing, editing, store (pgx), storage (R2), render (goldmark), frontmatter,
-│   │                  mcpserver + oauth + safefetch (the MCP server and its sign-in)
+│   │                  mcpserver + oauth + safefetch (the MCP server and its sign-in),
+│   │                  resume (checks and publishes the resume; resume_gen.go is generated)
 │   └── migrations/    0001_init.up.sql, …
+├── schema/            JSON Schemas for types both sides share; the Go and TS types are generated
 ├── posts/             markdown sources, committed to git
 ├── infra/             alchemy.run.ts — every cloud resource, as code; README is the runbook
 ├── ARCHITECTURE.md    this file
@@ -132,6 +135,48 @@ themselves). See [MCP server](#mcp-server).
 `revision` is an optimistic lock. Every save sends the revision it loaded and the `UPDATE` matches
 on it (`WHERE slug = $1 AND revision = $2`), so of two saves made from the same starting point
 only the first lands; the second gets a conflict instead of silently overwriting it.
+
+### The resume
+
+`0006` moves the resume out of the frontend's code and into two tables:
+
+```sql
+CREATE TABLE resume_draft (            -- exactly one row
+    data               JSONB NOT NULL,
+    revision           INT,            -- optimistic lock, as posts.revision
+    published_revision INT,            -- revision > published_revision: unpublished changes
+    updated_at, edited_via             -- 'seed' | 'web' | 'mcp'
+);
+CREATE TABLE resume_versions (         -- every published version, never rewritten
+    version          INT PRIMARY KEY,  -- 1, 2, 3, …
+    data             JSONB NOT NULL,
+    published_at, published_via,
+    pdf_key, pdf_status, pdf_error, pdf_pages, pdf_generated_at  -- this version's PDF
+);
+```
+
+Readers see the newest version. Saving changes only the draft; publishing copies it into a new
+version (refused if nothing changed since the last one). Restoring an old version publishes it
+again as the newest and makes it the draft, so history is only ever appended to. Publishing locks
+the draft row, so two publishes can't take the same version number. The migration seeds both
+tables with the resume as it was in `resume.ts`.
+
+The resume is JSONB rather than columns because it is one document, always read and written
+whole, whose shape will grow (new sections). Its shape is **`schema/resume.schema.json`**, the one
+definition both sides share. `pnpm gen:types` (repository root) generates the Go types with
+[go-jsonschema](https://github.com/omissis/go-jsonschema) (a `tool` in `go.mod`) and the
+TypeScript ones with json-schema-to-typescript. The generated Go `UnmarshalJSON` checks what the
+schema says (required fields, lengths, patterns, enums); `internal/resume.Parse` adds what
+go-jsonschema can't express, such as each section being placed once. Every write goes through
+`Parse`, so the database only holds resumes that fit. Both `go test` and `pnpm test` fail when a
+generated file is stale. The schema avoids `oneOf`, `anyOf` and `const`, which go-jsonschema
+doesn't support.
+
+Layout is data too: `layout.main` and `layout.side` are the PDF's two columns, `layout.screen` the
+single column on screen, each a list of section keys. A new kind of section is a value in
+`SectionKey`, a property, and a component in `frontend/src/components/resume/`. `schema_version`
+is there for the day a change breaks stored resumes: `Parse` would upgrade the old shape before
+checking it.
 
 ### Why Postgres and not a document store
 
@@ -340,6 +385,7 @@ or an editor save purges them (§8, Caching).
 |---|---|
 | `GET /api/posts` | Published posts, newest first: slug, title, description, tags, dates, reading time. No body. |
 | `GET /api/posts/:slug` | The above plus `content_html`. 404 if missing, draft, or future-dated. |
+| `GET /api/resume` | The newest published resume version, with roles marked `draft` left out. |
 | `GET /healthz` | Liveness — checks DB connectivity. Used by Railway. |
 
 The API is internal: on Railway it is **not** publicly exposed. Its public routes are read-only.
@@ -356,6 +402,12 @@ is set:
 | `PUT /admin/api/posts/:slug` | Save `{title, description, tags, status, published_at, markdown, revision}`. 409 on a stale revision or a taken slug, 422 with a readable message for anything invalid. Purges the edge. |
 | `POST /admin/api/posts/:slug/images` | Upload one image (≤ 10 MB, must parse as PNG/JPEG/GIF/WebP/SVG); returns the reference to insert |
 | `POST /admin/api/preview` | Render `{slug, markdown}` exactly as the post page would; writes nothing |
+| `GET /admin/api/resume` | The resume draft, with `revision` and `published_revision` |
+| `PUT /admin/api/resume` | Save `{resume, revision}` as the draft. 422 if it doesn't fit the schema, 409 on a stale revision. Readers see nothing yet. |
+| `POST /admin/api/resume/publish` | Publish the draft `{revision}` as a new version; purges the edge. 409 if stale or unchanged. |
+| `GET /admin/api/resume/versions` | Every published version, newest first, without content |
+| `GET /admin/api/resume/versions/:n` | One version with content and draft roles; `latest` is the one readers see |
+| `POST /admin/api/resume/versions/:n/restore` | Publish version `n` again as the newest, and make it the draft `{revision}` |
 
 Every request needs `X-Admin-Token`, compared in constant time; without it they answer 404. Only
 the site calls them, server-side. The token matters even on a private network, because the

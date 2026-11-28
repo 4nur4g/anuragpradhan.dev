@@ -3,6 +3,7 @@
   "private": true,
   "packageManager": "pnpm@10.33.2",
   "scripts": {
+    "gen:types": "cd backend && go generate ./internal/resume && cd .. && pnpm --filter anuragpradhan-web gen:types",
     "infra:typecheck": "pnpm --filter anuragpradhan-infra typecheck",
     "infra:plan:shared": "pnpm --filter anuragpradhan-infra plan:shared",
     "infra:deploy:shared": "pnpm --filter anuragpradhan-infra deploy:shared",
