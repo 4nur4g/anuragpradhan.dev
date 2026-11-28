@@ -24,7 +24,9 @@ Posts are markdown. Every post has a revision that goes up with each save. Read 
 
 save_post and edit_post keep a post's status. Saving a published post updates the live site at once, so be careful with published posts. A new post starts as a draft; publish_post makes it public, unpublish_post takes it back to a draft. There is no delete.
 
-Images: add_image_from_url copies an image from a public https URL. For an image the user has on their own device, call request_image_upload and give them the link, then call get_image_upload once they say it's done. Both give a markdown snippet to put in the post.`
+Images: add_image_from_url copies an image from a public https URL. For an image the user has on their own device, call request_image_upload and give them the link, then call get_image_upload once they say it's done. Both give a markdown snippet to put in the post.
+
+Diagrams: a fenced code block with the language mermaid is drawn as a diagram, in the site's colours, light and dark. Text after "mermaid" on the opening fence is the caption, e.g. ` + "```mermaid How a patch is applied" + `. Saving draws new or changed diagrams; one that doesn't parse stays a code block, and the save's warning gives mermaid's error. Hand-drawn diagrams are Excalidraw SVG exports with "Embed scene" on, uploaded like any image; they're inverted for dark mode, so export them on a transparent background.`
 
 // addTools registers the blog's tools on srv.
 func (s *Server) addTools(srv *mcp.Server) {
@@ -224,7 +226,9 @@ func (s *Server) save(ctx context.Context, meta frontmatter.Meta, body []byte, e
 	if err != nil {
 		return savedOut{}, err
 	}
-	return savedOut{Post: s.info(p), Warning: saved.Warning}, nil
+	// No editor is open to draw the post's diagrams, so they're drawn here.
+	warnings := []string{saved.Warning, s.edit.DrawDiagrams(ctx, meta.Slug, body)}
+	return savedOut{Post: s.info(p), Warning: strings.TrimSpace(strings.Join(warnings, "\n"))}, nil
 }
 
 type saveIn struct {

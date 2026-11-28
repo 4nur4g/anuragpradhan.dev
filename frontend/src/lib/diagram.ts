@@ -101,7 +101,7 @@ export function drawMermaid(source: string): Promise<Drawn> {
   return p;
 }
 
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e)).trim().split("\n").slice(0, 4).join("\n");
+export const message = (e: unknown) => (e instanceof Error ? e.message : String(e)).trim().split("\n").slice(0, 4).join("\n");
 
 /**
  * Draws, in place, the mermaid code blocks in the editor's preview that the

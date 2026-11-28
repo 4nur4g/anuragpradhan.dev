@@ -1,0 +1,52 @@
+---
+// Draws a post's diagrams for a save made with no editor open: over MCP,
+// or with the publisher CLI. The API sends a browser here (Cloudflare, or a
+// local Chrome) with a token only it can make (lib/print.ts), and reads the
+// drawings back out of the page (backend/internal/publishing/diagrams.go).
+// Private (src/middleware.ts); without a valid token it doesn't exist.
+import { ADMIN_API_TOKEN } from "astro:env/server";
+import Base from "../layouts/Base.astro";
+import { getAny, missingDiagrams } from "../lib/api";
+import { verifyDrawToken } from "../lib/print";
+
+const slug = verifyDrawToken(Astro.url.searchParams.get("token") ?? "", ADMIN_API_TOKEN);
+const post = slug ? await getAny(slug) : undefined;
+if (!slug || !post) return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+const res = await missingDiagrams(slug, post.markdown);
+if (res.status !== 200) throw new Error(`missing diagrams for ${slug}: ${res.status} ${res.body.error ?? ""}`);
+const sources = (res.body as { missing?: string[] }).missing ?? [];
+// In a <script> element, only "</script" could end it early.
+const json = JSON.stringify(sources).replace(/</g, "\\u003c");
+---
+
+<Base title="Drawing diagrams" bare uncached>
+  <main class="wrap">
+    <p>Drawing {sources.length} diagram{sources.length === 1 ? "" : "s"} for {slug}.</p>
+  </main>
+  <script type="application/json" id="diagram-sources" is:inline set:html={json} />
+</Base>
+
+<script>
+  // The same drawing the editor does (lib/diagram.ts). The results go on
+  // #diagrams-done as base64 JSON, which the API waits for and reads.
+  import { drawMermaid, message } from "../lib/diagram";
+
+  type Result = { source: string; light?: string; dark?: string; error?: string };
+
+  const sources: string[] = JSON.parse(document.getElementById("diagram-sources")?.textContent ?? "[]");
+  const results: Result[] = [];
+  for (const source of sources) {
+    try {
+      results.push({ source, ...(await drawMermaid(source)) });
+    } catch (e) {
+      results.push({ source, error: message(e) });
+    }
+  }
+  let binary = "";
+  for (const b of new TextEncoder().encode(JSON.stringify(results))) binary += String.fromCharCode(b);
+  const done = document.createElement("div");
+  done.id = "diagrams-done";
+  done.hidden = true;
+  done.dataset.diagrams = btoa(binary);
+  document.body.append(done);
+</script>

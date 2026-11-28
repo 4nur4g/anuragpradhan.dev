@@ -18,6 +18,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"anuragpradhan.dev/backend/internal/api"
+	"anuragpradhan.dev/backend/internal/browser"
 	"anuragpradhan.dev/backend/internal/config"
 	"anuragpradhan.dev/backend/internal/editing"
 	"anuragpradhan.dev/backend/internal/mcpserver"
@@ -62,6 +63,28 @@ func printing(cfg config.Config, bucket *storage.Client) *resume.Printing {
 		return p
 	}
 	slog.Info("resume pdf off: no CF_BROWSER_TOKEN and no Chrome found")
+	return nil
+}
+
+// drawing picks how diagrams in posts saved over MCP are drawn: the same
+// browsers as the resume's printer. Nil leaves them for the editor.
+func drawing(cfg config.Config, pub *publishing.Publisher) *publishing.Drawing {
+	if cfg.AdminToken == "" || cfg.SiteURL == "" {
+		slog.Info("drawing diagrams off: needs ADMIN_API_TOKEN and SITE_URL")
+		return nil
+	}
+	d := &publishing.Drawing{Pub: pub, SiteURL: cfg.SiteURL, Secret: cfg.AdminToken}
+	if cfg.CFAccountID != "" && cfg.CFBrowserToken != "" {
+		d.Browser = browser.NewCloudflare(cfg.CFAccountID, cfg.CFBrowserToken)
+		slog.Info("drawing diagrams with Cloudflare Browser Rendering")
+		return d
+	}
+	if chrome, ok := browser.FindChrome(); ok {
+		d.Browser = chrome
+		slog.Info("drawing diagrams with local Chrome", "path", chrome.Path)
+		return d
+	}
+	slog.Info("drawing diagrams off: no CF_BROWSER_TOKEN and no Chrome found")
 	return nil
 }
 
@@ -131,7 +154,7 @@ func run() error {
 		loc, _ := time.LoadLocation(cfg.TimeZone) // checked by SetTimeZone above
 		mcp := mcpserver.New(mcpserver.Config{
 			Store: db, Bucket: bucket, Auth: signIn, Fetch: fetch,
-			Edit:    &editing.Service{Store: db, Pub: pub, Purge: cdn},
+			Edit:    &editing.Service{Store: db, Pub: pub, Purge: cdn, Draw: drawing(cfg, pub)},
 			Resume:  cv,
 			BaseURL: cfg.MCPURL, SiteURL: cfg.SiteURL, Loc: loc,
 		})
@@ -140,8 +163,8 @@ func run() error {
 			Addr:              net.JoinHostPort("::", cfg.MCPPort),
 			Handler:           mcp.Handler(),
 			ReadHeaderTimeout: 5 * time.Second,
-			ReadTimeout:       60 * time.Second, // image uploads over a phone connection
-			WriteTimeout:      60 * time.Second, // add_image_from_url fetches up to 30 s
+			ReadTimeout:       60 * time.Second,  // image uploads over a phone connection
+			WriteTimeout:      120 * time.Second, // add_image_from_url fetches up to 30 s; a save may draw diagrams for up to 45 s
 			IdleTimeout:       120 * time.Second,
 		})
 		slog.Info("mcp server enabled", "url", cfg.MCPURL)

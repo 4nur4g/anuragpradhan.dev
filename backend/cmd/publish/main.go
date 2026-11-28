@@ -26,6 +26,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"anuragpradhan.dev/backend/internal/browser"
 	"anuragpradhan.dev/backend/internal/config"
 	"anuragpradhan.dev/backend/internal/frontmatter"
 	"anuragpradhan.dev/backend/internal/publishing"
@@ -125,6 +126,7 @@ func run(env string, dryRun, force bool, paths []string) error {
 	}
 
 	pub := publishing.Publisher{Bucket: bucket, Store: db}
+	draw := drawing(cfg, &pub)
 	var failed error
 	published := 0
 	for _, p := range posts {
@@ -136,6 +138,7 @@ func run(env string, dryRun, force bool, paths []string) error {
 		published++
 		fmt.Printf("published %-11s %-40s %d image(s) + og card → %s (%s), revision %d\n",
 			p.draft.Meta.Status, p.draft.Meta.Slug, len(p.draft.Images), env, cfg.R2.Bucket, rev)
+		drawDiagrams(ctx, draw, &pub, p.draft.Meta.Slug, p.draft.Body)
 	}
 
 	// Purge even after a failure part-way: the posts before it are live.
@@ -366,6 +369,48 @@ func localName(dir string, img publishing.PulledImage) (string, error) {
 		// hashed name, which is unique to these bytes.
 	}
 	return "", fmt.Errorf("%s: both %s and %s exist with other contents", dir, plain, img.Name)
+}
+
+// drawing draws diagrams when the environment says where the site is and
+// how to sign the drawing page's link (SITE_URL, ADMIN_API_TOKEN), with
+// Cloudflare if CF_ACCOUNT_ID and CF_BROWSER_TOKEN are set, else a local
+// Chrome. Without them, diagrams are left for the site's editor.
+func drawing(cfg config.Config, pub *publishing.Publisher) *publishing.Drawing {
+	if cfg.AdminToken == "" || cfg.SiteURL == "" {
+		return nil
+	}
+	d := &publishing.Drawing{Pub: pub, SiteURL: cfg.SiteURL, Secret: cfg.AdminToken}
+	if cfg.CFAccountID != "" && cfg.CFBrowserToken != "" {
+		d.Browser = browser.NewCloudflare(cfg.CFAccountID, cfg.CFBrowserToken)
+	} else if chrome, ok := browser.FindChrome(); ok {
+		d.Browser = chrome
+	} else {
+		return nil
+	}
+	return d
+}
+
+// drawDiagrams draws a published post's new diagrams, or says which are
+// left for the editor. Nothing here fails the publish.
+func drawDiagrams(ctx context.Context, draw *publishing.Drawing, pub *publishing.Publisher, slug string, body []byte) {
+	if draw == nil {
+		missing, err := pub.MissingDiagrams(ctx, slug, body)
+		if err == nil && len(missing) > 0 {
+			fmt.Printf("          %d diagram(s) not drawn yet: open %s in the site's editor to draw them\n", len(missing), slug)
+		}
+		return
+	}
+	d, err := draw.Draw(ctx, slug, body)
+	if err != nil {
+		fmt.Printf("          %d diagram(s) not drawn: %v\n", d.Missing, err)
+		return
+	}
+	if d.Drawn > 0 {
+		fmt.Printf("          drew %d diagram(s)\n", d.Drawn)
+	}
+	for _, f := range d.Failed {
+		fmt.Printf("          diagram %q not drawn: %s\n", f.Brief(), f.Error)
+	}
 }
 
 // publishOne saves one post, refusing to overwrite edits made in the browser

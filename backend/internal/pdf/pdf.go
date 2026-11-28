@@ -91,7 +91,7 @@ func (c *Cloudflare) Print(ctx context.Context, url string) ([]byte, error) {
 		return nil, fmt.Errorf("cloudflare print: %w", err)
 	}
 	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("cloudflare print: %s: %s", res.Status, cloudflareError(out))
+		return nil, fmt.Errorf("cloudflare print: %s: %s", res.Status, CloudflareError(out))
 	}
 	if len(out) > MaxBytes {
 		return nil, fmt.Errorf("cloudflare print: PDF over %d MB", MaxBytes>>20)
@@ -102,8 +102,9 @@ func (c *Cloudflare) Print(ctx context.Context, url string) ([]byte, error) {
 	return out, nil
 }
 
-// cloudflareError pulls the message out of an API error body.
-func cloudflareError(body []byte) string {
+// CloudflareError pulls the message out of a Browser Rendering error body
+// (internal/browser uses it too).
+func CloudflareError(body []byte) string {
 	var e struct {
 		Errors []struct {
 			Message string `json:"message"`

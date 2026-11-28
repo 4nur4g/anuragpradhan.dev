@@ -106,7 +106,9 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
 
     {(admin || adminStyles) && <AdminStyles />}
 
-    {CF_BEACON_TOKEN && (
+    {/* Not on bare pages: the editor, and the page the API's browser draws
+        diagrams on, aren't visits. */}
+    {CF_BEACON_TOKEN && !bare && (
       <script
         is:inline
         defer

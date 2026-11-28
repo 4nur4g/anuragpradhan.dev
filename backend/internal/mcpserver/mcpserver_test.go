@@ -142,7 +142,7 @@ type fixture struct {
 	token  string
 }
 
-func setup(t *testing.T) *fixture {
+func setup(t *testing.T, opts ...func(*editing.Service)) *fixture {
 	t.Helper()
 	st := &memStore{Secrets: storetest.NewSecrets(), posts: map[string]store.Post{}}
 	bucket := &memBucket{objects: map[string][]byte{}}
@@ -157,9 +157,13 @@ func setup(t *testing.T) *fixture {
 	base := "http://" + f.srv.Listener.Addr().String()
 	f.auth = oauth.New(st, fetch, base, "https://site.example")
 	loc, _ := time.LoadLocation("Asia/Kolkata")
+	edit := &editing.Service{Store: st, Pub: &publishing.Publisher{Bucket: bucket, Store: st}, Purge: purges}
+	for _, o := range opts {
+		o(edit)
+	}
 	s := New(Config{
 		Store: st, Bucket: bucket, Auth: f.auth, Fetch: fetch,
-		Edit:    &editing.Service{Store: st, Pub: &publishing.Publisher{Bucket: bucket, Store: st}, Purge: purges},
+		Edit:    edit,
 		Resume:  &resume.Service{Store: storetest.NewResume(storetest.ResumeSeed()), Purge: purges},
 		BaseURL: base, SiteURL: "https://site.example", Loc: loc,
 	})

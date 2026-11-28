@@ -67,7 +67,7 @@ library. No HTML sanitiser: goldmark does not render raw HTML unless you explici
 posts is ever wanted, that's the moment to add `bluemonday` — not before.) The one `<iframe>` the
 renderer emits, a video player, is written by the renderer itself from an allowlist (§4, Videos),
 not passed through from a post. The other is a diagram's inline SVG, which is drawn in the
-author's browser and rebuilt by `render.CleanSVG` from an allowlist before it's stored (§4,
+author's browser (or a browser the API sends) and rebuilt by `render.CleanSVG` from an allowlist before it's stored (§4,
 Diagrams). If a page-wide Content-Security-Policy is ever added, it needs
 `frame-src` for `watchclueso.com`, `www.youtube-nocookie.com` and `player.vimeo.com`.
 
@@ -185,7 +185,7 @@ runs past one page, and can print again. In production the printer is
 [Cloudflare Browser Rendering](https://developers.cloudflare.com/browser-rendering/) (REST
 `/pdf?cacheTTL=0`, so a quick second publish isn't handed the first one's PDF, the page's own
 `@page` size); locally it's a headless Chrome. A print takes seconds, inside the free plan's
-10 minutes a day. At startup the API prints the newest version if it has never been printed, which
+10 minutes a day, which diagrams drawn for MCP saves share. At startup the API prints the newest version if it has never been printed, which
 is how version 1 gets its PDF after migration `0006`. Until a first print succeeds, `/resume.pdf`
 redirects to `public/resume-fallback.pdf`, the last PDF printed by hand. `?print=` responses are never cached.
 
@@ -374,9 +374,21 @@ They're inline, not `<img>`, so labels are set in the page's own font, the one t
 in. A block with no drawing stays a code block, so a page never breaks for want of one.
 
 - **When diagrams get drawn.** After each save in the editor, and when a post is opened in it,
-  the editor asks the API which blocks have no drawing, then draws and stores those. A diagram
-  written through MCP or the CLI shows as code until the post is next opened in the editor.
-  (Drawing those through Cloudflare Browser Rendering is the next step.)
+  the editor asks the API which blocks have no drawing, then draws and stores those.
+- **Saves with no editor open** (MCP, the CLI). After the save, the API sends a browser to the
+  site's `/draw-diagrams?token=<slug>.<expiry>.<hmac>` (`publishing.Drawing`, through
+  `internal/browser`): Cloudflare Browser Rendering's REST `/content` in production, the same
+  service and key as the resume's printer, or a local Chrome's `--dump-dom`. The site checks the
+  token (an HMAC under `ADMIN_API_TOKEN`, good for five minutes), asks the API which of the post's
+  blocks have no drawing, and draws them with the editor's own code. It leaves the results on
+  `#diagrams-done` as base64 JSON; the API waits for that element, reads them, and stores each
+  through the same check as the editor's. One page load per save, however many diagrams, and
+  none when every diagram already has a drawing. The page is never cached. A diagram that
+  doesn't parse, or a browser that fails, never fails the save: the MCP tool's `warning` says
+  which diagram and why. Between a save to a live post and its drawing (about a second locally),
+  a changed diagram shows as code. The CLI draws only when `SITE_URL` and `ADMIN_API_TOKEN` are
+  in its environment, which `backend/.env.r2.production` doesn't have; otherwise it says which
+  diagrams are left for the editor.
 - **Preview.** The preview draws any block that has no stored drawing yet in place. A diagram
   that doesn't parse shows mermaid's error above its code, there and in a toast after saving.
 - **Checking drawings.** A drawing arrives from a browser and goes into the page past goldmark's
@@ -388,7 +400,7 @@ in. A block with no drawing stays a code block, so a page never breaks for want 
   drops the post's cached HTML, and purges the edge if the post is live.
 - **Restyling.** The colours are in `frontend/src/lib/diagram.ts`. After changing them, bump
   `DiagramStyle` in `backend/internal/render/diagram.go`: every diagram then counts as undrawn,
-  and is redrawn when its post is next opened in the editor.
+  and is redrawn when its post is next opened in the editor or saved over MCP.
 - **On a phone.** A drawing scales down to fit the column, but no narrower than 34rem (or its own
   width). A wider one scrolls in its frame, so its text stays readable.
 
@@ -548,6 +560,10 @@ publish and print identically, and `edited_via`/`published_via` record `mcp`.
 
 There is no delete. Every change needs the revision last read, as in the editor.
 
+Every tool that saves a post also draws its new mermaid diagrams before answering (§4,
+Diagrams), and puts any that didn't draw, with mermaid's error, in the result's `warning`. The
+server's instructions tell Claude the diagram syntax and how to export Excalidraw drawings.
+
 **Sign-in** is standard MCP authorization: OAuth 2.1 with PKCE (S256), the MCP server as the
 resource server, discovery through `/.well-known/oauth-protected-resource/mcp` and
 `/.well-known/oauth-authorization-server`. The authorization server is our own
@@ -592,7 +608,7 @@ no build flag.
 | `SITE_TIMEZONE` (api) | `Asia/Kolkata` | `Asia/Kolkata` |
 | `ASSET_BASE` (api) | `/assets` (the site relays images from the private bucket via the API; browsers never call the API) | `https://cdn.anuragpradhan.dev` |
 | `CF_ZONE_ID`, `CF_PURGE_TOKEN` (publisher, api) | unset: staging is never purged | the zone and a key that can only purge its cache, in `backend/.env.r2.production` and on `api` |
-| `CF_ACCOUNT_ID`, `CF_BROWSER_TOKEN` (api) | unset: prints the resume with a local Chrome (`CHROME_PATH` to choose one), or not at all | a key that can only use Browser Rendering, on `api` |
+| `CF_ACCOUNT_ID`, `CF_BROWSER_TOKEN` (api) | unset: prints the resume and draws MCP saves' diagrams with a local Chrome (`CHROME_PATH` to choose one), or not at all | a key that can only use Browser Rendering, on `api` |
 | `ADMIN_API_TOKEN` (api, frontend) | any 32+ characters; unset turns the editor off | generated by Alchemy, kept in state |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` (frontend) | unset, or your own | from `infra/.env`; the hash from `pnpm --filter anuragpradhan-web admin:hash-password`. Unset turns the editor off |
 | `SESSION_SECRET` (frontend) | any 32+ characters | generated by Alchemy, kept in state |
