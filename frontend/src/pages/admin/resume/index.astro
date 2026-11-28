@@ -1,0 +1,137 @@
+---
+// The resume editor. A form generated from schema/resume.schema.json
+// (lib/resume-form.ts) with the draft previewed beside it, as it will
+// render on /resume. Edits save themselves to the draft; readers see
+// nothing until "publish". Admin only (src/middleware.ts).
+//
+// Without JavaScript the form is the draft's JSON in a textarea, and the
+// buttons still save, publish and restore.
+import Notice from "../../../components/admin/Notice.astro";
+import Panel from "../../../components/admin/Panel.astro";
+import Base from "../../../layouts/Base.astro";
+import {
+  formatDate,
+  getResumeDraft,
+  listResumeVersions,
+  publishResume,
+  restoreResume,
+  saveResumeDraft,
+  type ResumeResult,
+} from "../../../lib/api";
+import { formSchema } from "../../../lib/resume-form";
+import schema from "../../../lib/resume.schema.json";
+
+let error: string | undefined;
+let submitted: string | undefined;
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const revision = Number(form.get("revision"));
+  const restore = Number(form.get("restore"));
+  let out: ResumeResult | undefined;
+  if (restore) {
+    out = await restoreResume(restore, revision);
+  } else {
+    submitted = String(form.get("resume") ?? "");
+    let resume: unknown;
+    try {
+      resume = JSON.parse(submitted);
+    } catch (e) {
+      error = `That isn't valid JSON: ${(e as Error).message}`;
+    }
+    if (!error) {
+      out = await saveResumeDraft(resume, revision);
+      if (out.status === 200 && form.get("action") === "publish") out = await publishResume(out.body.revision!);
+    }
+  }
+  if (out && out.status === 200) {
+    const done = out.body.version ? `published=${out.body.version.version}` : `saved=${out.body.revision}`;
+    return Astro.redirect(`/admin/resume?${done}`, 303);
+  }
+  error ??= out?.body.error ?? "The API didn't answer.";
+  Astro.response.status = out?.status ?? 422;
+}
+
+const [draft, versions] = await Promise.all([getResumeDraft(), listResumeVersions()]);
+if (!draft) return Astro.rewrite("/404");
+
+const unpublished = draft.revision !== draft.published_revision;
+const status = `Draft · revision ${draft.revision} · ${unpublished ? "unpublished changes" : `live as version ${versions[0]?.version ?? "?"}`}`;
+const saved = Astro.url.searchParams.get("saved");
+const published = Astro.url.searchParams.get("published");
+---
+
+<Base title="Edit resume" bare>
+  <form
+    class="editor resume-editor"
+    method="post"
+    data-resume-editor
+    data-published-revision={draft.published_revision}
+    data-astro-reload
+  >
+    <header class="editor-bar">
+      <div class="wrap">
+        <a class="quiet" href="/admin">← posts</a>
+        <span class="editor-status" aria-live="polite" data-status>{status}</span>
+        <span class="editor-tools">
+          <a class="quiet" href="/resume?draft" target="_blank" title="Open the draft in a new tab">preview</a>
+          <button class="quiet" type="button" popovertarget="resume-history">history</button>
+          <button class="button" type="submit" name="action" value="save">save<span class="long"> draft</span></button>
+          <button class="button primary" type="submit" name="action" value="publish">publish</button>
+        </span>
+      </div>
+    </header>
+
+    <div class="editor-messages" data-messages>
+      {error && <Notice kind="error">{error}</Notice>}
+      {saved && <Notice kind="ok">Saved · revision {saved}</Notice>}
+      {published && <Notice kind="ok">Published · version {published}</Notice>}
+    </div>
+
+    <div class="resume-editor-main">
+      <div class="resume-form" data-form>
+        <label class="field resume-json" data-json-field>
+          <span class="label">Resume (JSON)</span>
+          <textarea name="resume" rows="30" spellcheck="false" data-json>{submitted ?? JSON.stringify(draft.resume, null, 2)}</textarea>
+        </label>
+      </div>
+      <iframe class="resume-preview" src="/resume?draft=embed" title="Preview of the draft" data-preview></iframe>
+    </div>
+
+    <Panel id="resume-history" title="Published versions" class="resume-history">
+      <ol class="resume-versions">
+        {versions.map((v, i) => (
+          <li>
+            <span>
+              <strong>v{v.version}</strong> · {formatDate(v.published_at)} · {v.published_via}
+              {i === 0 && <span class="hint"> · live</span>}
+            </span>
+            {i > 0 && (
+              <button class="quiet" type="submit" name="restore" value={v.version} data-restore={v.version}>restore</button>
+            )}
+          </li>
+        ))}
+      </ol>
+      <p class="hint">Restoring publishes that version again, as the newest, and makes it the draft. Nothing is deleted.</p>
+    </Panel>
+
+    <input type="hidden" name="revision" value={draft.revision} />
+    <script is:inline type="application/json" data-schema set:html={JSON.stringify(formSchema(schema)).replaceAll("<", "\\u003c")} />
+  </form>
+</Base>
+
+<script>
+  import { bind } from "../../../lib/resume-editor";
+  import { showPending } from "../../../lib/toast";
+
+  let unbind: (() => void) | undefined;
+  document.addEventListener("astro:page-load", () => {
+    unbind?.();
+    unbind = undefined;
+    const form = document.querySelector<HTMLFormElement>("form[data-resume-editor]");
+    if (form) {
+      showPending();
+      unbind = bind(form);
+    }
+  });
+</script>

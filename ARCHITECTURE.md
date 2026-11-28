@@ -432,6 +432,17 @@ is built from a few shared pieces, styled once in `frontend/src/styles/admin.css
 in `frontend/src/components/admin/` (`Field`, `Notice`, `Panel`, `StatusTag`) and toasts in
 `frontend/src/lib/toast.ts`.
 
+**The resume editor** is `/admin/resume`. Its form isn't written by hand: `@json-editor/json-editor`
+builds it from the schema, so a field added to `schema/resume.schema.json` appears in the form
+with nothing else to change. `frontend/src/lib/resume-form.ts` adds only presentation (labels,
+textareas, how list items are titled, what starts collapsed), kept out of the schema because a
+`title` there would rename the generated TypeScript types. Edits save to the draft 1.5 s after
+the last change, once the form validates; the preview beside it is `/resume?draft=embed` (an
+admin-only view of the draft, without the site's header) reloaded after each save. Publish and
+restore go through the same draft revision lock. json-editor (~540 KB) is bundled only into that
+page. Without JavaScript the page is the draft's JSON in a textarea, and its buttons still save,
+publish and restore.
+
 ### MCP server
 
 Claude can write and publish posts as the admin through an MCP server

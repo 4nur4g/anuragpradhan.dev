@@ -88,7 +88,7 @@
       "required": ["label", "name", "href", "print"],
       "properties": {
         "label": {
-          "description": "Shown on screen, and picks the homepage icon (frontend/src/components/ContactIcon.astro).",
+          "description": "Shown on screen. Also picks the homepage icon: email, github, linkedin or x.",
           "type": "string",
           "pattern": "^[a-z0-9-]+$",
           "maxLength": 20

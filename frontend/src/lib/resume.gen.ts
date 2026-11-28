@@ -51,7 +51,7 @@ export interface Resume {
  */
 export interface Link {
   /**
-   * Shown on screen, and picks the homepage icon (frontend/src/components/ContactIcon.astro).
+   * Shown on screen. Also picks the homepage icon: email, github, linkedin or x.
    */
   label: string;
   /**

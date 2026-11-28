@@ -1,10 +1,18 @@
 ---
+import Notice from "../components/admin/Notice.astro";
 import Section from "../components/resume/Section.astro";
 import Base from "../layouts/Base.astro";
-import { getResume } from "../lib/api";
+import { getResume, getResumeDraft } from "../lib/api";
 
-// The newest published version. An admin also sees its draft roles, tagged.
-const { resume, published_at } = await getResume(Astro.locals.admin);
+// The newest published version. An admin also sees its draft roles, tagged,
+// and with ?draft sees the unpublished draft instead. ?draft=embed is the
+// editor's preview pane: the page alone, without the site around it.
+const admin = Astro.locals.admin;
+const draft = admin && Astro.url.searchParams.has("draft") ? await getResumeDraft() : undefined;
+const embedded = draft !== undefined && Astro.url.searchParams.get("draft") === "embed";
+const { resume, published_at } = draft
+  ? { resume: draft.resume, published_at: draft.updated_at }
+  : await getResume(admin);
 
 // The PDF's date: when this version was published, not when it was printed.
 const updated = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" }).format(
@@ -12,8 +20,9 @@ const updated = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeri
 );
 ---
 
-<Base title="Resume" description={`Resume of ${resume.name}: experience, projects, and skills.`}>
+<Base title="Resume" description={`Resume of ${resume.name}: experience, projects, and skills.`} bare={embedded}>
   <article class="resume wrap">
+    {draft && !embedded && <Notice class="screen-only">Draft, revision {draft.revision}: readers don't see this until you publish it.</Notice>}
     {/* Paper only: the site header in miniature, so the PDF reads as part of
         the site and points back to the live version. */}
     <div class="pdf-masthead">

@@ -459,3 +459,115 @@
     background-repeat: no-repeat;
   }
 }
+
+/* --------------------------------------------------------- resume editor */
+/* pages/admin/resume: the form (json-editor's "barebones" markup, styled
+   here) beside a live preview of the draft. */
+/* Wider than the reading column, so the site's column rails would cut
+   through it. */
+body:has(.resume-editor)::before { display: none; }
+.resume-editor .editor-bar .wrap { max-width: 1400px; }
+.resume-editor-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+  padding: 32px var(--gutter) 96px;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+@media (min-width: 1100px) {
+  /* Wider than the reading column, so the site's column rails would cut
+   through it. */
+body:has(.resume-editor)::before { display: none; }
+.resume-editor .editor-bar .wrap { max-width: 1400px; }
+.resume-editor-main { grid-template-columns: minmax(0, 560px) minmax(0, 1fr); }
+  .resume-preview {
+    position: sticky;
+    top: 72px;
+    height: calc(100vh - 96px);
+  }
+}
+.resume-preview { width: 100%; min-height: 70vh; border: 1px solid var(--rule); background: var(--bg); }
+@media (max-width: 1099px) { .resume-preview { display: none; } }
+
+.resume-json textarea { font-family: var(--font-mono); font-size: 13px; line-height: 1.5; }
+
+/* json-editor's markup. Everything is a div; the schema path says what. */
+.resume-form-fields { font-size: 14px; }
+.resume-form-fields > [data-schematype="object"] > .je-header { display: none; } /* "Resume" */
+.resume-form-fields .je-indented-panel { margin: 0; padding: 0; border: 0; }
+.resume-form-fields [data-schematype] { min-width: 0; }
+.resume-form-fields .row + .row { margin-top: 14px; }
+
+.resume-form-fields .je-header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+  margin: 0 0 8px;
+}
+.resume-form-fields .je-header > span:not(:has(*)) { margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resume-form-fields [data-schematype="array"] > .je-indented-panel > div > [data-schematype],
+.resume-form-fields .je-object__container .je-object__container {
+  border: 1px solid var(--rule);
+  padding: 14px;
+  margin-bottom: 10px;
+}
+.resume-form-fields [data-schemapath$=".bullets"] [data-schematype="object"] { padding: 10px; background: var(--surface); }
+
+.resume-form-fields .form-control { display: grid; gap: 6px; }
+.resume-form-fields label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+}
+.resume-form-fields label.required::after { content: " *"; color: var(--fg-faint); }
+.resume-form-fields :is(input[type="text"], input:not([type]), select, textarea) {
+  font: inherit;
+  font-size: 15px;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--hairline);
+  padding: 7px 10px;
+  border-radius: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+.resume-form-fields textarea { height: auto; min-height: 3.2em; max-height: 16em; field-sizing: content; resize: vertical; line-height: 1.5; }
+.resume-form-fields :is(input, select, textarea):focus { outline: 2px solid var(--link); outline-offset: -1px; }
+.resume-form-fields input[type="checkbox"] { width: auto; margin-right: 8px; }
+.resume-form-fields p { margin: 0 0 8px; font-size: 12px; color: var(--fg-faint); }
+/* Validation: json-editor adds the message after the control. */
+.resume-form-fields .errmsg,
+.resume-form-fields .form-control > div:not(:empty) { font-size: 12px; color: var(--danger); }
+
+/* Its buttons: add, delete, move, collapse. Quiet, in the bar's voice. */
+.resume-form-fields button {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--fg-muted);
+  background: none;
+  border: 1px solid var(--rule);
+  padding: 2px 8px;
+  cursor: pointer;
+}
+.resume-form-fields button:hover { color: var(--fg); border-color: var(--fg-faint); }
+.resume-form-fields .json-editor-btntype-delete:hover { color: var(--danger); }
+.resume-form-fields .json-editor-btn-collapse { border: 0; padding: 0; }
+.resume-form-fields .je-object__controls,
+.resume-form-fields [data-schematype="array"] > span:not(.je-header) { display: inline-flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+/* Tables: a project's stack, one word per row. */
+.resume-form-fields table { width: 100%; border-collapse: collapse; }
+.resume-form-fields td { padding: 2px 0; vertical-align: top; }
+.resume-form-fields td + td { width: 1%; white-space: nowrap; padding-left: 6px; }
+.resume-form-fields th { display: none; }
+
+.resume-versions { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-family: var(--font-mono); font-size: 12px; }
+.resume-versions li { display: flex; justify-content: space-between; gap: 16px; }
+.resume-history { position: fixed; inset: 64px var(--gutter) auto auto; width: min(380px, calc(100vw - 2 * var(--gutter))); }

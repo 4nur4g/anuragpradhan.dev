@@ -63,6 +63,16 @@ export async function getResume(admin: boolean): Promise<ResumeVersion> {
   return v;
 }
 
+/** The working copy, saved as often as the editor likes and never public. */
+export interface ResumeDraft {
+  revision: number;
+  /** The revision last published; less than revision when there are unpublished changes. */
+  published_revision: number;
+  updated_at: string;
+  edited_via: "seed" | "web" | "mcp";
+  resume: Resume;
+}
+
 // ------------------------------------------------------------------- admin
 // The editor's routes on the API (backend/internal/api/admin.go). Callers
 // must already have checked locals.admin; the token proves to the API that
@@ -159,6 +169,35 @@ export async function uploadImage(slug: string, file: File): Promise<ApiResult> 
     await adminFetch(`/admin/api/posts/${encodeURIComponent(slug)}/images`, { method: "POST", body: form }, 60_000),
   );
 }
+
+export function getResumeDraft(): Promise<ResumeDraft | undefined> {
+  return adminJSON<ResumeDraft>("/admin/api/resume");
+}
+
+/** Every published version, newest first, without content. */
+export async function listResumeVersions(): Promise<Omit<ResumeVersion, "resume">[]> {
+  return (await adminJSON<Omit<ResumeVersion, "resume">[]>("/admin/api/resume/versions")) ?? [];
+}
+
+/** The resume editor's writes, passed through: { revision, version?, warning? } or { error, revision? }. */
+export interface ResumeResult {
+  status: number;
+  body: { revision?: number; version?: Omit<ResumeVersion, "resume">; warning?: string; error?: string };
+}
+
+function resumeWrite(path: string, method: string, body: unknown): Promise<ResumeResult> {
+  const init = { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) };
+  // Publishing purges the edge; don't time out a write that may have landed.
+  return adminFetch(path, init, 60_000).then(result) as Promise<ResumeResult>;
+}
+
+export const saveResumeDraft = (resume: unknown, revision: number) =>
+  resumeWrite("/admin/api/resume", "PUT", { resume, revision });
+
+export const publishResume = (revision: number) => resumeWrite("/admin/api/resume/publish", "POST", { revision });
+
+export const restoreResume = (version: number, revision: number) =>
+  resumeWrite(`/admin/api/resume/versions/${version}/restore`, "POST", { revision });
 
 /** The MCP server's sign-in, checked or approved by the API (backend/internal/oauth). */
 export type AuthorizeAnswer =

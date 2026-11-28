@@ -173,8 +173,7 @@ type Link struct {
 	// Href corresponds to the JSON schema field "href".
 	Href string `json:"href"`
 
-	// Shown on screen, and picks the homepage icon
-	// (frontend/src/components/ContactIcon.astro).
+	// Shown on screen. Also picks the homepage icon: email, github, linkedin or x.
 	Label string `json:"label"`
 
 	// Proper name, read out for the homepage's icon-only links.
