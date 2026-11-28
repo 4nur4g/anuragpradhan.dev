@@ -243,9 +243,20 @@ func (p *Publisher) UploadImage(ctx context.Context, slug, filename string, data
 	if ext == ".jpeg" {
 		ext = ".jpg"
 	}
-	base := CleanName(strings.TrimSuffix(path.Base(filename), path.Ext(filename)))
+	stem := strings.TrimSuffix(path.Base(filename), path.Ext(filename))
+	// An Excalidraw drawing keeps ".excalidraw" in its name, which is how the
+	// renderer knows to invert it on a dark page. A drawing exported as
+	// plain "flow.svg" is recognised by the marker Excalidraw writes into it.
+	excalidraw := ext == ".svg" && (strings.HasSuffix(strings.ToLower(stem), ".excalidraw") || IsExcalidrawSVG(data))
+	if excalidraw && strings.HasSuffix(strings.ToLower(stem), ".excalidraw") {
+		stem = stem[:len(stem)-len(".excalidraw")]
+	}
+	base := CleanName(stem)
 	if base == "" || base == "image" {
 		base = "image-" + time.Now().UTC().Format("20060102-150405")
+	}
+	if excalidraw {
+		base += ".excalidraw"
 	}
 
 	name := HashedName(base+ext, data)
@@ -258,6 +269,12 @@ func (p *Publisher) UploadImage(ctx context.Context, slug, filename string, data
 		return "", err
 	}
 	return ref, nil
+}
+
+// IsExcalidrawSVG reports whether an SVG was exported from Excalidraw.
+func IsExcalidrawSVG(data []byte) bool {
+	return bytes.Contains(data, []byte("svg-source:excalidraw")) ||
+		bytes.Contains(data, []byte("application/vnd.excalidraw+json"))
 }
 
 var notNameChars = regexp.MustCompile(`[^a-z0-9]+`)

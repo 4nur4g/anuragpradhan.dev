@@ -263,3 +263,60 @@ func TestAdminUploadRejectsNonImages(t *testing.T) {
 		t.Errorf("non-image: %d %s, want 422", rec.Code, rec.Body)
 	}
 }
+
+func TestAdminDiagrams(t *testing.T) {
+	_, _, purger, h := adminSetup()
+	src := "flowchart LR\n  A --> B\n"
+	md := "Before.\n\n```mermaid The flow\n" + src + "```\n"
+	if rec := sendJSON(h, http.MethodPut, "/admin/api/posts/p", map[string]any{
+		"title": "P", "status": "published", "published_at": "2026-10-06", "markdown": md, "revision": 0,
+	}); rec.Code != http.StatusOK {
+		t.Fatalf("save: %d %s", rec.Code, rec.Body)
+	}
+	page := func() string {
+		rec := send(h, http.MethodGet, "/admin/api/posts/p?html=1", token, nil, "")
+		var out struct {
+			HTML string `json:"content_html"`
+		}
+		_ = json.Unmarshal(rec.Body.Bytes(), &out)
+		return out.HTML
+	}
+	if html := page(); !strings.Contains(html, `data-lang="mermaid"`) {
+		t.Fatalf("undrawn diagram should be code:\n%s", html)
+	}
+
+	rec := sendJSON(h, http.MethodPost, "/admin/api/posts/p/diagrams/missing", map[string]string{"markdown": md})
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"missing":["flowchart LR\n  A --\u003e B\n"]`) {
+		t.Fatalf("missing: %d %s", rec.Code, rec.Body)
+	}
+
+	bad := `<svg><script>alert(1)</script></svg>`
+	if rec := sendJSON(h, http.MethodPut, "/admin/api/posts/p/diagrams", map[string]string{"source": src, "light": bad, "dark": bad}); rec.Code != http.StatusUnprocessableEntity {
+		t.Errorf("bad drawing: %d %s", rec.Code, rec.Body)
+	}
+
+	purged := purger.calls
+	good := `<svg xmlns="http://www.w3.org/2000/svg"><text>drawn</text></svg>`
+	if rec := sendJSON(h, http.MethodPut, "/admin/api/posts/p/diagrams", map[string]string{"source": src, "light": good, "dark": good}); rec.Code != http.StatusOK {
+		t.Fatalf("put: %d %s", rec.Code, rec.Body)
+	}
+	if purger.calls != purged+1 {
+		t.Errorf("a published post's pages weren't purged")
+	}
+	// The first render wasn't cached (it was missing a drawing), so this one sees it.
+	if html := page(); !strings.Contains(html, `<figure class="diagram">`) || !strings.Contains(html, "<figcaption>The flow</figcaption>") {
+		t.Errorf("drawn diagram not shown:\n%s", html)
+	}
+	rec = sendJSON(h, http.MethodPost, "/admin/api/posts/p/diagrams/missing", map[string]string{"markdown": md})
+	if !strings.Contains(rec.Body.String(), `"missing":[]`) {
+		t.Errorf("still missing: %s", rec.Body)
+	}
+	// The preview places stored drawings too.
+	rec = sendJSON(h, http.MethodPost, "/admin/api/preview", map[string]string{"slug": "p", "markdown": md})
+	if !strings.Contains(rec.Body.String(), `class=\"diagram\"`) {
+		t.Errorf("preview: %s", rec.Body)
+	}
+	if rec := send(h, http.MethodPut, "/admin/api/posts/p/diagrams", "", strings.NewReader("{}"), "application/json"); rec.Code != http.StatusNotFound {
+		t.Errorf("without the token: %d", rec.Code)
+	}
+}

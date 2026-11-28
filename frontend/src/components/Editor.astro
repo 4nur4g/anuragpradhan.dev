@@ -142,6 +142,7 @@ const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · rev
 </form>
 
 <script>
+  import { drawPreview, fillMissing } from "../lib/diagram";
   import type { Surface } from "../lib/markdown-editor";
   import { showPending, toast, toastNext, type Toast } from "../lib/toast";
 
@@ -385,6 +386,38 @@ const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · rev
       return () => { button.innerHTML = label; button.removeAttribute("aria-busy"); button.disabled = false; };
     };
 
+    // ---- mermaid diagrams: drawn here, stored by the API, shown to readers
+    // without any script. A save draws whatever the post has no drawing for
+    // yet, and so does opening a post, which covers diagrams written over MCP.
+    const undrawable = new Set<string>(); // sources that didn't draw
+    let filling: Promise<void> | undefined;
+    let fillAgain: [string, string, boolean] | undefined;
+    /** quiet (an autosave) says nothing about a diagram that won't draw: it's half-typed, and the preview shows why. */
+    function fillDiagrams(slug: string, markdown: string, quiet = false): Promise<void> {
+      if (!/(```|~~~)\s*mermaid/.test(markdown)) return Promise.resolve();
+      if (filling) { fillAgain = [slug, markdown, quiet]; return filling; }
+      filling = (async () => {
+        try {
+          // An autosave doesn't retry what just failed; a save you ask for does, and says so.
+          const out = await fillMissing(slug, markdown, quiet ? undrawable : new Set());
+          for (const { source, error } of out.failed) {
+            undrawable.add(source);
+            if (!quiet) toast({ kind: "warn", title: "Diagram not drawn", detail: `${error} It shows as code until it's fixed.` });
+          }
+          if (out.warning) toast({ kind: "warn", title: "Diagram drawn", detail: out.warning });
+          if (out.drawn && previewing) { rendered = ""; render(); }
+        } catch {
+          // Offline, or the API is down: the next save tries again.
+        } finally {
+          filling = undefined;
+          const next = fillAgain;
+          fillAgain = undefined;
+          if (next) fillDiagrams(...next);
+        }
+      })();
+      return filling;
+    }
+
     async function save(status: string, quiet = false) {
       if (saving) {
         if (!quiet) queued = status;
@@ -427,6 +460,7 @@ const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · rev
           // Published or unpublished: new buttons, so load the post afresh.
           // The page that loads says what happened.
           saved = fingerprint(read());
+          await fillDiagrams(f.slug, f.markdown);
           toastNext(out.warning ? { ...done(verb, f.published_at), kind: "warn", detail: out.warning } : done(verb, f.published_at));
           leaving = true; // the button stays "publishing…" until the page goes
           location.assign(`/admin/edit/${f.slug}`);
@@ -450,6 +484,7 @@ const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · rev
         if (out.warning) toast({ ...done(verb, f.published_at), kind: "warn", detail: out.warning });
         else if (!quiet) toast(done(verb, f.published_at));
         if (dirty()) scheduleAutosave();
+        fillDiagrams(f.slug, f.markdown, quiet);
       } catch {
         const why = "Couldn't reach the server. Your text is still here and in this browser.";
         showError(why);
@@ -554,7 +589,7 @@ const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · rev
         const out = await res.json();
         if (rendered !== f.markdown) return; // a newer render is on its way
         // The API's renderer drops raw HTML from markdown, as on the live page.
-        if (res.ok) patchPreview(out.html);
+        if (res.ok) { patchPreview(out.html); drawPreview(previewHtml); }
         else previewHtml.textContent = out.error ?? "Couldn't render.";
       } catch {
         previewHtml.textContent = "Couldn't reach the server.";
@@ -675,6 +710,7 @@ const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · rev
     if (location.search) history.replaceState(history.state, "", location.pathname);
 
     refresh();
+    if (!isNew) fillDiagrams(read().slug, read().markdown);
     if (isNew && !title.value) title.focus();
     return () => cleanups.forEach((c) => c());
   }

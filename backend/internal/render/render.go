@@ -48,6 +48,12 @@ func IsLocalImage(dest string) bool {
 	return err == nil && u.Scheme == "" && u.Host == ""
 }
 
+var excalidrawName = regexp.MustCompile(`(?i)\.excalidraw(\.[0-9a-f]{8})?\.svg$`)
+
+// IsExcalidraw reports whether an image is an Excalidraw drawing:
+// name.excalidraw.svg, before or after its content hash is added.
+func IsExcalidraw(dest string) bool { return excalidrawName.MatchString(dest) }
+
 // Renderer is safe for concurrent use.
 type Renderer struct {
 	md        goldmark.Markdown
@@ -68,6 +74,7 @@ func New(assetBase string) *Renderer {
 					util.Prioritized(embedTransformer{}, 50),
 					util.Prioritized(imageTransformer{}, 100),
 					util.Prioritized(anchorTransformer{}, 100),
+					util.Prioritized(diagramTransformer{}, 100),
 				),
 			),
 			goldmark.WithRendererOptions(
@@ -76,6 +83,7 @@ func New(assetBase string) *Renderer {
 					util.Prioritized(figureRenderer{}, 100),
 					util.Prioritized(embedRenderer{}, 100),
 					util.Prioritized(anchorRenderer{}, 100),
+					util.Prioritized(diagramRenderer{}, 100),
 				),
 			),
 		),
@@ -92,10 +100,18 @@ func (r *Renderer) AssetURL(key string) string {
 	return r.assetBase + "/" + key
 }
 
-// HTML renders one post's markdown.
+// HTML renders one post's markdown. Its mermaid diagrams stay code blocks;
+// HTMLWithDiagrams draws them.
 func (r *Renderer) HTML(slug string, src []byte) (string, error) {
+	return r.HTMLWithDiagrams(slug, src, nil)
+}
+
+// HTMLWithDiagrams renders one post's markdown, placing the stored drawing
+// of each mermaid block found in diagrams (keyed by the block's source).
+func (r *Renderer) HTMLWithDiagrams(slug string, src []byte, diagrams map[string]Diagram) (string, error) {
 	pc := parser.NewContext()
 	pc.Set(imageContextKey, imageContext{base: r.assetBase, slug: slug})
+	pc.Set(diagramContextKey, diagrams)
 
 	var buf bytes.Buffer
 	if err := r.md.Convert(src, &buf, parser.WithContext(pc)); err != nil {
@@ -152,6 +168,10 @@ func (imageTransformer) Transform(doc *ast.Document, _ text.Reader, pc parser.Co
 				img.SetAttributeString("height", []byte(strconv.Itoa(h)))
 			}
 			img.Destination = []byte(ic.base + "/" + ImageKey(ic.slug, u.Path))
+			if IsExcalidraw(u.Path) {
+				// Drawn for a light page; the site's CSS inverts it on a dark one.
+				img.SetAttributeString("class", []byte("excalidraw"))
+			}
 		}
 		img.SetAttributeString("loading", "lazy")
 		img.SetAttributeString("decoding", "async")

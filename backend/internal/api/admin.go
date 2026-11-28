@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -14,6 +15,8 @@ import (
 	"anuragpradhan.dev/backend/internal/editing"
 	"anuragpradhan.dev/backend/internal/frontmatter"
 	"anuragpradhan.dev/backend/internal/publishing"
+	"anuragpradhan.dev/backend/internal/purge"
+	"anuragpradhan.dev/backend/internal/render"
 	"anuragpradhan.dev/backend/internal/store"
 )
 
@@ -53,6 +56,8 @@ func (s *Server) adminRoutes(r *gin.Engine) {
 	g.GET("/posts/:slug", s.adminGet)
 	g.PUT("/posts/:slug", s.adminSave)
 	g.POST("/posts/:slug/images", s.adminUpload)
+	g.POST("/posts/:slug/diagrams/missing", s.adminMissingDiagrams)
+	g.PUT("/posts/:slug/diagrams", s.adminPutDiagram)
 	g.POST("/preview", s.adminPreview)
 	g.POST("/oauth/authorize", s.adminAuthorize) // 404 until EnableOAuth
 }
@@ -115,11 +120,14 @@ func (s *Server) adminGet(c *gin.Context) {
 	if c.Query("html") == "1" {
 		html, ok := s.cache.get(p.Slug, p.UpdatedAt)
 		if !ok {
-			if html, err = s.renderer.HTML(p.Slug, body); err != nil {
+			var complete bool
+			if html, complete, err = s.render(ctx, p.Slug, body); err != nil {
 				internalError(c, "admin: render "+p.Slug, err)
 				return
 			}
-			s.cache.put(p.Slug, p.UpdatedAt, html)
+			if complete {
+				s.cache.put(p.Slug, p.UpdatedAt, html)
+			}
 		}
 		out.ContentHTML = html
 	}
@@ -249,12 +257,72 @@ func (s *Server) adminPreview(c *gin.Context) {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "Give the post a slug first: images are resolved under it."})
 		return
 	}
-	html, err := s.renderer.HTML(req.Slug, []byte(req.Markdown))
+	html, _, err := s.render(c.Request.Context(), req.Slug, []byte(req.Markdown))
 	if err != nil {
 		internalError(c, "admin: preview", err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"html": html})
+}
+
+// adminMissingDiagrams lists the mermaid blocks in {markdown} that have no
+// stored drawing, for the editor to draw.
+func (s *Server) adminMissingDiagrams(c *gin.Context) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxMarkdownBytes+64<<10)
+	var req struct {
+		Markdown string `json:"markdown"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "bad request: " + err.Error()})
+		return
+	}
+	missing, err := s.admin.pub.MissingDiagrams(c.Request.Context(), c.Param("slug"), []byte(req.Markdown))
+	var invalid *publishing.InvalidError
+	switch {
+	case errors.As(err, &invalid):
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": invalid.Error()})
+	case err != nil:
+		internalError(c, "admin: missing diagrams", err)
+	default:
+		c.JSON(http.StatusOK, gin.H{"missing": missing})
+	}
+}
+
+// adminPutDiagram stores one diagram the editor drew, then makes sure
+// nothing keeps serving the page without it.
+func (s *Server) adminPutDiagram(c *gin.Context) {
+	// Twice the drawings' own limit: JSON escapes every quote in them.
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 2*(2*render.MaxSVGBytes+publishing.MaxDiagramSource))
+	var req struct {
+		Source string `json:"source"`
+		Light  string `json:"light"`
+		Dark   string `json:"dark"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "bad request: " + err.Error()})
+		return
+	}
+	ctx := c.Request.Context()
+	slug := c.Param("slug")
+	err := s.admin.pub.PutDiagram(ctx, slug, req.Source, req.Light, req.Dark)
+	var invalid *publishing.InvalidError
+	switch {
+	case errors.As(err, &invalid):
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": invalid.Error()})
+		return
+	case err != nil:
+		internalError(c, "admin: put diagram", err)
+		return
+	}
+	s.cache.drop(slug)
+	out := gin.H{"ok": true}
+	if p, err := s.admin.store.GetAny(ctx, slug); err == nil && p.Status == "published" && s.admin.edit.Purge != nil {
+		if err := s.admin.edit.Purge.Tags(ctx, purge.HTML); err != nil {
+			slog.Error("purge after diagram", "slug", slug, "err", err)
+			out["warning"] = editing.PurgeWarning
+		}
+	}
+	c.JSON(http.StatusOK, out)
 }
 
 // cleanTags trims tags and drops empty and repeated ones.

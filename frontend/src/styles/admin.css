@@ -24,8 +24,9 @@
 /* `hidden` always hides, whatever display a component sets. */
 [hidden] { display: none !important; }
 
-/* The small uppercase label: fields, table headings, panel sections. */
-.label {
+/* The small uppercase label: fields, table headings, panel sections. Not
+   inside an SVG: mermaid drawings use "label" for their own text. */
+.label:not(svg *) {
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 400;
@@ -335,6 +336,20 @@
 
 /* Preview: beside the writing when there's room, instead of it when not. */
 .editor-preview { padding-bottom: 40vh; }
+/* A mermaid block the editor drew in the preview (lib/diagram.ts): the
+   drawing replaces the code, or the reason it couldn't sits above it. */
+.editor-preview .code-block.drawn { background: none; border: 0; }
+.editor-preview .code-block.drawn > .code-head,
+.editor-preview .code-block.drawn > pre { display: none; }
+.editor-preview .diagram-error {
+  margin: 0;
+  padding: 8px 12px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+  color: var(--fg-muted);
+  border-bottom: 1px solid var(--rule);
+}
 .editor-preview-title {
   font-family: var(--font-display);
   font-size: 40px;

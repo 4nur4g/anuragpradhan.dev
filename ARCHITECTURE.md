@@ -33,6 +33,7 @@ Checked 2026-10-05. Pin these in `go.mod` / `package.json` and bump deliberately
 | `astro` | 7.3.5 |
 | `@astrojs/node` | 11.1.6 |
 | `@astrojs/rss` | 4.0.19 |
+| `mermaid` | 12.3.0 — editor only: draws diagrams in the author's browser (§4, Diagrams); readers never load it |
 | `typescript` (dev) | 6.0.3 — `astro check` doesn't support TypeScript 7 yet; `infra/` uses 7.0.2 |
 
 | Backend | Version | Role |
@@ -50,7 +51,7 @@ Checked 2026-10-05. Pin these in `go.mod` / `package.json` and bump deliberately
 
 ### Dependencies — deliberately few
 
-**Frontend:** the three Astro packages above. No UI library, no CSS framework — the design spec is
+**Frontend:** the three Astro packages above, and `mermaid`, which only the editor loads. No UI library, no CSS framework — the design spec is
 small enough to hand-write, and Tailwind would ship more config than CSS. `@astrojs/sitemap` was
 dropped: it only sees static routes, so on a server-rendered site it would miss every post.
 `sitemap.xml` is a 20-line endpoint instead.
@@ -65,7 +66,9 @@ library. No HTML sanitiser: goldmark does not render raw HTML unless you explici
 `html.WithUnsafe()`, and we don't, so there is no injection surface to sanitise. (If raw HTML in
 posts is ever wanted, that's the moment to add `bluemonday` — not before.) The one `<iframe>` the
 renderer emits, a video player, is written by the renderer itself from an allowlist (§4, Videos),
-not passed through from a post. If a page-wide Content-Security-Policy is ever added, it needs
+not passed through from a post. The other is a diagram's inline SVG, which is drawn in the
+author's browser and rebuilt by `render.CleanSVG` from an allowlist before it's stored (§4,
+Diagrams). If a page-wide Content-Security-Policy is ever added, it needs
 `frame-src` for `watchclueso.com`, `www.youtube-nocookie.com` and `player.vimeo.com`.
 
 ## 2. Repository layout
@@ -351,6 +354,51 @@ Not yet supported: Clueso share-page links, unlisted Vimeo links (`vimeo.com/<id
 start times. The editor's preview swaps in only the blocks that changed, so a player doesn't
 reload each time typing pauses.
 
+### Diagrams
+
+**Mermaid** diagrams are fenced blocks. Text after `mermaid` on the fence line is the caption:
+
+````markdown
+```mermaid How a patch is applied
+flowchart LR
+  A[Editor] -->|patch| B{Valid?}
+```
+````
+
+Readers download no diagram code. The official mermaid.js draws each diagram in the editor, in
+the author's browser, once for the light theme and once for the dark. The API stores both
+drawings as `diagrams/<slug>/<hash>.json`, where the hash is of the block's source plus
+`render.DiagramStyle`. When the post is rendered, each block with a stored drawing becomes a
+`<figure class="diagram">` holding both drawings inline, and CSS shows the one for the theme.
+They're inline, not `<img>`, so labels are set in the page's own font, the one they were measured
+in. A block with no drawing stays a code block, so a page never breaks for want of one.
+
+- **When diagrams get drawn.** After each save in the editor, and when a post is opened in it,
+  the editor asks the API which blocks have no drawing, then draws and stores those. A diagram
+  written through MCP or the CLI shows as code until the post is next opened in the editor.
+  (Drawing those through Cloudflare Browser Rendering is the next step.)
+- **Preview.** The preview draws any block that has no stored drawing yet in place. A diagram
+  that doesn't parse shows mermaid's error above its code, there and in a toast after saving.
+- **Checking drawings.** A drawing arrives from a browser and goes into the page past goldmark's
+  raw-HTML guard, so `render.CleanSVG` parses it and writes it out again from what it parsed.
+  That allows SVG elements from a fixed list, no event handlers, links only to `#fragments` (or
+  the web, from an `<a>`), and CSS that can't fetch anything. Anything else refuses the whole
+  drawing. It also rounds coordinates to three decimal places, which roughly halves a flowchart.
+- **Caching.** A render missing a drawing isn't cached in the API's memory. Storing a drawing
+  drops the post's cached HTML, and purges the edge if the post is live.
+- **Restyling.** The colours are in `frontend/src/lib/diagram.ts`. After changing them, bump
+  `DiagramStyle` in `backend/internal/render/diagram.go`: every diagram then counts as undrawn,
+  and is redrawn when its post is next opened in the editor.
+- **On a phone.** A drawing scales down to fit the column, but no narrower than 34rem (or its own
+  width). A wider one scrolls in its frame, so its text stays readable.
+
+**Excalidraw** drawings are images. Export an SVG from Excalidraw with *Embed scene* on: that one
+file is both the picture and the source, since Excalidraw can open it again. A drawing is named
+`name.excalidraw.svg`, as the Obsidian Excalidraw plugin names its exports. An upload with Excalidraw's
+marker inside gets the `.excalidraw` part added whatever it was called. The renderer gives these
+images `class="excalidraw"`, and on a dark page CSS applies the filter Excalidraw's own dark mode
+uses, `invert(93%) hue-rotate(180deg)`. They stay `<img>`, so nothing in them can run.
+
 ### Publish semantics
 
 **Incremental, never a sync.** R2 is a flat key–value store: `posts/foo/1a2b3c4d.md` is one key
@@ -363,6 +411,7 @@ posts/connection-pools/9f8e7d6c.md
 posts/serving-markdown/1a2b3c4d.md
 posts/serving-markdown/5e6f7a8b.md      ← an earlier version
 images/serving-markdown/diagram.3f2a9c1d.png
+diagrams/serving-markdown/9c1e5a7b3d2f4e60.json   ← a mermaid diagram, drawn light and dark
 ```
 
 **Re-publishing is the same command**, and saving in the editor is the same operation, so there's
@@ -417,6 +466,8 @@ is set:
 | `GET /admin/api/posts/:slug` | One post with its `markdown`; `?html=1` adds `content_html` (for viewing drafts) |
 | `PUT /admin/api/posts/:slug` | Save `{title, description, tags, status, published_at, markdown, revision}`. 409 on a stale revision or a taken slug, 422 with a readable message for anything invalid. Purges the edge. |
 | `POST /admin/api/posts/:slug/images` | Upload one image (≤ 10 MB, must parse as PNG/JPEG/GIF/WebP/SVG); returns the reference to insert |
+| `POST /admin/api/posts/:slug/diagrams/missing` | The mermaid blocks in `{markdown}` with no stored drawing, as `{missing: [source…]}` |
+| `PUT /admin/api/posts/:slug/diagrams` | Store one diagram `{source, light, dark}` the editor drew. 422 if a drawing fails `render.CleanSVG`. Purges the edge if the post is live. |
 | `POST /admin/api/preview` | Render `{slug, markdown}` exactly as the post page would; writes nothing |
 | `GET /admin/api/resume` | The resume draft, with `revision` and `published_revision` |
 | `PUT /admin/api/resume` | Save `{resume, revision}` as the draft. 422 if it doesn't fit the schema, 409 on a stale revision. Readers see nothing yet. |
@@ -443,7 +494,7 @@ hover.
 `/login` isn't linked anywhere. `/admin/*` answers 404 to anyone without a session. The admin bar,
 draft labels, edit links and admin styles are rendered only for a session, so readers download
 none of it. The editor's script is bundled only into the editor pages, and fetches its
-CodeMirror chunk from there. Without JavaScript the editor is still a plain form that saves: the
+CodeMirror chunk from there, and mermaid.js only when there's a diagram to draw. Without JavaScript the editor is still a plain form that saves: the
 settings drawer and publish panel are native popovers, and the text is a textarea. The admin UI
 is built from a few shared pieces, styled once in `frontend/src/styles/admin.css` with their markup
 in `frontend/src/components/admin/` (`Field`, `Notice`, `Panel`, `StatusTag`) and toasts in
@@ -646,7 +697,7 @@ only — it is not the deployment mechanism.
 |---|---|---|---|
 | Browser | pages | 60 s | expiry only |
 | Cloudflare edge | pages, RSS, sitemap (tag `html`); link previews (tag `preview`) | 1 h; previews 1 day | publish, editor saves (except draft to draft) and `pnpm deploy:prod` purge tag `html` |
-| `api` memory | rendered post HTML | until `updated_at` changes | republishing or saving |
+| `api` memory | rendered post HTML (not while a diagram is undrawn) | until `updated_at` changes | republishing, saving, or storing a diagram |
 
 Hashed files (`/_astro/*`, post images) are `immutable` for a year everywhere: a changed file gets a
 new URL, so they're never purged.

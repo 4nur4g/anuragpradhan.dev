@@ -175,3 +175,17 @@ func TestWriteThemeCSS(t *testing.T) {
 		t.Errorf("diff insert background should be kept:\n%s", css)
 	}
 }
+
+func TestExcalidrawImages(t *testing.T) {
+	html, err := New("https://cdn.example.com").HTML("p", []byte(
+		"![a](flow.excalidraw.1a2b3c4d.svg?w=400&h=200)\n\n![b](flow.excalidraw.svg)\n\n![c](plain.1a2b3c4d.svg)\n\n![d](photo.excalidraw.png)\n\n![e](https://x.dev/r.excalidraw.svg)\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(html, `class="excalidraw"`); n != 2 {
+		t.Errorf("%d images marked as Excalidraw drawings, want 2:\n%s", n, html)
+	}
+	if !strings.Contains(html, `src="https://cdn.example.com/images/p/flow.excalidraw.1a2b3c4d.svg"`) {
+		t.Errorf("drawing's path changed:\n%s", html)
+	}
+}

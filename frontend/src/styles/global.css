@@ -171,7 +171,8 @@ hr {
   font-variant-numeric: tabular-nums;
 }
 
-.label {
+/* Not inside an SVG: mermaid drawings use "label" for their own text. */
+.label:not(svg *) {
   font-family: var(--font-mono);
   font-size: 11px;
   letter-spacing: 0.08em;
@@ -619,6 +620,28 @@ h1, h2, h3, h4 {
   color: var(--fg-faint);
   margin-top: 8px;
 }
+
+/* Mermaid diagrams (render/diagram.go): drawn once per theme, both in the
+   page, one shown. A drawing scales down to fit the column, but no further
+   than 34rem (or its own width): past that its text gets too small, so it
+   scrolls in its frame instead. */
+.prose .diagram-scroll { overflow-x: auto; }
+.prose .diagram-scroll svg {
+  display: block;
+  height: auto;
+  margin-inline: auto;
+  min-width: min(var(--diagram-width, 0px), 34rem);
+}
+/* Labels were measured in the site's font; the drawing names it by a
+   build-specific family name, so set it here in case that name changes. */
+.diagram-scroll svg, .diagram-scroll svg * { font-family: var(--font-sans) !important; }
+.diagram-dark { display: none; }
+.dark .diagram-light { display: none; }
+.dark .diagram-dark { display: block; }
+
+/* Excalidraw drawings are made for a light page. This is the filter
+   Excalidraw's own dark mode uses. */
+.dark .prose img.excalidraw { filter: invert(93%) hue-rotate(180deg); }
 
 /* Video players (render/embed.go). The frame keeps its shape before the
    player loads, so nothing below it moves. */

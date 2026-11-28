@@ -183,6 +183,28 @@ export async function uploadImage(slug: string, file: File): Promise<ApiResult> 
   );
 }
 
+/** The mermaid blocks in markdown that have no stored drawing (src/lib/diagram.ts). */
+export async function missingDiagrams(slug: string, markdown: string): Promise<ApiResult> {
+  return result(
+    await adminFetch(`/admin/api/posts/${encodeURIComponent(slug)}/diagrams/missing`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ markdown }),
+    }),
+  );
+}
+
+/** Stores one diagram the editor drew; the API checks both drawings. */
+export async function putDiagram(slug: string, d: { source: string; light: string; dark: string }): Promise<ApiResult> {
+  return result(
+    await adminFetch(`/admin/api/posts/${encodeURIComponent(slug)}/diagrams`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(d),
+    }),
+  );
+}
+
 export function getResumeDraft(): Promise<ResumeDraft | undefined> {
   return adminJSON<ResumeDraft>("/admin/api/resume");
 }

@@ -5,6 +5,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -151,16 +152,53 @@ func (s *Server) getPost(c *gin.Context) {
 			internalError(c, "read post body "+p.R2Key, err)
 			return
 		}
-		if html, err = s.renderer.HTML(p.Slug, body); err != nil {
+		var complete bool
+		if html, complete, err = s.render(ctx, p.Slug, body); err != nil {
 			internalError(c, "render "+p.Slug, err)
 			return
 		}
-		s.cache.put(slug, p.UpdatedAt, html)
+		if complete {
+			s.cache.put(slug, p.UpdatedAt, html)
+		}
 	}
 
 	out := s.toJSON(p)
 	out.ContentHTML = html
 	c.JSON(http.StatusOK, out)
+}
+
+// render renders a post with its stored diagram drawings. complete is false
+// while some diagram has none, so the caller doesn't cache a page that will
+// change as soon as one is drawn. A drawing that can't be read leaves its
+// block as code rather than failing the page.
+func (s *Server) render(ctx context.Context, slug string, body []byte) (html string, complete bool, err error) {
+	sources := render.MermaidBlocks(body)
+	drawn := make(map[string]render.Diagram, len(sources))
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	for _, src := range sources {
+		wg.Go(func() {
+			key := render.DiagramKey(slug, src)
+			data, err := s.bucket.Get(ctx, key)
+			var d render.Diagram
+			switch {
+			case errors.Is(err, storage.ErrNotFound):
+				return
+			case err != nil:
+				slog.Error("read diagram "+key, "err", err)
+				return
+			case json.Unmarshal(data, &d) != nil:
+				slog.Error("read diagram "+key, "err", "not a diagram")
+				return
+			}
+			mu.Lock()
+			drawn[src] = d
+			mu.Unlock()
+		})
+	}
+	wg.Wait()
+	html, err = s.renderer.HTMLWithDiagrams(slug, body, drawn)
+	return html, len(drawn) == len(sources), err
 }
 
 func (s *Server) asset(c *gin.Context) {
@@ -230,6 +268,13 @@ func (h *htmlCache) get(slug string, updatedAt time.Time) (string, bool) {
 		return "", false
 	}
 	return e.html, true
+}
+
+// drop forgets a post's HTML, for a change updated_at doesn't show.
+func (h *htmlCache) drop(slug string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.m, slug)
 }
 
 func (h *htmlCache) put(slug string, updatedAt time.Time, html string) {
