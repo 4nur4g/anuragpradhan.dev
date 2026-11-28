@@ -66,16 +66,16 @@ func NewCloudflare(accountID, token string) *Cloudflare {
 func (c *Cloudflare) Print(ctx context.Context, url string) ([]byte, error) {
 	body, _ := json.Marshal(map[string]any{
 		"url": url,
-		// Cloudflare otherwise keeps a result for 5 s, and a quick second
-		// publish would get the first one's PDF.
-		"cacheTTL": 0,
 		// Web fonts must finish loading before the page is printed.
 		"gotoOptions": map[string]any{"waitUntil": "networkidle0", "timeout": 30000},
 		// The page sets A4 and its margins with @page (global.css).
 		"pdfOptions": map[string]any{"preferCSSPageSize": true, "printBackground": true, "displayHeaderFooter": false},
 	})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		fmt.Sprintf("%s/accounts/%s/browser-rendering/pdf", c.BaseURL, c.AccountID), bytes.NewReader(body))
+		// cacheTTL is a query parameter, not part of the body (which rejects
+		// unknown keys). Cloudflare otherwise keeps a result for 5 s, and a
+		// quick second publish would get the first one's PDF.
+		fmt.Sprintf("%s/accounts/%s/browser-rendering/pdf?cacheTTL=0", c.BaseURL, c.AccountID), bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}

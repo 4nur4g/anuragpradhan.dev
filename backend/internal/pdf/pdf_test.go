@@ -23,11 +23,21 @@ func TestPages(t *testing.T) {
 
 func TestCloudflarePrint(t *testing.T) {
 	var got map[string]any
-	var auth, path string
+	var auth, path, query string
+	// The real API rejects a body with a key it doesn't know (cacheTTL was
+	// one, in production), so the fake does too.
+	known := map[string]bool{"url": true, "gotoOptions": true, "pdfOptions": true}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		auth, path = r.Header.Get("Authorization"), r.URL.Path
+		auth, path, query = r.Header.Get("Authorization"), r.URL.Path, r.URL.RawQuery
 		body, _ := io.ReadAll(r.Body)
 		_ = json.Unmarshal(body, &got)
+		for k := range got {
+			if !known[k] {
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = io.WriteString(w, `{"success":false,"errors":[{"message":"Unrecognized key: \"`+k+`\""}]}`)
+				return
+			}
+		}
 		if strings.Contains(got["url"].(string), "broken") {
 			w.WriteHeader(http.StatusBadRequest)
 			_, _ = io.WriteString(w, `{"success":false,"errors":[{"code":2001,"message":"Navigation timeout"}]}`)
@@ -47,8 +57,8 @@ func TestCloudflarePrint(t *testing.T) {
 	if auth != "Bearer tok" || path != "/accounts/acct/browser-rendering/pdf" {
 		t.Errorf("auth %q, path %q", auth, path)
 	}
-	if got["cacheTTL"] != float64(0) || got["pdfOptions"].(map[string]any)["preferCSSPageSize"] != true {
-		t.Errorf("request body: %v", got)
+	if query != "cacheTTL=0" || got["pdfOptions"].(map[string]any)["preferCSSPageSize"] != true {
+		t.Errorf("query %q, request body: %v", query, got)
 	}
 
 	_, err = c.Print(context.Background(), "https://site.test/broken")

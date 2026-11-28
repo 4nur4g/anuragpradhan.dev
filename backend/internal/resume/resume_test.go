@@ -257,12 +257,10 @@ func TestPublishPrintsAPDF(t *testing.T) {
 		t.Errorf("after a failed print /resume.pdf serves v%d, want v1", latest.Version)
 	}
 
-	// Retrying succeeds, and purges the cached /resume.pdf.
+	// The next startup retries the failed print, and purges the cached /resume.pdf.
 	printer.fail = nil
 	purges := p.n
-	if err := svc.PrintVersion(ctx, 2); err != nil {
-		t.Fatal(err)
-	}
+	svc.PrintMissing(ctx)
 	if latest, _ := svc.LatestPDF(ctx); latest.Version != 2 || latest.PDF.Status != "ready" || p.n != purges+1 {
 		t.Errorf("after retry: v%d %s, purges %d", latest.Version, latest.PDF.Status, p.n-purges)
 	}

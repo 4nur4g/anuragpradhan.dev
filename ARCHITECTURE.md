@@ -180,7 +180,7 @@ outcome written to the version's row. `/resume.pdf` relays the newest version th
 failed or slow print leaves the previous PDF serving; the editor shows the failure, or a PDF that
 runs past one page, and can print again. In production the printer is
 [Cloudflare Browser Rendering](https://developers.cloudflare.com/browser-rendering/) (REST
-`/pdf`, `cacheTTL: 0` so a quick second publish isn't handed the first one's PDF, the page's own
+`/pdf?cacheTTL=0`, so a quick second publish isn't handed the first one's PDF, the page's own
 `@page` size); locally it's a headless Chrome. A print takes seconds, inside the free plan's
 10 minutes a day. At startup the API prints the newest version if it has never been printed, which
 is how version 1 gets its PDF after migration `0006`. Until a first print succeeds, `/resume.pdf`

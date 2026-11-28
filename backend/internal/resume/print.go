@@ -119,9 +119,10 @@ func (s *Service) print(version int) {
 	}
 }
 
-// PrintMissing prints the newest version if it has never been printed:
-// version 1 after migration 0006, or any version published while printing
-// was off. Run once at startup.
+// PrintMissing prints the newest version if it has no PDF from a finished
+// print: version 1 after migration 0006, a version published while printing
+// was off, one whose print failed, or one left "pending" by a restart
+// mid-print. Run once at startup.
 func (s *Service) PrintMissing(ctx context.Context) {
 	if s.Printing == nil {
 		return
@@ -133,10 +134,10 @@ func (s *Service) PrintMissing(ctx context.Context) {
 		}
 		return
 	}
-	if v.PDF.Status != "none" {
+	if v.PDF.Status == "ready" {
 		return
 	}
-	slog.Info("resume pdf: printing a version that has none", "version", v.Version)
+	slog.Info("resume pdf: printing a version that has none", "version", v.Version, "was", v.PDF.Status)
 	if err := s.PrintVersion(ctx, v.Version); err != nil {
 		slog.Error("resume pdf", "version", v.Version, "err", err)
 	}
