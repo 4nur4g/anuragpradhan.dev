@@ -132,6 +132,7 @@ func run() error {
 		mcp := mcpserver.New(mcpserver.Config{
 			Store: db, Bucket: bucket, Auth: signIn, Fetch: fetch,
 			Edit:    &editing.Service{Store: db, Pub: pub, Purge: cdn},
+			Resume:  cv,
 			BaseURL: cfg.MCPURL, SiteURL: cfg.SiteURL, Loc: loc,
 		})
 		servers = append(servers, &http.Server{

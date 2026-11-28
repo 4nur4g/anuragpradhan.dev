@@ -24,6 +24,7 @@ import (
 	"anuragpradhan.dev/backend/internal/editing"
 	"anuragpradhan.dev/backend/internal/oauth"
 	"anuragpradhan.dev/backend/internal/publishing"
+	"anuragpradhan.dev/backend/internal/resume"
 	"anuragpradhan.dev/backend/internal/safefetch"
 	"anuragpradhan.dev/backend/internal/storage"
 	"anuragpradhan.dev/backend/internal/store"
@@ -159,6 +160,7 @@ func setup(t *testing.T) *fixture {
 	s := New(Config{
 		Store: st, Bucket: bucket, Auth: f.auth, Fetch: fetch,
 		Edit:    &editing.Service{Store: st, Pub: &publishing.Publisher{Bucket: bucket, Store: st}, Purge: purges},
+		Resume:  &resume.Service{Store: storetest.NewResume(storetest.ResumeSeed()), Purge: purges},
 		BaseURL: base, SiteURL: "https://site.example", Loc: loc,
 	})
 	f.srv.Config.Handler = s.Handler()
@@ -299,7 +301,7 @@ func TestWritingAPost(t *testing.T) {
 	for _, tool := range tools.Tools {
 		names = append(names, tool.Name)
 	}
-	if got := strings.Join(names, ","); !strings.Contains(got, "save_post") || len(names) != 9 || strings.Contains(got, "delete") {
+	if got := strings.Join(names, ","); !strings.Contains(got, "save_post") || len(names) != 14 || strings.Contains(got, "delete") {
 		t.Errorf("tools = %s", got)
 	}
 

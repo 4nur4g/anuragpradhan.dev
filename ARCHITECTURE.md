@@ -479,6 +479,13 @@ directly; nothing goes through `web`.
 | `publish_post`, `unpublish_post` | Change the status; publishing defaults the date to today in `SITE_TIMEZONE` |
 | `add_image_from_url` | Copy an image from a public https URL (`internal/safefetch` refuses private addresses) |
 | `request_image_upload`, `get_image_upload` | A one-time link (10 minutes) where the user uploads an image from their device, by browser or `curl -F file=@…` |
+| `get_resume` | The resume draft with its revision and the live version number; with `version`, a published version |
+| `update_resume` | Replace the draft with a whole resume; checked against the schema; readers see nothing yet |
+| `publish_resume` | Publish the draft: purges the edge and prints `resume.pdf` |
+| `list_resume_versions`, `restore_resume_version` | Every published version with its PDF's status; restoring publishes an old one again as the newest |
+
+The resume tools go through `internal/resume`, as `/admin/resume` does, so both check, lock,
+publish and print identically, and `edited_via`/`published_via` record `mcp`.
 
 There is no delete. Every change needs the revision last read, as in the editor.
 
