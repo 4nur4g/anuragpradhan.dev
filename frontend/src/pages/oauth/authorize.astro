@@ -19,7 +19,10 @@ if (!adminEnabled) return Astro.rewrite("/404");
 // password, or trick a click on "allow".
 Astro.response.headers.set("X-Frame-Options", "DENY");
 Astro.response.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
-Astro.response.headers.set("Referrer-Policy", "no-referrer");
+// same-origin, not no-referrer: under no-referrer the browser sends
+// "Origin: null" with the form's own POST, and Astro's origin check rejects
+// it as cross-site. same-origin still sends nothing to the app on redirect.
+Astro.response.headers.set("Referrer-Policy", "same-origin");
 
 const back = (location: string) => new Response(null, { status: 303, headers: { Location: location } });
 
