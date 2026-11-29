@@ -321,6 +321,15 @@ first (or pass `--force`).
 hashes to the same keys, so nothing is uploaded twice. If `posts/images/diagram.png` already
 belongs to another post, the pulled image keeps its hashed name instead.
 
+### Share cards
+
+Every save also draws the post's 1200×630 share card (`internal/og`: title and footer, no
+description; see `frontend/design/DESIGN.md` §6) and uploads it content-hashed beside the images,
+as `og_key`. Changing the card's design doesn't touch posts already saved; `--redraw-cards`
+redraws every post's card from its stored row, points `og_key` at it without bumping the
+revision, and purges cached pages. Pages that aren't posts use `frontend/src/assets/og-default.png`,
+drawn by `cmd/ogdefault` and imported, so its URL is hashed too.
+
 ### Dates and time zones
 
 `published_at: 2026-10-06` is a date on **your** calendar. It's stored as midnight UTC, so it

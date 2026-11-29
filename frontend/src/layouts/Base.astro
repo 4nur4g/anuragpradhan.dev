@@ -2,6 +2,7 @@
 import { Font } from "astro:assets";
 import { CF_BEACON_TOKEN, SITE_URL } from "astro:env/server";
 import { ClientRouter } from "astro:transitions";
+import ogDefault from "../assets/og-default.png";
 import AdminStyles from "../components/AdminStyles.astro";
 import { cacheAtEdge, PAGE } from "../lib/cache";
 import "../styles/global.css";
@@ -12,7 +13,8 @@ interface Props {
   description?: string;
   /** Set on post pages for OpenGraph article metadata. */
   article?: { publishedAt: string; tags: string[] };
-  /** Share card, 1200×630. Posts pass their own; everything else gets the site card. */
+  /** Share card, 1200×630. Posts pass their own; everything else gets the
+   *  site card (backend/cmd/ogdefault), whose URL changes with its content. */
   image?: string;
   /** schema.org data for search engines (Person, BlogPosting). */
   jsonLd?: Record<string, unknown>;
@@ -40,7 +42,7 @@ const admin = Astro.locals.admin;
 
 const fullTitle = title ? `${title} — ${SITE_NAME}` : SITE_NAME;
 const canonical = new URL(Astro.url.pathname, SITE_URL).href;
-const ogImage = new URL(image || "/og-default.png", SITE_URL).href;
+const ogImage = new URL(image || ogDefault.src, SITE_URL).href;
 const path = Astro.url.pathname;
 const current = (href: string) => (href === "/" ? path === "/" : path.startsWith(href)) ? "page" : undefined;
 

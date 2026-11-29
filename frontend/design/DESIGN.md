@@ -206,11 +206,17 @@ additionally emit OpenGraph (`og:type=article`, title, description, published ti
 `twitter:card` tags.
 
 Every page has a 1200×630 share card (`og:image`, `twitter:card=summary_large_image`).
-Posts use their own, drawn by the publisher in Go (`backend/internal/og`): the mono wordmark
-and header hairline on white, the title in Funnel Display 64px (max 3 lines), the description
-or date in Inter beneath. It's uploaded content-hashed beside the post's images and returned by
-the API as `og_image`. Other pages use `public/og-default.png`, written by
-`go run ./cmd/ogdefault ../frontend/public/og-default.png`. `apple-touch-icon.png` (180px)
+Chat apps show the card at about half size with the page's title, description and domain
+printed beneath it, so the card carries only what reads at that size and isn't repeated there.
+Drawn in Go (`backend/internal/og`) on the dark-theme `--bg`: the favicon's `a.` tile top left,
+the title in Funnel Display at the largest of 112/96/80/68px it fits (2 lines at 112 and 96, 3 below,
+then "…"), and for posts a footer with the date and reading time in Inter 36px, `--fg-muted`.
+The description stays off the card. Posts' cards are uploaded content-hashed beside their
+images and returned by the API as `og_image`; after changing `internal/og`, redraw them with
+`go run ./cmd/publish --env production --redraw-cards`. Other pages use
+`src/assets/og-default.png` (just the name), written by
+`go run ./cmd/ogdefault ../frontend/src/assets/og-default.png`; it's imported, so its URL
+carries a content hash and apps that cache cards by URL fetch the new one. `apple-touch-icon.png` (180px)
 covers iOS, which ignores SVG favicons. **This is the reason the site server-renders** — a client-rendered SPA
 cannot produce correct per-post tags for crawlers and link unfurlers.
 

@@ -228,3 +228,17 @@ func (s *Store) Save(ctx context.Context, p Post, expected int) (int, error) {
 	}
 	return rev, nil
 }
+
+// SetOGKey points a post at a redrawn share card. It leaves the revision
+// alone: the post itself hasn't changed, so an editor open on it can still
+// save.
+func (s *Store) SetOGKey(ctx context.Context, slug, key string) error {
+	tag, err := s.pool.Exec(ctx, `UPDATE posts SET og_key = $2 WHERE slug = $1`, slug, key)
+	if err != nil {
+		return fmt.Errorf("set og key %s: %w", slug, err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}

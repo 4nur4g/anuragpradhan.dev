@@ -83,11 +83,10 @@ func (p *Publisher) Save(ctx context.Context, d Draft, expected int, via string)
 		return 0, err
 	}
 
-	card, err := og.Render(og.Card{Title: d.Meta.Title, Subtitle: subtitle(d.Meta)})
+	ogImage, err := CardImage(d.Meta, ReadingTime(d.Body))
 	if err != nil {
-		return 0, fmt.Errorf("og card: %w", err)
+		return 0, err
 	}
-	ogImage := Image{Key: render.ImageKey(d.Meta.Slug, HashedName("og.png", card)), ContentType: "image/png", Data: card}
 
 	for _, img := range append(d.Images, ogImage) {
 		if err := p.Bucket.Put(ctx, img.Key, img.ContentType, img.Data); err != nil {
@@ -210,15 +209,25 @@ func ReadingTime(body []byte) int {
 	return max(1, int(math.Ceil(float64(len(bytes.Fields(body)))/200)))
 }
 
-// subtitle is the share card's second line: the description, else the date.
-func subtitle(m frontmatter.Meta) string {
-	if m.Description != "" {
-		return m.Description
+// CardImage draws a post's share card, named after its content.
+func CardImage(m frontmatter.Meta, minutes int) (Image, error) {
+	card, err := og.Render(Card(m, minutes))
+	if err != nil {
+		return Image{}, fmt.Errorf("og card: %w", err)
 	}
+	return Image{Key: render.ImageKey(m.Slug, HashedName("og.png", card)), ContentType: "image/png", Data: card}, nil
+}
+
+// Card is a post's share card: its title, then its date and reading time.
+// The description stays off it, since apps print that under the card.
+// Dates are stored as if UTC (see store.Store), so that's how one is read:
+// a card drawn here and one drawn by a machine in another zone match.
+func Card(m frontmatter.Meta, minutes int) og.Card {
+	footer := fmt.Sprintf("%d min read", minutes)
 	if m.PublishedAt != nil {
-		return m.PublishedAt.Format("Jan 2, 2006")
+		footer = m.PublishedAt.UTC().Format("Jan 2, 2006") + " · " + footer
 	}
-	return ""
+	return og.Card{Title: m.Title, Footer: footer}
 }
 
 // MaxImageBytes caps one uploaded image.

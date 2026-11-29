@@ -76,6 +76,21 @@ func draft(body string) Draft {
 	return Draft{Meta: frontmatter.Meta{Slug: "my-post", Title: "T", Status: "draft"}, Body: []byte(body)}
 }
 
+func TestCardFooter(t *testing.T) {
+	day := time.Date(2026, 10, 6, 0, 0, 0, 0, time.UTC)
+	if got := Card(frontmatter.Meta{Title: "T", PublishedAt: &day}, 4).Footer; got != "Oct 6, 2026 · 4 min read" {
+		t.Errorf("dated footer = %q", got)
+	}
+	// The same instant read from the database on a machine west of UTC.
+	west := day.In(time.FixedZone("west", -8*3600))
+	if got := Card(frontmatter.Meta{Title: "T", PublishedAt: &west}, 4).Footer; got != "Oct 6, 2026 · 4 min read" {
+		t.Errorf("footer in another zone = %q", got)
+	}
+	if got := Card(frontmatter.Meta{Title: "T"}, 1).Footer; got != "1 min read" {
+		t.Errorf("undated footer = %q", got)
+	}
+}
+
 func TestSaveWritesBodyCardAndRow(t *testing.T) {
 	pub, b, s := setup()
 	rev, err := pub.Save(context.Background(), draft("Hello world.\n"), 0, "web")

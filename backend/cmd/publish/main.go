@@ -6,12 +6,14 @@
 //	go run ./cmd/publish --env production --purge-only
 //
 //	go run ./cmd/publish --env production --pull my-post
+//	go run ./cmd/publish --env production --redraw-cards
 //
 // Each file is an independent upsert: posts not named are never touched,
 // and nothing is ever deleted. A post last saved in the browser is only
 // overwritten by a file pulled after that save (or with --force). A production publish then purges Cloudflare's
 // cached pages, so the change shows at once; --purge-only does just that,
-// for after a deploy.
+// for after a deploy. --redraw-cards redraws every post's share card, for
+// after internal/og changes.
 package main
 
 import (
@@ -50,10 +52,12 @@ func main() {
 	force := flag.Bool("force", false, "overwrite posts edited in the browser since this file was pulled")
 	pull := flag.String("pull", "", "write the stored version of this `slug` back to a file")
 	outDir := flag.String("out", "../posts", "directory --pull writes into")
+	redraw := flag.Bool("redraw-cards", false, "redraw every post's share card (after changing internal/og)")
 	flag.Usage = func() {
 		fmt.Fprintln(os.Stderr, "usage: publish [--env staging|production] [--dry-run] [--force] post.md [post.md ...]")
 		fmt.Fprintln(os.Stderr, "       publish --env production --pull my-post")
 		fmt.Fprintln(os.Stderr, "       publish --env production --purge-only")
+		fmt.Fprintln(os.Stderr, "       publish --env production [--dry-run] --redraw-cards")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -65,6 +69,12 @@ func main() {
 			err = errors.New("--pull takes a slug and no post files, --dry-run or --purge-only")
 		} else {
 			err = runPull(*env, *pull, *outDir, *force)
+		}
+	case *redraw:
+		if *purgeOnly || *force || flag.NArg() > 0 {
+			err = errors.New("--redraw-cards takes no post files, --force or --purge-only")
+		} else {
+			err = runRedrawCards(*env, *dryRun)
 		}
 	case *purgeOnly:
 		err = runPurgeOnly(*env, *dryRun, flag.Args())
@@ -205,6 +215,76 @@ func runPurgeOnly(env string, dryRun bool, paths []string) error {
 	}
 	fmt.Printf("purged    cached pages (tag %q) → %s\n", purge.HTML, env)
 	return nil
+}
+
+// runRedrawCards redraws every post's share card from what's stored, and
+// points the post at it. Posts whose card comes out the same are skipped.
+// Revisions are left alone, so an editor open on a post can still save it.
+func runRedrawCards(env string, dryRun bool) error {
+	files, ok := envFiles[env]
+	if !ok {
+		return fmt.Errorf("unknown --env %q (want staging or production)", env)
+	}
+	if err := config.LoadEnvFiles(true, files...); err != nil {
+		return err
+	}
+	cfg, err := config.FromEnv()
+	if err != nil {
+		return fmt.Errorf("%w (looked in %s)", err, strings.Join(files, ", "))
+	}
+	ctx := context.Background()
+	db, err := store.Connect(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	if !dryRun { // a dry run writes nothing, schema included
+		if err := db.Migrate(); err != nil {
+			return err
+		}
+	}
+	posts, err := db.ListAll(ctx)
+	if err != nil {
+		return err
+	}
+
+	bucket := storage.New(cfg.R2)
+	redrawn := 0
+	var failed error
+	for _, p := range posts {
+		meta := frontmatter.Meta{Slug: p.Slug, Title: p.Title, PublishedAt: p.PublishedAt}
+		img, err := publishing.CardImage(meta, p.ReadingTime)
+		if err == nil && img.Key == p.OGKey {
+			continue
+		}
+		if err == nil && dryRun {
+			fmt.Printf("[dry-run] redraw    %-40s → %s\n", p.Slug, img.Key)
+			continue
+		}
+		if err == nil {
+			err = bucket.Put(ctx, img.Key, img.ContentType, img.Data)
+		}
+		if err == nil {
+			err = db.SetOGKey(ctx, p.Slug, img.Key)
+		}
+		if err != nil {
+			failed = fmt.Errorf("%s: %w", p.Slug, err)
+			break
+		}
+		redrawn++
+		fmt.Printf("redrew    %-40s → %s\n", p.Slug, img.Key)
+	}
+	if !dryRun {
+		fmt.Printf("%d of %d card(s) redrawn → %s\n", redrawn, len(posts), env)
+	}
+
+	// Purge even after a failure part-way: the cards before it are live.
+	if redrawn > 0 {
+		if err := purgePages(ctx, env); err != nil {
+			return errors.Join(failed, err)
+		}
+	}
+	return failed
 }
 
 type post struct {
