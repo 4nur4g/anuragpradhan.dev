@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"strings"
 
+	"anuragpradhan.dev/backend/internal/drawqueue"
 	"anuragpradhan.dev/backend/internal/publishing"
 	"anuragpradhan.dev/backend/internal/purge"
 	"anuragpradhan.dev/backend/internal/store"
@@ -19,6 +20,7 @@ import (
 type Store interface {
 	ListAll(ctx context.Context) ([]store.Post, error)
 	GetAny(ctx context.Context, slug string) (store.Post, error)
+	ForgetDiagramJob(ctx context.Context, slug string) error
 }
 
 // Purger clears cached pages; *purge.Client is one.
@@ -31,9 +33,9 @@ type Service struct {
 	Store Store
 	Pub   *publishing.Publisher
 	Purge Purger // nil: nothing caches this environment
-	// Draw draws diagrams for saves with no editor open (MCP). Nil: they
+	// Queue draws diagrams for saves with no editor open (MCP). Nil: they
 	// stay code blocks until the post is opened in the editor.
-	Draw *publishing.Drawing
+	Queue *drawqueue.Queue
 }
 
 // Saved is the outcome of a save that went through.
@@ -62,6 +64,13 @@ func (s *Service) Save(ctx context.Context, d publishing.Draft, expected int, vi
 		return Saved{}, err
 	}
 	out := Saved{Revision: rev}
+	if via == "web" {
+		// The editor draws its own diagrams (and shows why one didn't), so
+		// whatever an MCP save queued or failed at is its business now.
+		if err := s.Store.ForgetDiagramJob(ctx, d.Meta.Slug); err != nil {
+			slog.Error("forget diagram job", "slug", d.Meta.Slug, "err", err)
+		}
+	}
 	if s.Purge != nil && public {
 		if err := s.Purge.Tags(ctx, purge.HTML); err != nil {
 			// Saved all the same; readers see it within the edge TTL.
@@ -72,41 +81,54 @@ func (s *Service) Save(ctx context.Context, d publishing.Draft, expected int, vi
 	return out, nil
 }
 
-// DrawDiagrams draws and stores the diagrams in a saved post's body that
-// have no drawing yet, and purges the post's pages if readers can see it.
-// It never fails: what it returns is a warning for whoever saved, "" if
-// every diagram is drawn.
+// DrawDiagrams sees to the diagrams in a saved post's body that have no
+// drawing yet: drawn now if the browser is free, queued if it isn't. It
+// never fails a save: what it returns is a warning for whoever saved, ""
+// if every diagram is drawn.
 func (s *Service) DrawDiagrams(ctx context.Context, slug string, body []byte) string {
-	if s.Draw == nil {
+	if s.Queue == nil {
 		missing, err := s.Pub.MissingDiagrams(ctx, slug, body)
 		if err != nil || len(missing) == 0 {
 			return ""
 		}
-		return fmt.Sprintf("%s without a drawing: %s until the post is opened in the site's editor, which draws %s.",
-			count(len(missing), "diagram"), them(len(missing), "it shows", "they show"), them(len(missing), "it", "them"))
+		return noBrowser(len(missing))
 	}
-	d, err := s.Draw.Draw(ctx, slug, body)
+	o, err := s.Queue.Submit(ctx, slug, body)
 	if err != nil {
-		slog.Error("draw diagrams", "slug", slug, "err", err)
-		return fmt.Sprintf("%s not drawn (%v): %s as code until the post is saved again or opened in the site's editor.",
-			count(d.Missing, "diagram"), err, them(d.Missing, "it shows", "they show"))
+		slog.Error("queue diagrams", "slug", slug, "err", err)
+		return fmt.Sprintf("%s not drawn (the queue failed: %v): %s as code until the post is saved again or opened in the site's editor.",
+			count(o.Missing, "diagram"), err, them(o.Missing, "it shows", "they show"))
 	}
-	if d.Drawn > 0 {
-		slog.Info("diagrams drawn", "slug", slug, "drawn", d.Drawn, "failed", len(d.Failed))
-		if s.Purge != nil {
-			if p, err := s.Store.GetAny(ctx, slug); err == nil && p.Status == "published" {
-				if err := s.Purge.Tags(ctx, purge.HTML); err != nil {
-					slog.Error("purge after drawing", "slug", slug, "err", err)
-				}
-			}
+	switch {
+	case o.NoBrowser:
+		return noBrowser(o.Missing)
+	case o.GaveUp:
+		return fmt.Sprintf("%s not drawn (%s): %s as code until the post is saved again or opened in the site's editor.",
+			count(o.Missing, "diagram"), o.Reason, them(o.Missing, "it shows", "they show"))
+	case o.Queued:
+		why := "the browser that draws them is busy"
+		if o.Reason != "" {
+			why = "the first try failed (" + o.Reason + ") and will be repeated"
 		}
+		return fmt.Sprintf("%s queued for drawing: %s. Nothing more to do: %s as code until drawn, usually within a minute, and get_post shows when %s done or if one doesn't parse.",
+			count(o.Missing, "diagram"), why, them(o.Missing, "it shows", "they show"), them(o.Missing, "it's", "they're"))
 	}
-	if len(d.Failed) == 0 {
+	return FailuresText(o.Failed)
+}
+
+func noBrowser(n int) string {
+	return fmt.Sprintf("%s without a drawing: %s as code until the post is opened in the site's editor, which draws %s.",
+		count(n, "diagram"), them(n, "it shows", "they show"), them(n, "it", "them"))
+}
+
+// FailuresText says which diagrams didn't draw and why; "" for none.
+func FailuresText(failed []publishing.DiagramFailure) string {
+	if len(failed) == 0 {
 		return ""
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s not drawn, so %s as code:", count(len(d.Failed), "diagram"), them(len(d.Failed), "it shows", "they show"))
-	for _, f := range d.Failed {
+	fmt.Fprintf(&b, "%s not drawn, so %s as code:", count(len(failed), "diagram"), them(len(failed), "it shows", "they show"))
+	for _, f := range failed {
 		fmt.Fprintf(&b, "\n- %q: %s", f.Brief(), f.Error)
 	}
 	return b.String()

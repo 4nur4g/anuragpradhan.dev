@@ -5,10 +5,14 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
+	"anuragpradhan.dev/backend/internal/browser"
+	"anuragpradhan.dev/backend/internal/drawqueue"
 	"anuragpradhan.dev/backend/internal/editing"
+	"anuragpradhan.dev/backend/internal/frontmatter"
 	"anuragpradhan.dev/backend/internal/publishing"
 )
 
@@ -41,13 +45,21 @@ func (b *fakeBrowser) Content(ctx context.Context, _, _ string) (string, error) 
 	return `<div id="diagrams-done" data-diagrams="` + base64.StdEncoding.EncodeToString(j) + `"></div>`, nil
 }
 
+// withBrowser gives the fixture's saves a queue that draws with b.
+func withBrowser(b **fakeBrowser, body *string) func(*editing.Service) {
+	return func(e *editing.Service) {
+		*b = &fakeBrowser{pub: e.Pub, body: body}
+		e.Queue = &drawqueue.Queue{
+			Store: e.Store.(drawqueue.Store), Bucket: e.Pub.Bucket.(drawqueue.Bucket), Pub: e.Pub, Purge: e.Purge,
+			Draw: &publishing.Drawing{Pub: e.Pub, Browser: *b, SiteURL: "https://site.example", Secret: "s"},
+		}
+	}
+}
+
 func TestSavingDrawsDiagrams(t *testing.T) {
 	var body string
 	var b *fakeBrowser
-	f := setup(t, func(e *editing.Service) {
-		b = &fakeBrowser{pub: e.Pub, body: &body}
-		e.Draw = &publishing.Drawing{Pub: e.Pub, Browser: b, SiteURL: "https://site.example", Secret: "s"}
-	})
+	f := setup(t, withBrowser(&b, &body))
 	cs := f.connect(t)
 
 	body = "Intro.\n\n```mermaid The flow\nflowchart LR\n  A --> B\n```\n"
@@ -76,12 +88,47 @@ func TestSavingDrawsDiagrams(t *testing.T) {
 		t.Errorf("purges = %d, want %d (publish, save, drawing)", f.purges.n-before, 3)
 	}
 
-	// The browser failing doesn't fail the save.
-	b.err = errors.New("cloudflare browser: 429 Too Many Requests: Rate limit exceeded")
-	body += "\n```mermaid\nflowchart LR\n  E --> F\n```\n"
+	// The diagram that doesn't parse is on the post until it's fixed.
+	d, _ := post(mustCall(t, cs, "get_post", map[string]any{"slug": "with-diagrams"}))["diagrams"].(map[string]any)
+	if d["status"] != "errors" || !strings.Contains(fmt.Sprint(d["not_drawn"]), "oops") {
+		t.Errorf("get_post diagrams = %v", d)
+	}
+	listed := mustCall(t, cs, "list_posts", nil)["posts"].([]any)[0].(map[string]any)
+	if s, _ := listed["diagrams"].(map[string]any); s["status"] != "errors" {
+		t.Errorf("list_posts diagrams = %v", listed["diagrams"])
+	}
+	body = strings.Replace(body, "oops -->", "E --> F", 1)
 	out = mustCall(t, cs, "save_post", map[string]any{"slug": "with-diagrams", "revision": 4, "markdown": body})
-	if w, _ := out["warning"].(string); !strings.Contains(w, "2 diagrams not drawn") || !strings.Contains(w, "Rate limit") || post(out)["revision"] != 5.0 {
-		t.Errorf("browser down: %v", out)
+	if post(mustCall(t, cs, "get_post", map[string]any{"slug": "with-diagrams"}))["diagrams"] != nil || out["warning"] != nil {
+		t.Errorf("after the fix: warning %v", out["warning"])
+	}
+}
+
+func TestABusyBrowserDoesntFailTheSave(t *testing.T) {
+	var body string
+	var b *fakeBrowser
+	f := setup(t, withBrowser(&b, &body))
+	cs := f.connect(t)
+
+	// Rate-limited: the save goes through, and says the diagram is queued.
+	b.err = &browser.BusyError{Err: errors.New("cloudflare browser: 429 Too Many Requests: Rate limit exceeded")}
+	body = "```mermaid\nflowchart LR\n  A --> B\n```\n"
+	out := mustCall(t, cs, "save_post", map[string]any{"slug": "with-diagrams", "revision": 0, "title": "D", "markdown": body})
+	if w, _ := out["warning"].(string); !strings.Contains(w, "1 diagram queued") || !strings.Contains(w, "busy") || post(out)["revision"] != 1.0 {
+		t.Errorf("busy browser: %v", out)
+	}
+	d, _ := post(mustCall(t, cs, "get_post", map[string]any{"slug": "with-diagrams"}))["diagrams"].(map[string]any)
+	if d["status"] != "drawing" {
+		t.Errorf("get_post diagrams = %v", d)
+	}
+
+	// A save from the site's editor takes the job over: the editor draws.
+	if _, err := f.edit.Save(context.Background(), publishing.Draft{
+		Meta: frontmatter.Meta{Slug: "with-diagrams", Title: "D", Status: "draft"}, Body: []byte(body)}, 1, "web"); err != nil {
+		t.Fatal(err)
+	}
+	if post(mustCall(t, cs, "get_post", map[string]any{"slug": "with-diagrams"}))["diagrams"] != nil {
+		t.Error("the job outlived a save from the editor")
 	}
 }
 

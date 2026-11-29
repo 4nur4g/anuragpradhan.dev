@@ -26,7 +26,7 @@ save_post and edit_post keep a post's status. Saving a published post updates th
 
 Images: add_image_from_url copies an image from a public https URL. For an image the user has on their own device, call request_image_upload and give them the link, then call get_image_upload once they say it's done. Both give a markdown snippet to put in the post.
 
-Diagrams: a fenced code block with the language mermaid is drawn as a diagram, in the site's colours, light and dark. Text after "mermaid" on the opening fence is the caption, e.g. ` + "```mermaid How a patch is applied" + `. Saving draws new or changed diagrams; one that doesn't parse stays a code block, and the save's warning gives mermaid's error. Hand-drawn diagrams are Excalidraw SVG exports with "Embed scene" on, uploaded like any image; they're inverted for dark mode, so export them on a transparent background.`
+Diagrams: a fenced code block with the language mermaid is drawn as a diagram, in the site's colours, light and dark. Text after "mermaid" on the opening fence is the caption, e.g. ` + "```mermaid How a patch is applied" + `. Saving draws new or changed diagrams; one that doesn't parse stays a code block, and the save's warning gives mermaid's error. If the warning says diagrams are queued, they're drawn in the background: don't save again for that; get_post shows a diagrams field until they're done, with mermaid's error for any that don't parse. Hand-drawn diagrams are Excalidraw SVG exports with "Embed scene" on, uploaded like any image; they're inverted for dark mode, so export them on a transparent background.`
 
 // addTools registers the blog's tools on srv.
 func (s *Server) addTools(srv *mcp.Server) {
@@ -72,6 +72,37 @@ type postInfo struct {
 	EditedVia   string   `json:"edited_via" jsonschema:"what saved it last: cli, web (the site's editor) or mcp"`
 	UpdatedAt   string   `json:"updated_at"`
 	URL         string   `json:"url,omitempty" jsonschema:"where it is on the site; drafts show only to the signed-in admin"`
+	// Diagrams is set by get_post and list_posts, only when not every
+	// mermaid diagram in the post is drawn.
+	Diagrams *diagramsInfo `json:"diagrams,omitempty" jsonschema:"only when some mermaid diagrams aren't drawn"`
+}
+
+type diagramsInfo struct {
+	Status   string     `json:"status" jsonschema:"drawing: queued, nothing to do but wait. errors: the diagrams in not_drawn don't parse and show as code; fix them. failed: the browser kept failing (error says why); saving the post again retries"`
+	Error    string     `json:"error,omitempty"`
+	NotDrawn []notDrawn `json:"not_drawn,omitempty"`
+}
+
+type notDrawn struct {
+	Diagram string `json:"diagram" jsonschema:"how the diagram's source starts"`
+	Error   string `json:"error"`
+}
+
+// diagrams describes a post's draw job for Claude; nil for no job.
+func diagrams(j store.DiagramJob, ok bool) *diagramsInfo {
+	switch {
+	case !ok:
+		return nil
+	case j.Pending():
+		return &diagramsInfo{Status: "drawing", Error: j.Error}
+	case j.State == "failed":
+		return &diagramsInfo{Status: "failed", Error: j.Error}
+	}
+	out := &diagramsInfo{Status: "errors"}
+	for _, f := range j.Failures {
+		out.NotDrawn = append(out.NotDrawn, notDrawn{Diagram: publishing.DiagramFailure{Source: f.Source}.Brief(), Error: f.Error})
+	}
+	return out
 }
 
 func (s *Server) info(p store.Post) postInfo {
@@ -139,10 +170,17 @@ func (s *Server) listPosts(ctx context.Context, _ *mcp.CallToolRequest, in listI
 	if err != nil {
 		return nil, listOut{}, err
 	}
+	jobs, err := s.store.DiagramJobs(ctx)
+	if err != nil {
+		return nil, listOut{}, err
+	}
 	out := listOut{Posts: []postInfo{}}
 	for _, p := range posts {
 		if in.Status == "" || p.Status == in.Status {
-			out.Posts = append(out.Posts, s.info(p))
+			info := s.info(p)
+			j, ok := jobs[p.Slug]
+			info.Diagrams = diagrams(j, ok)
+			out.Posts = append(out.Posts, info)
 		}
 	}
 	return nil, out, nil
@@ -158,7 +196,13 @@ func (s *Server) getPost(ctx context.Context, _ *mcp.CallToolRequest, in slugIn)
 	if err != nil {
 		return nil, getOut{}, err
 	}
-	return nil, getOut{Post: s.info(p), Markdown: string(body)}, nil
+	info := s.info(p)
+	j, ok, err := s.store.DiagramJobFor(ctx, p.Slug)
+	if err != nil {
+		return nil, getOut{}, err
+	}
+	info.Diagrams = diagrams(j, ok)
+	return nil, getOut{Post: info, Markdown: string(body)}, nil
 }
 
 // load reads a post's row and markdown.

@@ -89,6 +89,8 @@
   vertical-align: 2px;
 }
 .status-tag[data-status="draft"] { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
+.status-tag[data-status="diagrams-errors"],
+.status-tag[data-status="diagrams-failed"] { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
 .status-tag[data-status="scheduled"] { color: var(--link); border-color: color-mix(in srgb, var(--link) 40%, transparent); }
 
 /* ----------------------------------------------------------------- field */

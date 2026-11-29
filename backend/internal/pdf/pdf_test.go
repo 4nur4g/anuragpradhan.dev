@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 const onePage = "%PDF-1.7\n1 0 obj << /Type /Pages /Kids [2 0 R] >>\n2 0 obj << /Type /Page /Parent 1 0 R >>\n%%EOF"
@@ -76,5 +77,31 @@ func TestCloudflareRejectsNonPDF(t *testing.T) {
 	c.BaseURL = srv.URL
 	if _, err := c.Print(context.Background(), "https://site.test/"); err == nil {
 		t.Error("accepted HTML as a PDF")
+	}
+}
+
+func TestCloudflarePrintWaitsOutARateLimit(t *testing.T) {
+	calls, busyFor := 0, 2
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if calls <= busyFor {
+			w.WriteHeader(http.StatusTooManyRequests)
+			_, _ = io.WriteString(w, `{"success":false,"errors":[{"code":2001,"message":"Rate limit exceeded"}]}`)
+			return
+		}
+		_, _ = io.WriteString(w, onePage)
+	}))
+	defer srv.Close()
+	c := NewCloudflare("acct", "tok")
+	c.BaseURL, c.RetryWait = srv.URL, time.Millisecond
+
+	if out, err := c.Print(context.Background(), "https://site.test/resume"); err != nil || string(out) != onePage || calls != 3 {
+		t.Errorf("print: %q, %v after %d calls", out, err, calls)
+	}
+
+	// Still rate-limited after every try: the error says so.
+	calls, busyFor = 0, 100
+	if _, err := c.Print(context.Background(), "https://site.test/resume"); err == nil || !strings.Contains(err.Error(), "Rate limit exceeded") || calls != printTries {
+		t.Errorf("always busy: %v after %d calls", err, calls)
 	}
 }

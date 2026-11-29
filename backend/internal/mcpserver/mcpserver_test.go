@@ -35,6 +35,7 @@ import (
 // sign-in secrets in storetest.Secrets.
 type memStore struct {
 	*storetest.Secrets
+	*storetest.DiagramQueue
 	mu    sync.Mutex
 	posts map[string]store.Post
 }
@@ -138,13 +139,14 @@ type fixture struct {
 	srv    *httptest.Server
 	st     *memStore
 	purges *countPurges
+	edit   *editing.Service
 	auth   *oauth.Server
 	token  string
 }
 
 func setup(t *testing.T, opts ...func(*editing.Service)) *fixture {
 	t.Helper()
-	st := &memStore{Secrets: storetest.NewSecrets(), posts: map[string]store.Post{}}
+	st := &memStore{Secrets: storetest.NewSecrets(), DiagramQueue: storetest.NewDiagramQueue(), posts: map[string]store.Post{}}
 	bucket := &memBucket{objects: map[string][]byte{}}
 	purges := &countPurges{}
 	fetch := web{
@@ -161,6 +163,7 @@ func setup(t *testing.T, opts ...func(*editing.Service)) *fixture {
 	for _, o := range opts {
 		o(edit)
 	}
+	f.edit = edit
 	s := New(Config{
 		Store: st, Bucket: bucket, Auth: f.auth, Fetch: fetch,
 		Edit:    edit,

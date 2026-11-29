@@ -20,6 +20,7 @@ import (
 	"anuragpradhan.dev/backend/internal/api"
 	"anuragpradhan.dev/backend/internal/browser"
 	"anuragpradhan.dev/backend/internal/config"
+	"anuragpradhan.dev/backend/internal/drawqueue"
 	"anuragpradhan.dev/backend/internal/editing"
 	"anuragpradhan.dev/backend/internal/mcpserver"
 	"anuragpradhan.dev/backend/internal/oauth"
@@ -66,8 +67,9 @@ func printing(cfg config.Config, bucket *storage.Client) *resume.Printing {
 	return nil
 }
 
-// drawing picks how diagrams in posts saved over MCP are drawn: the same
-// browsers as the resume's printer. Nil leaves them for the editor.
+// drawing picks the browser that draws diagrams in posts saved over MCP or
+// with the CLI: the same as the resume's printer. Nil leaves them for the
+// editor.
 func drawing(cfg config.Config, pub *publishing.Publisher) *publishing.Drawing {
 	if cfg.AdminToken == "" || cfg.SiteURL == "" {
 		slog.Info("drawing diagrams off: needs ADMIN_API_TOKEN and SITE_URL")
@@ -131,6 +133,16 @@ func run() error {
 		// the site come up first when both deploy together.
 		time.AfterFunc(30*time.Second, func() { cv.PrintMissing(ctx) })
 	}
+	// Diagrams in posts saved with no editor open are drawn from a queue
+	// in the database, which the publisher CLI adds to as well.
+	queue := &drawqueue.Queue{Store: db, Bucket: bucket, Pub: pub}
+	if cdn != nil {
+		queue.Purge = cdn
+	}
+	if d := drawing(cfg, pub); d != nil {
+		queue.Draw = d
+		go queue.Run(ctx)
+	}
 	if cfg.AdminToken != "" {
 		server.EnableAdmin(cfg.AdminToken, db, pub, cdn)
 		slog.Info("admin routes enabled", "purge", cdn != nil)
@@ -154,7 +166,7 @@ func run() error {
 		loc, _ := time.LoadLocation(cfg.TimeZone) // checked by SetTimeZone above
 		mcp := mcpserver.New(mcpserver.Config{
 			Store: db, Bucket: bucket, Auth: signIn, Fetch: fetch,
-			Edit:    &editing.Service{Store: db, Pub: pub, Purge: cdn, Draw: drawing(cfg, pub)},
+			Edit:    &editing.Service{Store: db, Pub: pub, Purge: cdn, Queue: queue},
 			Resume:  cv,
 			BaseURL: cfg.MCPURL, SiteURL: cfg.SiteURL, Loc: loc,
 		})

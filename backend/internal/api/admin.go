@@ -28,6 +28,8 @@ import (
 type AdminStore interface {
 	ListAll(ctx context.Context) ([]store.Post, error)
 	GetAny(ctx context.Context, slug string) (store.Post, error)
+	DiagramJobs(ctx context.Context) (map[string]store.DiagramJob, error)
+	ForgetDiagramJob(ctx context.Context, slug string) error
 }
 
 // Purger clears cached pages; *purge.Client is one.
@@ -78,6 +80,10 @@ type adminPostJSON struct {
 	Revision  int    `json:"revision"`
 	EditedVia string `json:"edited_via"`
 	Markdown  string `json:"markdown,omitempty"`
+	// Diagrams is set in the list, for a post whose mermaid diagrams aren't
+	// all drawn (internal/drawqueue): "drawing" (queued), "errors" (some
+	// don't parse) or "failed" (the browser kept failing).
+	Diagrams string `json:"diagrams,omitempty"`
 }
 
 func (s *Server) toAdminJSON(p store.Post) adminPostJSON {
@@ -90,9 +96,24 @@ func (s *Server) adminList(c *gin.Context) {
 		internalError(c, "admin: list posts", err)
 		return
 	}
+	jobs, err := s.admin.store.DiagramJobs(c.Request.Context())
+	if err != nil {
+		internalError(c, "admin: list diagram jobs", err)
+		return
+	}
 	out := make([]adminPostJSON, len(posts))
 	for i, p := range posts {
 		out[i] = s.toAdminJSON(p)
+		if j, ok := jobs[p.Slug]; ok {
+			switch {
+			case j.Pending():
+				out[i].Diagrams = "drawing"
+			case j.State == "failed":
+				out[i].Diagrams = "failed"
+			default:
+				out[i].Diagrams = "errors"
+			}
+		}
 	}
 	c.JSON(http.StatusOK, out)
 }

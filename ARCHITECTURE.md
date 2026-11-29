@@ -86,6 +86,7 @@ anuragpradhan/
 │   ├── cmd/api/       main.go — the HTTP API
 │   ├── cmd/publish/   main.go — the publisher CLI
 │   ├── internal/      api, publishing, editing, store (pgx), storage (R2), render (goldmark), frontmatter,
+│   │                  browser + drawqueue (draw diagrams for saves made with no editor open),
 │   │                  mcpserver + oauth + safefetch (the MCP server and its sign-in),
 │   │                  resume (checks and publishes the resume; resume_gen.go is generated)
 │   └── migrations/    0001_init.up.sql, …
@@ -134,6 +135,9 @@ The post *body* is never in Postgres — only the pointer to it.
 `0005` adds the MCP server's sign-in state: `oauth_secrets` (codes, access and refresh tokens,
 image upload links, stored only as SHA-256 hashes) and `oauth_clients` (apps that registered
 themselves). See [MCP server](#mcp-server).
+
+`0007` adds `diagram_jobs`, the queue of posts whose mermaid diagrams a browser still has to
+draw: one row per post, with its state, tries, lease and what didn't draw (§4, Diagrams).
 
 `revision` is an optimistic lock. Every save sends the revision it loaded and the `UPDATE` matches
 on it (`WHERE slug = $1 AND revision = $2`), so of two saves made from the same starting point
@@ -185,7 +189,8 @@ runs past one page, and can print again. In production the printer is
 [Cloudflare Browser Rendering](https://developers.cloudflare.com/browser-rendering/) (REST
 `/pdf?cacheTTL=0`, so a quick second publish isn't handed the first one's PDF, the page's own
 `@page` size); locally it's a headless Chrome. A print takes seconds, inside the free plan's
-10 minutes a day, which diagrams drawn for MCP saves share. At startup the API prints the newest version if it has never been printed, which
+10 minutes a day, which diagrams drawn for MCP saves share, along with its rate limit: a print
+that's refused with a 429 waits and tries again, up to four times. At startup the API prints the newest version if it has never been printed, which
 is how version 1 gets its PDF after migration `0006`. Until a first print succeeds, `/resume.pdf`
 redirects to `public/resume-fallback.pdf`, the last PDF printed by hand. `?print=` responses are never cached.
 
@@ -375,20 +380,30 @@ in. A block with no drawing stays a code block, so a page never breaks for want 
 
 - **When diagrams get drawn.** After each save in the editor, and when a post is opened in it,
   the editor asks the API which blocks have no drawing, then draws and stores those.
-- **Saves with no editor open** (MCP, the CLI). After the save, the API sends a browser to the
-  site's `/draw-diagrams?token=<slug>.<expiry>.<hmac>` (`publishing.Drawing`, through
+- **Saves with no editor open** (MCP, the CLI). The API sends a browser to the site's
+  `/draw-diagrams?token=<slug>.<expiry>.<hmac>` (`publishing.Drawing`, through
   `internal/browser`): Cloudflare Browser Rendering's REST `/content` in production, the same
   service and key as the resume's printer, or a local Chrome's `--dump-dom`. The site checks the
   token (an HMAC under `ADMIN_API_TOKEN`, good for five minutes), asks the API which of the post's
   blocks have no drawing, and draws them with the editor's own code. It leaves the results on
   `#diagrams-done` as base64 JSON; the API waits for that element, reads them, and stores each
-  through the same check as the editor's. One page load per save, however many diagrams, and
-  none when every diagram already has a drawing. The page is never cached. A diagram that
-  doesn't parse, or a browser that fails, never fails the save: the MCP tool's `warning` says
-  which diagram and why. Between a save to a live post and its drawing (about a second locally),
-  a changed diagram shows as code. The CLI draws only when `SITE_URL` and `ADMIN_API_TOKEN` are
-  in its environment, which `backend/.env.r2.production` doesn't have; otherwise it says which
-  diagrams are left for the editor.
+  through the same check as the editor's. One page load per post, however many diagrams, and
+  none when every diagram already has a drawing. The page is never cached.
+- **The draw queue** (`internal/drawqueue`, table `diagram_jobs`). Cloudflare's free plan loads
+  about one page every ten seconds, and several saves at once used to be refused. So a save
+  queues its post, one row per post, and then draws it itself if the browser is free; if not, it
+  answers at once that the diagrams are queued, and a worker in the API draws them. The queue is
+  in Postgres, so it survives a deploy and holds with more than one API instance: a job is
+  claimed under an advisory lock, one at a time across instances, on a lease that returns it if
+  the instance dies. A browser that says it's rate-limited (429) is left alone for as long as it
+  asks, or ten seconds, and that try isn't counted. Any other failure is retried after 10 s,
+  30 s, 2 min and 5 min, then given up on, with the error kept. A post saved again while it
+  draws keeps its place for the newer save. Diagrams that don't parse stay on the row with
+  mermaid's error, until the post is next saved. Nothing here fails a save: the MCP tool's
+  `warning` says what was queued or what didn't draw, `get_post` and `list_posts` carry a
+  `diagrams` field while anything is undrawn, and the admin post list marks those posts. A save
+  from the editor drops the post's job, since the editor draws from there. The CLI only queues:
+  the API has the browser. Until a queued diagram is drawn, it shows as code.
 - **Preview.** The preview draws any block that has no stored drawing yet in place. A diagram
   that doesn't parse shows mermaid's error above its code, there and in a toast after saving.
 - **Checking drawings.** A drawing arrives from a browser and goes into the page past goldmark's
@@ -560,9 +575,11 @@ publish and print identically, and `edited_via`/`published_via` record `mcp`.
 
 There is no delete. Every change needs the revision last read, as in the editor.
 
-Every tool that saves a post also draws its new mermaid diagrams before answering (§4,
-Diagrams), and puts any that didn't draw, with mermaid's error, in the result's `warning`. The
-server's instructions tell Claude the diagram syntax and how to export Excalidraw drawings.
+Every tool that saves a post also sees to its new mermaid diagrams (§4, Diagrams): drawn before
+answering if the browser is free, queued if not. The result's `warning` says which, with
+mermaid's error for any that didn't parse; `get_post` and `list_posts` show a `diagrams` field
+until every diagram is drawn. The server's instructions tell Claude the diagram syntax and how
+to export Excalidraw drawings.
 
 **Sign-in** is standard MCP authorization: OAuth 2.1 with PKCE (S256), the MCP server as the
 resource server, discovery through `/.well-known/oauth-protected-resource/mcp` and

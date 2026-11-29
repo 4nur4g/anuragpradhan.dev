@@ -16,6 +16,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"time"
 
 	"anuragpradhan.dev/backend/internal/pdf"
@@ -24,6 +26,28 @@ import (
 // Loader returns a page's HTML once the element matching done is in it.
 type Loader interface {
 	Content(ctx context.Context, url, done string) (string, error)
+}
+
+// BusyError is a browser that can't take the page right now: rate-limited,
+// or at its limit of pages. The page wasn't loaded; trying again later is
+// expected to work.
+type BusyError struct {
+	// After is how long the browser asked us to wait; 0 if it didn't say.
+	After time.Duration
+	Err   error
+}
+
+func (e *BusyError) Error() string { return e.Err.Error() }
+func (e *BusyError) Unwrap() error { return e.Err }
+
+// retryAfter reads a Retry-After header given in seconds; 0 if there's
+// none, or it's a date or nonsense.
+func retryAfter(h http.Header) time.Duration {
+	n, err := strconv.Atoi(strings.TrimSpace(h.Get("Retry-After")))
+	if err != nil || n <= 0 || n > 3600 {
+		return 0
+	}
+	return time.Duration(n) * time.Second
 }
 
 // MaxBytes caps the HTML a page may come back as.
@@ -73,6 +97,10 @@ func (c *Cloudflare) Content(ctx context.Context, url, done string) (string, err
 	out, err := io.ReadAll(io.LimitReader(res.Body, 2*MaxBytes+1))
 	if err != nil {
 		return "", fmt.Errorf("cloudflare browser: %w", err)
+	}
+	if res.StatusCode == http.StatusTooManyRequests {
+		// The free plan allows about one request every ten seconds.
+		return "", &BusyError{After: retryAfter(res.Header), Err: fmt.Errorf("cloudflare browser: %s: %s", res.Status, pdf.CloudflareError(out))}
 	}
 	if res.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("cloudflare browser: %s: %s", res.Status, pdf.CloudflareError(out))

@@ -3,11 +3,13 @@ package browser
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestCloudflareContent(t *testing.T) {
@@ -27,6 +29,7 @@ func TestCloudflareContent(t *testing.T) {
 			}
 		}
 		if strings.Contains(got["url"].(string), "busy") {
+			w.Header().Set("Retry-After", "7")
 			w.WriteHeader(http.StatusTooManyRequests)
 			_, _ = io.WriteString(w, `{"success":false,"errors":[{"code":2001,"message":"Rate limit exceeded"}]}`)
 			return
@@ -51,7 +54,10 @@ func TestCloudflareContent(t *testing.T) {
 		t.Errorf("waitForSelector = %v", got["waitForSelector"])
 	}
 
-	if _, err := c.Content(context.Background(), "https://site.example/busy", "#x"); err == nil || !strings.Contains(err.Error(), "Rate limit exceeded") {
-		t.Errorf("rate limited: %v", err)
+	// Rate-limited is "busy", with how long Cloudflare said to wait.
+	_, err = c.Content(context.Background(), "https://site.example/busy", "#x")
+	var busy *BusyError
+	if !errors.As(err, &busy) || busy.After != 7*time.Second || !strings.Contains(err.Error(), "Rate limit exceeded") {
+		t.Errorf("rate limited: %v (%+v)", err, busy)
 	}
 }

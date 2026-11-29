@@ -5,6 +5,13 @@ import Base from "../../layouts/Base.astro";
 import { formatDate, listAll, visibility } from "../../lib/api";
 
 const posts = await listAll();
+
+// Diagrams a save over MCP or the CLI left undrawn (the API's draw queue).
+const diagramNotes = {
+  drawing: "Queued for the API's browser. They show as code until drawn.",
+  errors: "Some diagrams don't parse and show as code. Open the post to see why.",
+  failed: "The API's browser kept failing. Open the post to draw them here.",
+};
 ---
 
 <Base title="All posts">
@@ -24,6 +31,11 @@ const posts = await listAll();
               <td>
                 <a href={`/blog/${p.slug}`}>{p.title}</a>
                 <StatusTag status={visibility(p)} />
+                {p.diagrams && (
+                  <span class="status-tag" data-status={`diagrams-${p.diagrams}`} title={diagramNotes[p.diagrams]}>
+                    {p.diagrams === "drawing" ? "drawing diagrams" : "diagrams not drawn"}
+                  </span>
+                )}
               </td>
               <td class="mono">{p.published_at ? formatDate(p.published_at) : "undated"}</td>
               <td class="mono" title={`revision ${p.revision}`}>{formatDate(p.updated_at)} · {p.edited_via}</td>

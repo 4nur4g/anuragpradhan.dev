@@ -36,6 +36,8 @@ import (
 type Store interface {
 	ListAll(ctx context.Context) ([]store.Post, error)
 	GetAny(ctx context.Context, slug string) (store.Post, error)
+	DiagramJobs(ctx context.Context) (map[string]store.DiagramJob, error)
+	DiagramJobFor(ctx context.Context, slug string) (store.DiagramJob, bool, error)
 	PutSecret(ctx context.Context, hash []byte, sec store.Secret) error
 	GetSecret(ctx context.Context, hash []byte, kind string) (store.Secret, error)
 	FinishUpload(ctx context.Context, hash []byte, result string) error

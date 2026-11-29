@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"time"
 )
 
@@ -51,6 +52,8 @@ type Cloudflare struct {
 	// BaseURL is Cloudflare's API root; tests point it at a fake server.
 	BaseURL string
 	HTTP    *http.Client
+	// RetryWait is how long to wait after a 429 that doesn't say.
+	RetryWait time.Duration
 }
 
 // NewCloudflare returns a printer for the real API.
@@ -60,10 +63,35 @@ func NewCloudflare(accountID, token string) *Cloudflare {
 		Token:     token,
 		BaseURL:   "https://api.cloudflare.com/client/v4",
 		HTTP:      &http.Client{Timeout: 90 * time.Second},
+		RetryWait: 10 * time.Second,
 	}
 }
 
+// printTries is how often a print is sent while Cloudflare answers that
+// it's rate-limited: the browser is shared with the diagrams drawn for
+// posts (internal/drawqueue), and the free plan takes about one page every
+// ten seconds.
+const printTries = 4
+
+// Print prints url, waiting and trying again while Cloudflare is
+// rate-limited.
 func (c *Cloudflare) Print(ctx context.Context, url string) ([]byte, error) {
+	for try := 1; ; try++ {
+		out, wait, err := c.print(ctx, url)
+		if wait == 0 || try == printTries {
+			return out, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, err
+		case <-time.After(wait):
+		}
+	}
+}
+
+// print is one request. wait is how long to leave it before another, when
+// the answer was 429; 0 otherwise.
+func (c *Cloudflare) print(ctx context.Context, url string) (pdf []byte, wait time.Duration, err error) {
 	body, _ := json.Marshal(map[string]any{
 		"url": url,
 		// Web fonts must finish loading before the page is printed.
@@ -77,29 +105,36 @@ func (c *Cloudflare) Print(ctx context.Context, url string) ([]byte, error) {
 		// quick second publish would get the first one's PDF.
 		fmt.Sprintf("%s/accounts/%s/browser-rendering/pdf?cacheTTL=0", c.BaseURL, c.AccountID), bytes.NewReader(body))
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	req.Header.Set("Authorization", "Bearer "+c.Token)
 	req.Header.Set("Content-Type", "application/json")
 	res, err := c.HTTP.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("cloudflare print: %w", err)
+		return nil, 0, fmt.Errorf("cloudflare print: %w", err)
 	}
 	defer res.Body.Close()
 	out, err := io.ReadAll(io.LimitReader(res.Body, MaxBytes+1))
 	if err != nil {
-		return nil, fmt.Errorf("cloudflare print: %w", err)
+		return nil, 0, fmt.Errorf("cloudflare print: %w", err)
+	}
+	if res.StatusCode == http.StatusTooManyRequests {
+		wait = c.RetryWait
+		if n, err := strconv.Atoi(res.Header.Get("Retry-After")); err == nil && n > 0 && n <= 60 {
+			wait = time.Duration(n) * time.Second
+		}
+		return nil, wait, fmt.Errorf("cloudflare print: %s: %s", res.Status, CloudflareError(out))
 	}
 	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("cloudflare print: %s: %s", res.Status, CloudflareError(out))
+		return nil, 0, fmt.Errorf("cloudflare print: %s: %s", res.Status, CloudflareError(out))
 	}
 	if len(out) > MaxBytes {
-		return nil, fmt.Errorf("cloudflare print: PDF over %d MB", MaxBytes>>20)
+		return nil, 0, fmt.Errorf("cloudflare print: PDF over %d MB", MaxBytes>>20)
 	}
 	if err := checkPDF(out); err != nil {
-		return nil, fmt.Errorf("cloudflare print: %w", err)
+		return nil, 0, fmt.Errorf("cloudflare print: %w", err)
 	}
-	return out, nil
+	return out, 0, nil
 }
 
 // CloudflareError pulls the message out of a Browser Rendering error body

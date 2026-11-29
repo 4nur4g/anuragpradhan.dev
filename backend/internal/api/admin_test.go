@@ -18,12 +18,16 @@ import (
 	"anuragpradhan.dev/backend/internal/render"
 	"anuragpradhan.dev/backend/internal/storage"
 	"anuragpradhan.dev/backend/internal/store"
+	"anuragpradhan.dev/backend/internal/store/storetest"
 )
 
 const token = "0123456789abcdef0123456789abcdef"
 
 // memStore keeps posts in memory with store.Store's revision rules.
-type memStore struct{ posts map[string]store.Post }
+type memStore struct {
+	posts map[string]store.Post
+	storetest.DiagramQueue
+}
 
 func (m *memStore) Ping(context.Context) error { return nil }
 func (m *memStore) ListPublished(context.Context) ([]store.Post, error) {
@@ -318,5 +322,46 @@ func TestAdminDiagrams(t *testing.T) {
 	}
 	if rec := send(h, http.MethodPut, "/admin/api/posts/p/diagrams", "", strings.NewReader("{}"), "application/json"); rec.Code != http.StatusNotFound {
 		t.Errorf("without the token: %d", rec.Code)
+	}
+}
+
+func TestAdminListMarksUndrawnDiagrams(t *testing.T) {
+	st, _, _, h := adminSetup()
+	ctx := context.Background()
+	for _, slug := range []string{"drawn", "waiting", "broken", "stuck"} {
+		if rec := sendJSON(h, http.MethodPut, "/admin/api/posts/"+slug, map[string]any{"title": slug, "status": "draft", "markdown": "x", "revision": 0}); rec.Code != http.StatusOK {
+			t.Fatalf("save %s: %d %s", slug, rec.Code, rec.Body)
+		}
+	}
+	// As saves over MCP would leave them (internal/drawqueue).
+	for _, slug := range []string{"waiting", "broken", "stuck"} {
+		st.EnqueueDiagrams(ctx, slug)
+	}
+	j, _, _ := st.ClaimDiagramJob(ctx, "broken", 3, time.Minute)
+	st.FinishDiagramJob(ctx, j, []store.DiagramFailure{{Source: "x", Error: "Parse error"}})
+	j, _, _ = st.ClaimDiagramJob(ctx, "stuck", 3, time.Minute)
+	st.FailDiagramJob(ctx, j, "browser down")
+
+	var list []struct{ Slug, Diagrams string }
+	if err := json.Unmarshal(send(h, http.MethodGet, "/admin/api/posts", token, nil, "").Body.Bytes(), &list); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, p := range list {
+		got[p.Slug] = p.Diagrams
+	}
+	want := map[string]string{"drawn": "", "waiting": "drawing", "broken": "errors", "stuck": "failed"}
+	for slug, w := range want {
+		if got[slug] != w {
+			t.Errorf("%s: diagrams = %q, want %q", slug, got[slug], w)
+		}
+	}
+
+	// Saving in the editor takes the job over: the editor draws from here.
+	if rec := sendJSON(h, http.MethodPut, "/admin/api/posts/stuck", map[string]any{"title": "stuck", "status": "draft", "markdown": "y", "revision": 1}); rec.Code != http.StatusOK {
+		t.Fatalf("save: %d %s", rec.Code, rec.Body)
+	}
+	if _, ok, _ := st.DiagramJobFor(ctx, "stuck"); ok {
+		t.Error("the job outlived a save from the editor")
 	}
 }

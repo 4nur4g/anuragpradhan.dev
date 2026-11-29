@@ -96,7 +96,13 @@ export interface AdminPost extends Omit<Post, "published_at"> {
   published_at: string | null;
   status: "draft" | "published";
   revision: number;
-  edited_via: "cli" | "web";
+  edited_via: "cli" | "web" | "mcp";
+  /**
+   * In the list, when a save made with no editor open left mermaid diagrams
+   * undrawn: queued for the API's browser, some that don't parse, or a
+   * browser that kept failing. Opening the post in the editor draws them.
+   */
+  diagrams?: "drawing" | "errors" | "failed";
 }
 
 export interface AdminPostWithBody extends AdminPost {
