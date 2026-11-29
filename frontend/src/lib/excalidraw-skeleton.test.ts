@@ -34,3 +34,18 @@ test("only a frame's listed children stay in it, with their labels", () => {
   const frame = elements[3];
   assert.deepEqual([frame.x, frame.y, frame.width, frame.height], [0, 0, 300, 100]);
 });
+
+test("a frame given no size fits its listed children, not the arrows attached to them", () => {
+  const skeleton = [{ type: "frame", id: "fr", children: ["a", "b"] }];
+  const elements: Element[] = [
+    { id: "a", type: "rectangle", x: 300, y: 40, width: 140, height: 60, frameId: "fr" },
+    { id: "b", type: "rectangle", x: 300, y: 160, width: 140, height: 60, frameId: "fr" },
+    // from a box far to the left into a
+    { id: "in", type: "arrow", x: 140, y: 70, points: [[0, 0], [160, 0]], frameId: "fr" },
+    { id: "fr", type: "frame", x: 130, y: 30, width: 480, height: 200 },
+  ];
+  fixFrames(skeleton, elements);
+  const frame = elements[3];
+  assert.deepEqual([frame.x, frame.y, frame.width, frame.height], [290, 30, 160, 200]);
+  assert.equal(elements[2].frameId, null);
+});
