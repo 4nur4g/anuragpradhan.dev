@@ -555,7 +555,7 @@ export default Alchemy.Stack(
 
     // What the Mac Mini runs with (infra/mac-mini/install.sh reads it).
     const browserdEnv = macMini
-      ? yield* WriteEnvFile({
+      ? yield* WriteEnvFile("BrowserdEnvFile", {
           path: "../backend/.env.browserd",
           vars: {
             BROWSERD_TOKEN: macMini.token,
