@@ -71,6 +71,12 @@ $args  </array>
 PLIST
   chmod 644 "/Library/LaunchDaemons/$label.plist"
   launchctl bootout "system/$label" 2>/dev/null || true
+  # bootout returns before the old job has gone; bootstrapping while it's
+  # still there fails with "5: Input/output error".
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    launchctl print "system/$label" >/dev/null 2>&1 || break
+    sleep 1
+  done
   launchctl bootstrap system "/Library/LaunchDaemons/$label.plist"
 }
 
