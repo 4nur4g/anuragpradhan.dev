@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"strings"
 )
@@ -95,6 +96,16 @@ type Config struct {
 	// Chrome if it finds one (development), or not at all.
 	// CF_ACCOUNT_ID, CF_BROWSER_TOKEN.
 	CFAccountID, CFBrowserToken string
+	// BrowserURL is our own browser service on the Mac Mini
+	// (internal/browserd), tried before Cloudflare for diagrams and the
+	// resume's PDF. "" leaves it out. BROWSER_URL.
+	BrowserURL string
+	// BrowserToken is that service's secret. BROWSER_TOKEN.
+	BrowserToken string
+	// CFAccessClientID and CFAccessClientSecret are the Cloudflare Access
+	// service token in front of the service's tunnel. Unset for a service
+	// on this machine. CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SECRET.
+	CFAccessClientID, CFAccessClientSecret string
 	// MCPPort turns on the MCP server (internal/mcpserver), on a port of its
 	// own: the only one that's public. "" leaves it off. MCP_PORT.
 	MCPPort string
@@ -126,16 +137,36 @@ func FromEnv() (Config, error) {
 			AccessKeyID:     need("R2_ACCESS_KEY_ID"),
 			SecretAccessKey: need("R2_SECRET_ACCESS_KEY"),
 		},
-		TimeZone:       envOr("SITE_TIMEZONE", "Asia/Kolkata"),
-		AssetBase:      strings.TrimSuffix(envOr("ASSET_BASE", "/assets"), "/"),
-		AdminToken:     os.Getenv("ADMIN_API_TOKEN"),
-		CFZoneID:       os.Getenv("CF_ZONE_ID"),
-		CFPurgeToken:   os.Getenv("CF_PURGE_TOKEN"),
-		CFAccountID:    os.Getenv("CF_ACCOUNT_ID"),
-		CFBrowserToken: os.Getenv("CF_BROWSER_TOKEN"),
-		MCPPort:        os.Getenv("MCP_PORT"),
-		MCPURL:         strings.TrimSuffix(os.Getenv("MCP_URL"), "/"),
-		SiteURL:        strings.TrimSuffix(os.Getenv("SITE_URL"), "/"),
+		TimeZone:             envOr("SITE_TIMEZONE", "Asia/Kolkata"),
+		AssetBase:            strings.TrimSuffix(envOr("ASSET_BASE", "/assets"), "/"),
+		AdminToken:           os.Getenv("ADMIN_API_TOKEN"),
+		CFZoneID:             os.Getenv("CF_ZONE_ID"),
+		CFPurgeToken:         os.Getenv("CF_PURGE_TOKEN"),
+		CFAccountID:          os.Getenv("CF_ACCOUNT_ID"),
+		CFBrowserToken:       os.Getenv("CF_BROWSER_TOKEN"),
+		BrowserURL:           strings.TrimSuffix(os.Getenv("BROWSER_URL"), "/"),
+		BrowserToken:         os.Getenv("BROWSER_TOKEN"),
+		CFAccessClientID:     os.Getenv("CF_ACCESS_CLIENT_ID"),
+		CFAccessClientSecret: os.Getenv("CF_ACCESS_CLIENT_SECRET"),
+		MCPPort:              os.Getenv("MCP_PORT"),
+		MCPURL:               strings.TrimSuffix(os.Getenv("MCP_URL"), "/"),
+		SiteURL:              strings.TrimSuffix(os.Getenv("SITE_URL"), "/"),
+	}
+	// The Mac Mini's browser is an extra: the API has Cloudflare's to fall
+	// back on. So settings for it that can't work turn it off, with a
+	// warning, rather than stop the API from starting.
+	if cfg.BrowserURL != "" {
+		problem := ""
+		switch {
+		case len(cfg.BrowserToken) < 32:
+			problem = "BROWSER_TOKEN is missing or under 32 characters"
+		case (cfg.CFAccessClientID == "") != (cfg.CFAccessClientSecret == ""):
+			problem = "only one of CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET is set"
+		}
+		if problem != "" {
+			slog.Warn("ignoring BROWSER_URL: "+problem, "url", cfg.BrowserURL)
+			cfg.BrowserURL = ""
+		}
 	}
 	if cfg.AdminToken != "" && len(cfg.AdminToken) < 32 {
 		return Config{}, fmt.Errorf("ADMIN_API_TOKEN must be at least 32 characters")

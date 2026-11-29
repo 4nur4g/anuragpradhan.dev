@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/exec"
@@ -202,4 +203,28 @@ func (c *Chrome) Print(ctx context.Context, url string) ([]byte, error) {
 		return nil, fmt.Errorf("chrome print: %w", err)
 	}
 	return b, nil
+}
+
+// Remote prints with our own browser service on the Mac Mini
+// (internal/browserd), and with Fallback when that can't be reached,
+// fails, or stays busy.
+type Remote struct {
+	// Do sends a request to the service (browser.Remote.Do).
+	Do       func(ctx context.Context, path string, body any, max int64) ([]byte, error)
+	Fallback Printer
+}
+
+func (r *Remote) Print(ctx context.Context, url string) ([]byte, error) {
+	b, err := r.Do(ctx, "/pdf", map[string]string{"url": url}, MaxBytes)
+	if err == nil {
+		if err = checkPDF(b); err == nil {
+			return b, nil
+		}
+	}
+	if r.Fallback == nil || ctx.Err() != nil {
+		return nil, err
+	}
+	// A print isn't queued like a diagram, so busy falls back too.
+	slog.Warn("mac mini print failed; trying the fallback", "err", err)
+	return r.Fallback.Print(ctx, url)
 }

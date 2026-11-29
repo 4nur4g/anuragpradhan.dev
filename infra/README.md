@@ -24,6 +24,7 @@ the one-time prerequisites below.
 | Railway | — | in the shared `apps` project: `anuragpradhan-api` (private), `anuragpradhan-web` (public) |
 | Domain | — | `anuragpradhan.dev` on `anuragpradhan-web`, CNAME in Cloudflare DNS |
 | Edge caching | — | SSL mode Full, a cache rule for the apex, Smart Tiered Cache, a purge-only key → `backend/.env.r2.production` (see [Edge caching](#edge-caching)) |
+| Mac Mini browser | — | only with `BROWSER_TUNNEL=on` in `infra/.env`: a tunnel, `browser.anuragpradhan.dev` behind Cloudflare Access, the settings on `api`, and `backend/.env.browserd` for the Mac Mini (see [MAC-MINI.md](MAC-MINI.md)) |
 
 Below, `api` and `web` are short for `anuragpradhan-api` and `anuragpradhan-web`. Service names
 must be unique within a Railway project, so each site prefixes its own.

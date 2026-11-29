@@ -3,6 +3,7 @@ package pdf
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -103,5 +104,45 @@ func TestCloudflarePrintWaitsOutARateLimit(t *testing.T) {
 	calls, busyFor = 0, 100
 	if _, err := c.Print(context.Background(), "https://site.test/resume"); err == nil || !strings.Contains(err.Error(), "Rate limit exceeded") || calls != printTries {
 		t.Errorf("always busy: %v after %d calls", err, calls)
+	}
+}
+
+type printer struct {
+	out   []byte
+	calls int
+}
+
+func (p *printer) Print(context.Context, string) ([]byte, error) {
+	p.calls++
+	return p.out, nil
+}
+
+func TestRemotePrintFallsBack(t *testing.T) {
+	cf := &printer{out: []byte(twoPages)}
+	var answer []byte
+	var fail error
+	r := &Remote{Fallback: cf, Do: func(_ context.Context, path string, body any, _ int64) ([]byte, error) {
+		if path != "/pdf" || body.(map[string]string)["url"] != "https://site.test/resume" {
+			t.Errorf("sent %s %v", path, body)
+		}
+		return answer, fail
+	}}
+	ctx := context.Background()
+
+	answer = []byte(onePage)
+	if out, err := r.Print(ctx, "https://site.test/resume"); err != nil || string(out) != onePage || cf.calls != 0 {
+		t.Errorf("mac mini: %d bytes, %v, fallback called %d times", len(out), err, cf.calls)
+	}
+	answer = []byte("<html>not a pdf</html>")
+	if out, err := r.Print(ctx, "https://site.test/resume"); err != nil || string(out) != twoPages || cf.calls != 1 {
+		t.Errorf("not a PDF: %v, fallback called %d times", err, cf.calls)
+	}
+	answer, fail = nil, errors.New("mac mini browser: connection refused")
+	if out, err := r.Print(ctx, "https://site.test/resume"); err != nil || string(out) != twoPages || cf.calls != 2 {
+		t.Errorf("down: %v, fallback called %d times", err, cf.calls)
+	}
+	r.Fallback = nil
+	if _, err := r.Print(ctx, "https://site.test/resume"); err == nil {
+		t.Error("no fallback, no error")
 	}
 }

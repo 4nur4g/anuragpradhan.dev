@@ -40,6 +40,10 @@ const WEB_PORT = 4321;
 // (backend/internal/mcpserver). API_PORT stays private.
 const MCP_PORT = 8090;
 const MCP_DOMAIN = `mcp.${DOMAIN}`;
+// The browser service on the Mac Mini (backend/cmd/browserd), reached
+// through a tunnel. Its port is on the Mac Mini's loopback only.
+const BROWSER_DOMAIN = `browser.${DOMAIN}`;
+const BROWSERD_PORT = 9223;
 
 const BUCKETS = {
   staging: "anuragpradhan-dev-staging",
@@ -251,6 +255,62 @@ export default Alchemy.Stack(
       ],
     });
 
+    // The browser on the Mac Mini at home (backend/cmd/browserd,
+    // infra/MAC-MINI.md): the API tries it before Cloudflare Browser
+    // Rendering, which takes about one page every ten seconds on the free
+    // plan. Off until BROWSER_TUNNEL=on in infra/.env, since it needs the
+    // Mac Mini running it. The tunnel's hostname is behind Cloudflare
+    // Access, which lets through only requests carrying the API's service
+    // token; browserd checks a token of its own as well, and loads only
+    // this site's pages.
+    const browserOn = Option.getOrElse(
+      yield* Config.option(Config.NonEmptyString("BROWSER_TUNNEL")),
+      () => "off",
+    ) === "on";
+    const macMini = browserOn
+      ? yield* Effect.gen(function* () {
+          const token = yield* Alchemy.Random("BrowserdToken");
+          const tunnel = yield* Cloudflare.Tunnel.Tunnel("BrowserTunnel", {
+            name: `${DOMAIN}-browser`,
+            ingress: [
+              { hostname: BROWSER_DOMAIN, service: `http://127.0.0.1:${BROWSERD_PORT}` },
+              { service: "http_status:404" },
+            ],
+          });
+          yield* Cloudflare.DNS.Record("BrowserCname", {
+            zoneId: zone.zoneId,
+            name: BROWSER_DOMAIN,
+            type: "CNAME",
+            content: tunnel.tunnelId.pipe(Output.map((id) => `${id}.cfargotunnel.com`)),
+            proxied: true,
+            comment: "browser.anuragpradhan.dev → the Mac Mini's tunnel (managed by Alchemy)",
+          });
+          // Ten years: an expired token would quietly send every page to
+          // Cloudflare instead.
+          const accessToken = yield* Cloudflare.Access.ServiceToken("BrowserAccessToken", {
+            name: `${DOMAIN}-api-to-browser`,
+            duration: "87600h",
+          });
+          yield* Cloudflare.Access.Application("BrowserAccess", {
+            type: "self_hosted",
+            name: `${DOMAIN} browser`,
+            domain: BROWSER_DOMAIN,
+            appLauncherVisible: false,
+            policies: [
+              { decision: "non_identity", include: [{ serviceToken: accessToken.serviceTokenId }] },
+            ],
+          });
+          return {
+            token: token.text.pipe(Output.map((v) => Redacted.value(v))),
+            tunnelToken: tunnel.token.pipe(Output.map((v) => Redacted.value(v))),
+            accessId: accessToken.clientId,
+            accessSecret: accessToken.clientSecret.pipe(
+              Output.map((v) => (v === undefined ? "" : Redacted.value(v))),
+            ),
+          };
+        })
+      : undefined;
+
     const bucket = yield* Cloudflare.R2.Bucket("Posts", {
       name: BUCKETS.prod,
       locationHint: "apac",
@@ -340,6 +400,15 @@ export default Alchemy.Stack(
               // token too: it signs the print link.
               CF_ACCOUNT_ID: accountId,
               CF_BROWSER_TOKEN: browserToken.value.pipe(Output.map((value) => Redacted.value(value))),
+              // The Mac Mini's browser, tried first for both.
+              ...(macMini
+                ? {
+                    BROWSER_URL: `https://${BROWSER_DOMAIN}`,
+                    BROWSER_TOKEN: macMini.token,
+                    CF_ACCESS_CLIENT_ID: macMini.accessId,
+                    CF_ACCESS_CLIENT_SECRET: macMini.accessSecret,
+                  }
+                : {}),
             }
           : {}),
       },
@@ -484,6 +553,19 @@ export default Alchemy.Stack(
       },
     });
 
+    // What the Mac Mini runs with (infra/mac-mini/install.sh reads it).
+    const browserdEnv = macMini
+      ? yield* WriteEnvFile({
+          path: "../backend/.env.browserd",
+          vars: {
+            BROWSERD_TOKEN: macMini.token,
+            BROWSERD_ALLOWED: `https://${DOMAIN}`,
+            BROWSERD_ADDR: `127.0.0.1:${BROWSERD_PORT}`,
+            TUNNEL_TOKEN: macMini.tunnelToken,
+          },
+        })
+      : undefined;
+
     return {
       bucket: bucket.bucketName,
       cdn: `https://${CDN_DOMAIN}`,
@@ -498,6 +580,8 @@ export default Alchemy.Stack(
       mcpVerifyHost: mcp?.verificationDnsHost,
       mcpDnsManaged: Option.isSome(mcpCnameTarget),
       publisherEnvFile: envFile.path,
+      browserUrl: macMini ? `https://${BROWSER_DOMAIN}` : undefined,
+      browserdEnvFile: browserdEnv?.path,
     };
   }),
 );

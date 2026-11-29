@@ -84,3 +84,25 @@ func TestFromEnvMCP(t *testing.T) {
 		t.Error("MCP_PORT equal to PORT was accepted")
 	}
 }
+
+func TestBadBrowserSettingsTurnItOffWithoutStoppingTheAPI(t *testing.T) {
+	for _, k := range []string{"DATABASE_URL", "R2_ENDPOINT", "R2_BUCKET", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"} {
+		t.Setenv(k, "x")
+	}
+	t.Setenv("BROWSER_URL", "https://browser.example")
+	token := "0123456789abcdef0123456789abcdef"
+	for name, c := range map[string]struct{ token, id, secret, want string }{
+		"all set":           {token, "id", "secret", "https://browser.example"},
+		"no access (local)": {token, "", "", "https://browser.example"},
+		"no token":          {"", "id", "secret", ""},
+		"secret lost":       {token, "id", "", ""},
+	} {
+		t.Setenv("BROWSER_TOKEN", c.token)
+		t.Setenv("CF_ACCESS_CLIENT_ID", c.id)
+		t.Setenv("CF_ACCESS_CLIENT_SECRET", c.secret)
+		cfg, err := FromEnv()
+		if err != nil || cfg.BrowserURL != c.want {
+			t.Errorf("%s: BrowserURL = %q, %v; want %q", name, cfg.BrowserURL, err, c.want)
+		}
+	}
+}

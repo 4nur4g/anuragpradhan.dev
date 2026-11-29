@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -44,50 +45,67 @@ func main() {
 	}
 }
 
-// printing picks how the resume is printed to PDF: Cloudflare in
-// production, a local Chrome in development, or not at all. The printer
-// loads the site, which checks a token signed with the admin token.
+// printing picks how the resume is printed to PDF: the Mac Mini's browser
+// first if there is one, then Cloudflare, or a local Chrome in
+// development. The printer loads the site, which checks a token signed
+// with the admin token.
 func printing(cfg config.Config, bucket *storage.Client) *resume.Printing {
 	if cfg.AdminToken == "" || cfg.SiteURL == "" {
 		slog.Info("resume pdf off: needs ADMIN_API_TOKEN and SITE_URL")
 		return nil
 	}
 	p := &resume.Printing{Bucket: bucket, SiteURL: cfg.SiteURL, Secret: cfg.AdminToken}
+	var fallback pdf.Printer
 	if cfg.CFAccountID != "" && cfg.CFBrowserToken != "" {
-		p.Printer = pdf.NewCloudflare(cfg.CFAccountID, cfg.CFBrowserToken)
-		slog.Info("resume pdf: printing with Cloudflare Browser Rendering")
+		fallback = pdf.NewCloudflare(cfg.CFAccountID, cfg.CFBrowserToken)
+	} else if chrome, ok := pdf.FindChrome(); ok {
+		fallback = chrome
+	}
+	if cfg.BrowserURL != "" {
+		remote := browser.NewRemote(cfg.BrowserURL, cfg.BrowserToken, cfg.CFAccessClientID, cfg.CFAccessClientSecret)
+		p.Printer = &pdf.Remote{Do: remote.Do, Fallback: fallback}
+		slog.Info("resume pdf: printing with the Mac Mini's browser", "url", cfg.BrowserURL, "fallback", fallback != nil)
 		return p
 	}
-	if chrome, ok := pdf.FindChrome(); ok {
-		p.Printer = chrome
-		slog.Info("resume pdf: printing with local Chrome", "path", chrome.Path)
-		return p
+	if fallback == nil {
+		slog.Info("resume pdf off: no browser (BROWSER_URL, CF_BROWSER_TOKEN or a local Chrome)")
+		return nil
 	}
-	slog.Info("resume pdf off: no CF_BROWSER_TOKEN and no Chrome found")
-	return nil
+	p.Printer = fallback
+	slog.Info("resume pdf: printing", "with", fmt.Sprintf("%T", fallback))
+	return p
 }
 
 // drawing picks the browser that draws diagrams in posts saved over MCP or
-// with the CLI: the same as the resume's printer. Nil leaves them for the
-// editor.
-func drawing(cfg config.Config, pub *publishing.Publisher) *publishing.Drawing {
+// with the CLI: the Mac Mini's first if there is one, then Cloudflare, or
+// a local Chrome in development. Nil leaves them for the editor. max is
+// how many posts may be drawn at once: two on the Mac Mini, one on
+// Cloudflare, whose free plan takes a page about every ten seconds.
+func drawing(cfg config.Config, pub *publishing.Publisher) (d *publishing.Drawing, max int) {
 	if cfg.AdminToken == "" || cfg.SiteURL == "" {
 		slog.Info("drawing diagrams off: needs ADMIN_API_TOKEN and SITE_URL")
-		return nil
+		return nil, 0
 	}
-	d := &publishing.Drawing{Pub: pub, SiteURL: cfg.SiteURL, Secret: cfg.AdminToken}
+	var fallback browser.Loader
 	if cfg.CFAccountID != "" && cfg.CFBrowserToken != "" {
-		d.Browser = browser.NewCloudflare(cfg.CFAccountID, cfg.CFBrowserToken)
-		slog.Info("drawing diagrams with Cloudflare Browser Rendering")
-		return d
+		fallback = browser.NewCloudflare(cfg.CFAccountID, cfg.CFBrowserToken)
+	} else if chrome, ok := browser.FindChrome(); ok {
+		fallback = chrome
 	}
-	if chrome, ok := browser.FindChrome(); ok {
-		d.Browser = chrome
-		slog.Info("drawing diagrams with local Chrome", "path", chrome.Path)
-		return d
+	d = &publishing.Drawing{Pub: pub, SiteURL: cfg.SiteURL, Secret: cfg.AdminToken}
+	switch {
+	case cfg.BrowserURL != "":
+		remote := browser.NewRemote(cfg.BrowserURL, cfg.BrowserToken, cfg.CFAccessClientID, cfg.CFAccessClientSecret)
+		d.Browser = &browser.Fallback{Primary: remote, Secondary: fallback}
+		slog.Info("drawing diagrams with the Mac Mini's browser", "url", cfg.BrowserURL, "fallback", fallback != nil)
+		return d, 2
+	case fallback != nil:
+		d.Browser = fallback
+		slog.Info("drawing diagrams", "with", fmt.Sprintf("%T", fallback))
+		return d, 1
 	}
-	slog.Info("drawing diagrams off: no CF_BROWSER_TOKEN and no Chrome found")
-	return nil
+	slog.Info("drawing diagrams off: no browser (BROWSER_URL, CF_BROWSER_TOKEN or a local Chrome)")
+	return nil, 0
 }
 
 func run() error {
@@ -139,8 +157,8 @@ func run() error {
 	if cdn != nil {
 		queue.Purge = cdn
 	}
-	if d := drawing(cfg, pub); d != nil {
-		queue.Draw = d
+	if d, max := drawing(cfg, pub); d != nil {
+		queue.Draw, queue.Max = d, max
 		go queue.Run(ctx)
 	}
 	if cfg.AdminToken != "" {
