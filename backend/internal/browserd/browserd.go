@@ -255,12 +255,31 @@ func (s *Server) page(ctx context.Context, u string, do func(ctx context.Context
 	for try := 1; ; try++ {
 		err := s.tryPage(ctx, u, do)
 		var pe *pageError
-		if err == nil || errors.As(err, &pe) || ctx.Err() != nil || try == 2 || !s.dead() {
+		var le *loadError
+		if err == nil || errors.As(err, &pe) || ctx.Err() != nil || try == 2 {
 			return err
 		}
-		slog.Warn("chrome died; starting it again", "err", err)
+		switch {
+		case s.dead():
+			slog.Warn("chrome died; starting it again", "err", err)
+		case errors.As(err, &le):
+			// A network hiccup on the way to the site (one draw in
+			// production failed with net::ERR_HTTP2_PROTOCOL_ERROR and
+			// worked when tried again by hand).
+			slog.Warn("page didn't load; trying it again", "err", err)
+		default:
+			return err
+		}
 	}
 }
+
+// loadError is a page that didn't load at all: a network error between
+// Chrome and the site, not anything the page did. It's tried again once,
+// and then answered as a 502, so the API tries its other browser.
+type loadError struct{ err error }
+
+func (e *loadError) Error() string { return e.err.Error() }
+func (e *loadError) Unwrap() error { return e.err }
 
 func (s *Server) tryPage(ctx context.Context, u string, do func(ctx context.Context) error) error {
 	browser, done, err := s.acquire()
@@ -280,7 +299,7 @@ func (s *Server) tryPage(ctx context.Context, u string, do func(ctx context.Cont
 			// Chrome itself has gone, which isn't the page's doing.
 			return fmt.Errorf("chrome: %w", err)
 		}
-		return &pageError{fmt.Errorf("load %s: %w", redact(u), err)}
+		return &loadError{fmt.Errorf("load %s: %w", redact(u), err)}
 	}
 	if err := do(tab); err != nil {
 		var pe *pageError

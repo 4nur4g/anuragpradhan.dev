@@ -17,6 +17,8 @@ import (
 
 const token = "0123456789abcdef0123456789abcdef"
 
+var flaky atomic.Int32
+
 // site serves pages for the browser to load. /draw fills #done after a
 // moment, the way the drawing page does, and tries to reach the other
 // server, which must be blocked.
@@ -33,6 +35,18 @@ func site(t *testing.T, other string) *httptest.Server {
 			io.WriteString(w, `<!doctype html><p>nothing happens</p>`)
 		case "/print":
 			io.WriteString(w, `<!doctype html><style>@page { size: A4; margin: 1cm }</style><h1>Resume</h1>`)
+		case "/flaky":
+			// The connection drops the first time, as one did in production
+			// (net::ERR_HTTP2_PROTOCOL_ERROR).
+			if flaky.Add(1) == 1 {
+				c, _, _ := w.(http.Hijacker).Hijack()
+				c.Close()
+				return
+			}
+			io.WriteString(w, `<!doctype html><div id="done"></div>`)
+		case "/dropped":
+			c, _, _ := w.(http.Hijacker).Hijack()
+			c.Close()
 		case "/slow":
 			io.WriteString(w, `<!doctype html><script>setTimeout(() => { const d = document.createElement("div"); d.id = "done"; document.body.append(d); }, 800)</script>`)
 		default:
@@ -105,6 +119,23 @@ func TestContentWaitsAndBlocksOtherOrigins(t *testing.T) {
 	res, body = post(t, api.URL, "/content", token, map[string]string{"url": pages.URL + "/never", "wait_for": "#done"})
 	if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(string(body), "#done") {
 		t.Errorf("never done: %d %s", res.StatusCode, body)
+	}
+}
+
+func TestLoadErrorsAreTriedAgain(t *testing.T) {
+	_, api, pages, _ := server(t, nil)
+	flaky.Store(0)
+	res, body := post(t, api.URL, "/content", token, map[string]string{"url": pages.URL + "/flaky", "wait_for": "#done"})
+	if res.StatusCode != http.StatusOK {
+		t.Errorf("flaky: %d %s", res.StatusCode, body)
+	}
+	if n := flaky.Load(); n != 2 {
+		t.Errorf("flaky page loaded %d times, want 2", n)
+	}
+	// Never loads: 502, so the API tries its other browser (422 would stop it).
+	res, body = post(t, api.URL, "/content", token, map[string]string{"url": pages.URL + "/dropped", "wait_for": "#done"})
+	if res.StatusCode != http.StatusBadGateway {
+		t.Errorf("dropped: %d %s, want 502", res.StatusCode, body)
 	}
 }
 

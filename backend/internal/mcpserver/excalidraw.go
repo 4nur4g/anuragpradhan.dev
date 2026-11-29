@@ -22,7 +22,7 @@ const excalidrawElements = `Excalidraw elements, in its skeleton format. Coordin
 - Shapes: {"type":"rectangle"|"ellipse"|"diamond","id":"api","x":0,"y":0,"width":180,"height":80,"label":{"text":"API"}}. Optional: "backgroundColor" ("#a5d8ff" blue, "#b2f2bb" green, "#ffec99" yellow, "#ffc9c9" red, "#e9ecef" grey), "strokeColor", "strokeStyle" ("dashed"), "roundness" ({"type":3} for rounded corners).
 - Arrows and lines: {"type":"arrow","x":180,"y":40,"width":140,"height":0,"start":{"id":"api"},"end":{"id":"db"},"label":{"text":"reads"}}. start and end bind to shapes by id; x, y, width and height give the line's start and extent. "endArrowhead": null for none, "startArrowhead": "arrow" for both ends. "type":"line" has no arrowheads. Bent lines: "points":[[0,0],[60,0],[60,80]] relative to x, y.
 - Text: {"type":"text","x":0,"y":200,"text":"A note","fontSize":20}. fontFamily: 5 hand-drawn (default), 6 plain, 8 code.
-- Frames group shapes under a title: {"type":"frame","children":["api","db"],"name":"Railway"}.
+- Frames group shapes under a title: {"type":"frame","children":["api","db"],"name":"Railway"}. Without x, y, width and height a frame fits itself around its children; a frame hides the parts of its children outside it. A dashed rectangle ("strokeStyle":"dashed") is a grouping box that arrows can attach to.
 Give each shape an id when an arrow or frame refers to it. Text wraps only where you put \n.`
 
 type drawExcalidrawIn struct {
