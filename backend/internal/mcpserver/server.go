@@ -56,6 +56,9 @@ type Config struct {
 	Resume *resume.Service // nil leaves out the resume tools
 	Auth   *oauth.Server
 	Fetch  oauth.Fetcher // fetches images for add_image_from_url
+	// Sketch makes Excalidraw drawings in a browser (draw_excalidraw). Nil
+	// leaves the Excalidraw tools out.
+	Sketch *publishing.Drawing
 	// BaseURL is the server's public address; SiteURL the site's, for
 	// links to posts ("" leaves links out).
 	BaseURL, SiteURL string
@@ -72,6 +75,7 @@ type Server struct {
 	pub     *publishing.Publisher
 	auth    *oauth.Server
 	fetch   oauth.Fetcher
+	sketch  *publishing.Drawing
 	baseURL string
 	siteURL string
 	loc     *time.Location
@@ -81,19 +85,25 @@ type Server struct {
 // New builds the server.
 func New(c Config) *Server {
 	s := &Server{
-		store: c.Store, bucket: c.Bucket, edit: c.Edit, resume: c.Resume, pub: c.Edit.Pub, auth: c.Auth, fetch: c.Fetch,
+		store: c.Store, bucket: c.Bucket, edit: c.Edit, resume: c.Resume, pub: c.Edit.Pub, auth: c.Auth, fetch: c.Fetch, sketch: c.Sketch,
 		baseURL: strings.TrimSuffix(c.BaseURL, "/"), siteURL: strings.TrimSuffix(c.SiteURL, "/"), loc: c.Loc,
 	}
 	if s.loc == nil {
 		s.loc = time.UTC
 	}
 	text := instructions
+	if c.Sketch != nil {
+		text += excalidrawInstructions
+	}
 	if s.resume != nil {
 		text += resumeInstructions
 	}
 	s.mcp = mcp.NewServer(&mcp.Implementation{Name: "anuragpradhan-blog", Title: "anuragpradhan.dev blog", Version: "1.0.0"},
 		&mcp.ServerOptions{Instructions: text})
 	s.addTools(s.mcp)
+	if s.sketch != nil {
+		s.addExcalidrawTools(s.mcp)
+	}
 	if s.resume != nil {
 		s.addResumeTools(s.mcp)
 	}

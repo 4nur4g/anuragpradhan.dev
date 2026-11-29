@@ -14,3 +14,4 @@ dist/
 backend/tmp/
 
 .DS_Store
+frontend/public/excalidraw/

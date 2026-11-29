@@ -1,0 +1,68 @@
+---
+// Draws an Excalidraw drawing made over MCP. The API sends a browser here
+// (the Mac Mini's, or Cloudflare's) with a token only it can make
+// (lib/print.ts), and reads the SVG and a PNG preview back out of the page
+// (backend/internal/publishing/excalidraw.go). Private (src/middleware.ts);
+// without a valid token it doesn't exist.
+import { ADMIN_API_TOKEN } from "astro:env/server";
+import Base from "../layouts/Base.astro";
+import { getExcalidrawScene } from "../lib/api";
+import { verifyExcalidrawToken } from "../lib/print";
+
+const t = verifyExcalidrawToken(Astro.url.searchParams.get("token") ?? "", ADMIN_API_TOKEN);
+const scene = t ? await getExcalidrawScene(t.slug, t.name, t.hash) : undefined;
+if (!t || !scene) return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+// In a <script> element, only "</script" could end it early.
+const json = JSON.stringify(scene.elements).replace(/</g, "\\u003c");
+---
+
+<Base title="Drawing" bare uncached>
+  <main class="wrap"><p>Drawing {t.name} for {t.slug}.</p></main>
+  <script type="application/json" id="excalidraw-elements" is:inline set:html={json} />
+</Base>
+
+<script>
+  // Excalidraw's own library expands the elements and exports them. Its
+  // fonts come from this site (scripts/copy-excalidraw-fonts.mjs), and the
+  // SVG carries them inline, so it shows the same as an <img> anywhere.
+  (window as unknown as { EXCALIDRAW_ASSET_PATH: string }).EXCALIDRAW_ASSET_PATH = "/excalidraw/";
+
+  type Result = { svg?: string; png?: string; error?: string };
+
+  const toBase64 = (bytes: Uint8Array) => {
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(binary);
+  };
+
+  let result: Result;
+  try {
+    const { convertToExcalidrawElements, exportToSvg, exportToBlob } = await import("@excalidraw/excalidraw");
+    const skeleton = JSON.parse(document.getElementById("excalidraw-elements")?.textContent ?? "[]");
+    // regenerateIds false keeps the ids arrows and frames refer to.
+    const elements = convertToExcalidrawElements(skeleton, { regenerateIds: false });
+    const svg = await exportToSvg({
+      elements,
+      files: null,
+      // Transparent, so it sits on the page; the site inverts it in dark mode.
+      appState: { exportBackground: false, exportEmbedScene: true, viewBackgroundColor: "#ffffff" },
+      exportPadding: 16,
+    });
+    const png = await exportToBlob({
+      elements,
+      files: null,
+      appState: { exportBackground: true, viewBackgroundColor: "#ffffff" },
+      exportPadding: 16,
+      mimeType: "image/png",
+      maxWidthOrHeight: 1200,
+    });
+    result = { svg: svg.outerHTML, png: toBase64(new Uint8Array(await png.arrayBuffer())) };
+  } catch (e) {
+    result = { error: (e instanceof Error ? e.message : String(e)).split("\n").slice(0, 4).join("\n") };
+  }
+  const done = document.createElement("div");
+  done.id = "excalidraw-done";
+  done.hidden = true;
+  done.dataset.result = toBase64(new TextEncoder().encode(JSON.stringify(result)));
+  document.body.append(done);
+</script>

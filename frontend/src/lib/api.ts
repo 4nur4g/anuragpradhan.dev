@@ -211,6 +211,13 @@ export async function putDiagram(slug: string, d: { source: string; light: strin
   );
 }
 
+/** The elements of a drawing being made over MCP (pages/draw-excalidraw.astro). */
+export function getExcalidrawScene(slug: string, name: string, hash: string): Promise<{ elements: unknown[] } | undefined> {
+  return adminJSON<{ elements: unknown[] }>(
+    `/admin/api/posts/${encodeURIComponent(slug)}/excalidraw/${encodeURIComponent(name)}/${encodeURIComponent(hash)}`,
+  );
+}
+
 export function getResumeDraft(): Promise<ResumeDraft | undefined> {
   return adminJSON<ResumeDraft>("/admin/api/resume");
 }

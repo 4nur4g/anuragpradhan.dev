@@ -41,3 +41,33 @@ export function verifyDrawToken(token: string, secret: string | undefined, now =
   const got = Buffer.from(token);
   return want.length === got.length && timingSafeEqual(want, got) ? slug : undefined;
 }
+
+// Excalidraw drawings made over MCP are drawn by the same browsers, at
+// /draw-excalidraw?token=<token> (backend/internal/publishing/excalidraw.go).
+// The token names the post, the drawing, the hash of the elements to draw,
+// when it stops working, and an HMAC of all four.
+
+export function excalidrawToken(secret: string, slug: string, name: string, hash: string, expires: number): string {
+  const mac = createHmac("sha256", secret)
+    .update(`excalidraw-draw:${slug}:${name}:${hash}:${expires}`)
+    .digest("hex")
+    .slice(0, 32);
+  return `${slug}.${name}.${hash}.${expires}.${mac}`;
+}
+
+/** What an Excalidraw drawing token is for, or undefined if it isn't valid or has run out. */
+export function verifyExcalidrawToken(
+  token: string,
+  secret: string | undefined,
+  now = Date.now(),
+): { slug: string; name: string; hash: string } | undefined {
+  if (!secret) return undefined;
+  const word = "[a-z0-9]+(?:-[a-z0-9]+)*";
+  const m = new RegExp(`^(${word})\\.(${word})\\.([0-9a-f]{16})\\.([1-9]\\d{0,11})\\.[0-9a-f]{32}$`).exec(token);
+  if (!m) return undefined;
+  const [, slug, name, hash, exp] = m;
+  if (Number(exp) * 1000 < now) return undefined;
+  const want = Buffer.from(excalidrawToken(secret, slug, name, hash, Number(exp)));
+  const got = Buffer.from(token);
+  return want.length === got.length && timingSafeEqual(want, got) ? { slug, name, hash } : undefined;
+}

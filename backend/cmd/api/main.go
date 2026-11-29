@@ -157,8 +157,9 @@ func run() error {
 	if cdn != nil {
 		queue.Purge = cdn
 	}
-	if d, max := drawing(cfg, pub); d != nil {
-		queue.Draw, queue.Max = d, max
+	draw, max := drawing(cfg, pub)
+	if draw != nil {
+		queue.Draw, queue.Max = draw, max
 		go queue.Run(ctx)
 	}
 	if cfg.AdminToken != "" {
@@ -184,8 +185,10 @@ func run() error {
 		loc, _ := time.LoadLocation(cfg.TimeZone) // checked by SetTimeZone above
 		mcp := mcpserver.New(mcpserver.Config{
 			Store: db, Bucket: bucket, Auth: signIn, Fetch: fetch,
-			Edit:    &editing.Service{Store: db, Pub: pub, Purge: cdn, Queue: queue},
-			Resume:  cv,
+			Edit:   &editing.Service{Store: db, Pub: pub, Purge: cdn, Queue: queue},
+			Resume: cv,
+			// Excalidraw drawings use the same browsers as the diagrams.
+			Sketch:  draw,
 			BaseURL: cfg.MCPURL, SiteURL: cfg.SiteURL, Loc: loc,
 		})
 		servers = append(servers, &http.Server{

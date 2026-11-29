@@ -6,7 +6,7 @@
 // whatever it gets back is private, even a page that opted into caching,
 // since it shows drafts and edit controls. /admin, /login and the MCP
 // server's sign-in (/oauth/) are private to everyone, as is anything asked
-// for with ?print= (the resume's PDF printer), as is /draw-diagrams. Cloudflare doesn't cache requests that carry the session cookie
+// for with ?print= (the resume's PDF printer), as are /draw-diagrams and /draw-excalidraw. Cloudflare doesn't cache requests that carry the session cookie
 // either (infra/alchemy.run.ts), so this is the second of two guards.
 import { defineMiddleware } from "astro:middleware";
 import { ADMIN_API_TOKEN } from "astro:env/server";
@@ -33,7 +33,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   // A print request is never cached, valid token or not: it may show a
   // version readers no longer see.
   const private_ =
-    context.locals.admin || print !== null || isAdminPath(path) || path === "/login" || path === "/logout" || path.startsWith("/oauth/") || path === "/draw-diagrams";
+    context.locals.admin || print !== null || isAdminPath(path) || path === "/login" || path === "/logout" || path.startsWith("/oauth/") || path === "/draw-diagrams" || path === "/draw-excalidraw";
   // A page that opted in but then failed must not be kept anywhere.
   const failed = response.status >= 500;
   if (!private_ && response.headers.has("Cache-Control") && !failed) return response;

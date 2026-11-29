@@ -144,7 +144,8 @@ type fixture struct {
 	token  string
 }
 
-func setup(t *testing.T, opts ...func(*editing.Service)) *fixture {
+// setup builds the server. opts are func(*editing.Service) or func(*Config).
+func setup(t *testing.T, opts ...any) *fixture {
 	t.Helper()
 	st := &memStore{Secrets: storetest.NewSecrets(), DiagramQueue: storetest.NewDiagramQueue(), posts: map[string]store.Post{}}
 	bucket := &memBucket{objects: map[string][]byte{}}
@@ -161,15 +162,23 @@ func setup(t *testing.T, opts ...func(*editing.Service)) *fixture {
 	loc, _ := time.LoadLocation("Asia/Kolkata")
 	edit := &editing.Service{Store: st, Pub: &publishing.Publisher{Bucket: bucket, Store: st}, Purge: purges}
 	for _, o := range opts {
-		o(edit)
+		if o, ok := o.(func(*editing.Service)); ok {
+			o(edit)
+		}
 	}
 	f.edit = edit
-	s := New(Config{
+	cfg := Config{
 		Store: st, Bucket: bucket, Auth: f.auth, Fetch: fetch,
 		Edit:    edit,
 		Resume:  &resume.Service{Store: storetest.NewResume(storetest.ResumeSeed()), Purge: purges},
 		BaseURL: base, SiteURL: "https://site.example", Loc: loc,
-	})
+	}
+	for _, o := range opts {
+		if o, ok := o.(func(*Config)); ok {
+			o(&cfg)
+		}
+	}
+	s := New(cfg)
 	f.srv.Config.Handler = s.Handler()
 	f.srv.Start()
 	t.Cleanup(f.srv.Close)

@@ -34,6 +34,7 @@ Checked 2026-10-05. Pin these in `go.mod` / `package.json` and bump deliberately
 | `@astrojs/node` | 11.1.6 |
 | `@astrojs/rss` | 4.0.19 |
 | `mermaid` | 12.3.0 — editor only: draws diagrams in the author's browser (§4, Diagrams); readers never load it |
+| `@excalidraw/excalidraw` (+ `react`, `react-dom`) | 0.18.1, 19.2.9 — only on `/draw-excalidraw`, the page the API's browser draws MCP's Excalidraw drawings on; readers never load it |
 | `typescript` (dev) | 6.0.3 — `astro check` doesn't support TypeScript 7 yet; `infra/` uses 7.0.2 |
 
 | Backend | Version | Role |
@@ -430,6 +431,22 @@ marker inside gets the `.excalidraw` part added whatever it was called. The rend
 images `class="excalidraw"`, and on a dark page CSS applies the filter Excalidraw's own dark mode
 uses, `invert(93%) hue-rotate(180deg)`. They stay `<img>`, so nothing in them can run.
 
+**Excalidraw over MCP.** Claude can draw too: `draw_excalidraw` takes Excalidraw elements in its
+"skeleton" format (shapes with labels, arrows that bind to shapes by id, frames) and makes the
+drawing in a browser, as with the mermaid diagrams: the Mac Mini's, else Cloudflare's. The API
+stores the elements under their hash and sends the browser to the site's
+`/draw-excalidraw?token=<slug>.<name>.<hash>.<expiry>.<hmac>`; the page reads them back, expands
+them with Excalidraw's own library (`@excalidraw/excalidraw`, loaded on that page only), and
+exports an SVG with the scene embedded and a PNG preview. Excalidraw's fonts are copied into
+`public/excalidraw/` at build (`scripts/copy-excalidraw-fonts.mjs`), so the page fetches nothing
+from elsewhere and the SVG carries them inline. The SVG becomes an ordinary
+`name.excalidraw.<hash>.svg` image, as an upload would; the tool returns its markdown snippet and
+the PNG, so Claude sees what it drew before putting it in the post. The elements and the image
+they made are kept as the drawing's latest version (`get_excalidraw`), for redrawing under the
+same name. Elements are checked first: known types only (no images or embeds), at most 500, ids
+that arrows and frames refer to must exist, since Excalidraw skips what it doesn't understand
+without a word.
+
 ### Publish semantics
 
 **Incremental, never a sync.** R2 is a flat key–value store: `posts/foo/1a2b3c4d.md` is one key
@@ -443,6 +460,8 @@ posts/serving-markdown/1a2b3c4d.md
 posts/serving-markdown/5e6f7a8b.md      ← an earlier version
 images/serving-markdown/diagram.3f2a9c1d.png
 diagrams/serving-markdown/9c1e5a7b3d2f4e60.json   ← a mermaid diagram, drawn light and dark
+scenes/serving-markdown/site-map.json              ← an Excalidraw drawing made over MCP: elements + image
+scenes/serving-markdown/site-map.4b1e…c0.json      ← those elements, as the drawing page read them
 ```
 
 **Re-publishing is the same command**, and saving in the editor is the same operation, so there's
@@ -499,6 +518,7 @@ is set:
 | `POST /admin/api/posts/:slug/images` | Upload one image (≤ 10 MB, must parse as PNG/JPEG/GIF/WebP/SVG); returns the reference to insert |
 | `POST /admin/api/posts/:slug/diagrams/missing` | The mermaid blocks in `{markdown}` with no stored drawing, as `{missing: [source…]}` |
 | `PUT /admin/api/posts/:slug/diagrams` | Store one diagram `{source, light, dark}` the editor drew. 422 if a drawing fails `render.CleanSVG`. Purges the edge if the post is live. |
+| `GET /admin/api/posts/:slug/excalidraw/:name/:hash` | The elements of a drawing being made over MCP, for `/draw-excalidraw` |
 | `POST /admin/api/preview` | Render `{slug, markdown}` exactly as the post page would; writes nothing |
 | `GET /admin/api/resume` | The resume draft, with `revision` and `published_revision` |
 | `PUT /admin/api/resume` | Save `{resume, revision}` as the draft. 422 if it doesn't fit the schema, 409 on a stale revision. Readers see nothing yet. |
@@ -569,6 +589,7 @@ directly; nothing goes through `web`.
 | `publish_post`, `unpublish_post` | Change the status; publishing defaults the date to today in `SITE_TIMEZONE` |
 | `add_image_from_url` | Copy an image from a public https URL (`internal/safefetch` refuses private addresses) |
 | `request_image_upload`, `get_image_upload` | A one-time link (10 minutes) where the user uploads an image from their device, by browser or `curl -F file=@…` |
+| `draw_excalidraw`, `get_excalidraw` | Make a drawing from Excalidraw elements: returns its markdown and a PNG of it (§4, Diagrams). Only when the API has a browser |
 | `get_resume` | The resume draft with its revision and the live version number; with `version`, a published version |
 | `update_resume` | Replace the draft with a whole resume; checked against the schema; readers see nothing yet |
 | `publish_resume` | Publish the draft: purges the edge and prints `resume.pdf` |

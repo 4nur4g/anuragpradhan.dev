@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "astro dev",
-    "build": "astro build",
+    "dev": "node scripts/copy-excalidraw-fonts.mjs && astro dev",
+    "build": "node scripts/copy-excalidraw-fonts.mjs && astro build",
     "preview": "astro preview",
     "check": "astro check",
     "start": "node ./dist/server/entry.mjs",
@@ -20,9 +20,12 @@
     "@codemirror/language": "6.13.1",
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.43.15",
+    "@excalidraw/excalidraw": "0.18.1",
     "@lezer/highlight": "1.2.5",
     "astro": "7.3.5",
-    "mermaid": "12.3.0"
+    "mermaid": "12.3.0",
+    "react": "19.2.9",
+    "react-dom": "19.2.9"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.10",

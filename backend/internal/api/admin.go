@@ -17,6 +17,7 @@ import (
 	"anuragpradhan.dev/backend/internal/publishing"
 	"anuragpradhan.dev/backend/internal/purge"
 	"anuragpradhan.dev/backend/internal/render"
+	"anuragpradhan.dev/backend/internal/storage"
 	"anuragpradhan.dev/backend/internal/store"
 )
 
@@ -60,6 +61,7 @@ func (s *Server) adminRoutes(r *gin.Engine) {
 	g.POST("/posts/:slug/images", s.adminUpload)
 	g.POST("/posts/:slug/diagrams/missing", s.adminMissingDiagrams)
 	g.PUT("/posts/:slug/diagrams", s.adminPutDiagram)
+	g.GET("/posts/:slug/excalidraw/:name/:hash", s.adminExcalidrawScene)
 	g.POST("/preview", s.adminPreview)
 	g.POST("/oauth/authorize", s.adminAuthorize) // 404 until EnableOAuth
 }
@@ -358,4 +360,19 @@ func cleanTags(in []string) []string {
 		}
 	}
 	return out
+}
+
+// adminExcalidrawScene returns the elements of a drawing being made over
+// MCP, for the site's drawing page (publishing.Drawing.Excalidraw).
+func (s *Server) adminExcalidrawScene(c *gin.Context) {
+	b, err := s.admin.pub.ExcalidrawScene(c.Request.Context(), c.Param("slug"), c.Param("name"), c.Param("hash"))
+	if errors.Is(err, storage.ErrNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+		return
+	}
+	if err != nil {
+		internalError(c, "admin: excalidraw scene", err)
+		return
+	}
+	c.Data(http.StatusOK, "application/json", append(append([]byte(`{"elements":`), b...), '}'))
 }
