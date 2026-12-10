@@ -209,6 +209,9 @@ func (b *memBucket) Exists(_ context.Context, key string) (bool, error) {
 
 type memStore struct{ posts map[string]store.Post }
 
+// CheckTags allows every tag, as an empty tag list does.
+func (s *memStore) CheckTags(context.Context, string, []string) error { return nil }
+
 func (s *memStore) GetAny(_ context.Context, slug string) (store.Post, error) {
 	p, ok := s.posts[slug]
 	if !ok {

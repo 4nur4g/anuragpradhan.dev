@@ -17,6 +17,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"anuragpradhan.dev/backend/internal/curation"
 	"anuragpradhan.dev/backend/internal/render"
 	"anuragpradhan.dev/backend/internal/resume"
 	"anuragpradhan.dev/backend/internal/storage"
@@ -42,8 +43,9 @@ type Server struct {
 	bucket   Bucket
 	renderer *render.Renderer
 	cache    htmlCache
-	admin    *admin          // nil unless EnableAdmin was called
-	resume   *resume.Service // nil unless EnableResume was called
+	admin    *admin            // nil unless EnableAdmin was called
+	resume   *resume.Service   // nil unless EnableResume was called
+	curation *curation.Service // nil unless EnableCuration was called
 }
 
 // New builds a Server.
@@ -62,6 +64,9 @@ func (s *Server) Handler() http.Handler {
 	// Serves post images from the bucket, for the site's /assets route to
 	// relay. Browsers never call this directly; production pages use the CDN.
 	r.GET("/assets/*key", s.asset)
+	if s.curation != nil {
+		s.curationRoutes(r)
+	}
 	if s.admin != nil {
 		s.adminRoutes(r)
 	}
@@ -81,6 +86,8 @@ type postJSON struct {
 	UpdatedAt   time.Time  `json:"updated_at"`
 	OGImage     string     `json:"og_image"`
 	ContentHTML string     `json:"content_html,omitempty"`
+	// Series is set on a single post that's part of a series.
+	Series *placeJSON `json:"series,omitempty"`
 }
 
 func (s *Server) toJSON(p store.Post) postJSON {
@@ -164,6 +171,16 @@ func (s *Server) getPost(c *gin.Context) {
 
 	out := s.toJSON(p)
 	out.ContentHTML = html
+	if s.curation != nil {
+		pl, ok, err := s.curation.PublicPlace(ctx, slug)
+		if err != nil {
+			internalError(c, "get post series", err)
+			return
+		}
+		if ok {
+			out.Series = toPlace(pl, false)
+		}
+	}
 	c.JSON(http.StatusOK, out)
 }
 

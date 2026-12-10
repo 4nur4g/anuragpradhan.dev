@@ -21,6 +21,7 @@ import (
 	"anuragpradhan.dev/backend/internal/api"
 	"anuragpradhan.dev/backend/internal/browser"
 	"anuragpradhan.dev/backend/internal/config"
+	"anuragpradhan.dev/backend/internal/curation"
 	"anuragpradhan.dev/backend/internal/drawqueue"
 	"anuragpradhan.dev/backend/internal/editing"
 	"anuragpradhan.dev/backend/internal/mcpserver"
@@ -146,6 +147,10 @@ func run() error {
 	}
 	cv := &resume.Service{Store: db, Purge: cdn, Printing: printing(cfg, bucket)}
 	server.EnableResume(cv)
+	// Tags, series and Start here: read by the site, changed by the editor
+	// and over MCP, all through this one service.
+	cur := &curation.Service{Store: db, Purge: cdn}
+	server.EnableCuration(cur)
 	if cv.Printing != nil {
 		// Version 1 after migration 0006 has no PDF. A moment's wait lets
 		// the site come up first when both deploy together.
@@ -185,8 +190,9 @@ func run() error {
 		loc, _ := time.LoadLocation(cfg.TimeZone) // checked by SetTimeZone above
 		mcp := mcpserver.New(mcpserver.Config{
 			Store: db, Bucket: bucket, Auth: signIn, Fetch: fetch,
-			Edit:   &editing.Service{Store: db, Pub: pub, Purge: cdn, Queue: queue},
-			Resume: cv,
+			Edit:     &editing.Service{Store: db, Pub: pub, Purge: cdn, Queue: queue},
+			Resume:   cv,
+			Curation: cur,
 			// Excalidraw drawings use the same browsers as the diagrams.
 			Sketch:  draw,
 			BaseURL: cfg.MCPURL, SiteURL: cfg.SiteURL, Loc: loc,

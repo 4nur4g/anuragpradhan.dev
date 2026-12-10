@@ -28,7 +28,7 @@ func testStore(t *testing.T) *Store {
 	if err := s.Migrate(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.pool.Exec(ctx, "TRUNCATE posts"); err != nil {
+	if _, err := s.pool.Exec(ctx, "TRUNCATE posts CASCADE"); err != nil {
 		t.Fatal(err)
 	}
 	return s
@@ -55,7 +55,7 @@ func TestVisibilityFollowsAuthorTimeZone(t *testing.T) {
 			loc, _ := time.LoadLocation(zone)
 			today := time.Now().In(loc)
 
-			if _, err := s.pool.Exec(ctx, "TRUNCATE posts"); err != nil {
+			if _, err := s.pool.Exec(ctx, "TRUNCATE posts CASCADE"); err != nil {
 				t.Fatal(err)
 			}
 			for _, p := range []Post{

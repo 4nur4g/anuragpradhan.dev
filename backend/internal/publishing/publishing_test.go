@@ -35,8 +35,19 @@ func (b *fakeBucket) Exists(_ context.Context, key string) (bool, error) {
 	return ok, nil
 }
 
-// fakeStore follows store.Store.Save's revision rules.
-type fakeStore struct{ posts map[string]store.Post }
+// fakeStore follows store.Store.Save's revision rules, and its tag rule
+// for the tags in tagList.
+type fakeStore struct {
+	posts   map[string]store.Post
+	tagList []string
+}
+
+func (s *fakeStore) CheckTags(_ context.Context, slug string, tags []string) error {
+	if e := store.UnknownTags(slug, s.tagList, s.posts[slug].Tags, tags); e != nil {
+		return e
+	}
+	return nil
+}
 
 func (s *fakeStore) GetAny(_ context.Context, slug string) (store.Post, error) {
 	p, ok := s.posts[slug]
@@ -249,5 +260,27 @@ func TestReadingTime(t *testing.T) {
 	}
 	if got := ReadingTime([]byte(strings.Repeat("w ", 401))); got != 3 {
 		t.Errorf("401 words = %d, want 3", got)
+	}
+}
+
+// Every save path, the CLI's included, refuses a tag that isn't on the
+// list, before uploading anything.
+func TestSaveKeepsToTheTagList(t *testing.T) {
+	p, b, s := setup()
+	d := draft("Hi.\n")
+	d.Meta.Tags = []string{"go", "legacy"}
+	if _, err := p.Save(context.Background(), d, store.AnyRevision, "cli"); err != nil {
+		t.Fatalf("with no tag list: %v", err)
+	}
+	s.tagList = []string{"go"}
+	d.Meta.Tags = []string{"go", "legacy", "brand-new"}
+	objects := len(b.objects)
+	_, err := p.Save(context.Background(), d, store.AnyRevision, "cli")
+	var invalid *InvalidError
+	if !errors.As(err, &invalid) || !strings.Contains(err.Error(), `"brand-new" not on the tag list`) {
+		t.Errorf("unknown tag: %v", err)
+	}
+	if len(b.objects) != objects {
+		t.Error("a refused save uploaded objects")
 	}
 }

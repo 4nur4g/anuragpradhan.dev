@@ -23,10 +23,19 @@ import (
 
 const token = "0123456789abcdef0123456789abcdef"
 
-// memStore keeps posts in memory with store.Store's revision rules.
+// memStore keeps posts in memory with store.Store's revision rules, and
+// its tag rule for the tags in tagList.
 type memStore struct {
-	posts map[string]store.Post
+	posts   map[string]store.Post
+	tagList []string
 	storetest.DiagramQueue
+}
+
+func (m *memStore) CheckTags(_ context.Context, slug string, tags []string) error {
+	if e := store.UnknownTags(slug, m.tagList, m.posts[slug].Tags, tags); e != nil {
+		return e
+	}
+	return nil
 }
 
 func (m *memStore) Ping(context.Context) error { return nil }

@@ -36,8 +36,18 @@ import (
 type memStore struct {
 	*storetest.Secrets
 	*storetest.DiagramQueue
-	mu    sync.Mutex
-	posts map[string]store.Post
+	mu      sync.Mutex
+	posts   map[string]store.Post
+	tagList []string // store.UnknownTags's list
+}
+
+func (m *memStore) CheckTags(_ context.Context, slug string, tags []string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if e := store.UnknownTags(slug, m.tagList, m.posts[slug].Tags, tags); e != nil {
+		return e
+	}
+	return nil
 }
 
 func (m *memStore) ListAll(context.Context) ([]store.Post, error) {

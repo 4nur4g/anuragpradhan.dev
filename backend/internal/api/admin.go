@@ -64,6 +64,9 @@ func (s *Server) adminRoutes(r *gin.Engine) {
 	g.GET("/posts/:slug/excalidraw/:name/:hash", s.adminExcalidrawScene)
 	g.POST("/preview", s.adminPreview)
 	g.POST("/oauth/authorize", s.adminAuthorize) // 404 until EnableOAuth
+	if s.curation != nil {
+		s.adminCurationRoutes(g)
+	}
 }
 
 // requireToken answers 404, not 401, so the routes don't advertise themselves.
@@ -86,6 +89,9 @@ type adminPostJSON struct {
 	// all drawn (internal/drawqueue): "drawing" (queued), "errors" (some
 	// don't parse) or "failed" (the browser kept failing).
 	Diagrams string `json:"diagrams,omitempty"`
+	// StartHere is the post's place in Start here (from 1), set on a single
+	// post that's in it.
+	StartHere int `json:"start_here,omitempty"`
 }
 
 func (s *Server) toAdminJSON(p store.Post) adminPostJSON {
@@ -140,6 +146,12 @@ func (s *Server) adminGet(c *gin.Context) {
 	}
 	out := s.toAdminJSON(p)
 	out.Markdown = string(body)
+	if s.curation != nil {
+		if err := s.curationOf(c, &out); err != nil {
+			internalError(c, "admin: curation of "+p.Slug, err)
+			return
+		}
+	}
 	if c.Query("html") == "1" {
 		html, ok := s.cache.get(p.Slug, p.UpdatedAt)
 		if !ok {
@@ -375,4 +387,27 @@ func (s *Server) adminExcalidrawScene(c *gin.Context) {
 		return
 	}
 	c.Data(http.StatusOK, "application/json", append(append([]byte(`{"elements":`), b...), '}'))
+}
+
+// curationOf adds where a post stands in its series (drafts counted) and
+// in Start here, for the editor's settings drawer.
+func (s *Server) curationOf(c *gin.Context, out *adminPostJSON) error {
+	ctx := c.Request.Context()
+	pl, ok, err := s.curation.PlaceOf(ctx, out.Slug)
+	if err != nil {
+		return err
+	}
+	if ok {
+		out.Series = toPlace(pl, true)
+	}
+	sh, err := s.curation.StartHere(ctx)
+	if err != nil {
+		return err
+	}
+	for _, p := range sh.Posts {
+		if p.Slug == out.Slug {
+			out.StartHere = p.Part
+		}
+	}
+	return nil
 }

@@ -29,6 +29,11 @@ var slugPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 // ValidSlug reports whether s is lowercase words joined by hyphens.
 func ValidSlug(s string) bool { return slugPattern.MatchString(s) }
 
+// ReservedSlug reports whether a post can't have this slug because an admin
+// route sits where its URL would: PUT /admin/api/posts/tags is the bulk
+// retag, so a post named "tags" could never be saved.
+func ReservedSlug(s string) bool { return s == "tags" }
+
 // Parse returns the header and the markdown body. The file must start with a
 // `---` line and the header must end with another `---` line.
 func Parse(raw []byte) (Meta, []byte, error) {
@@ -65,8 +70,11 @@ func Parse(raw []byte) (Meta, []byte, error) {
 // at publish time with a readable message.
 func (m Meta) Validate() error {
 	var errs []error
-	if !ValidSlug(m.Slug) {
+	switch {
+	case !ValidSlug(m.Slug):
 		errs = append(errs, fmt.Errorf("slug %q must be lowercase words joined by hyphens", m.Slug))
+	case ReservedSlug(m.Slug):
+		errs = append(errs, fmt.Errorf("slug %q is reserved; choose another", m.Slug))
 	}
 	if m.Title == "" {
 		errs = append(errs, errors.New("title is required"))

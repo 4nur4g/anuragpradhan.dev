@@ -101,3 +101,14 @@ func TestFormatRoundTrips(t *testing.T) {
 		t.Errorf("round trip = %+v, body %q\n%s", got, body, out)
 	}
 }
+
+func TestReservedSlug(t *testing.T) {
+	m := Meta{Slug: "tags", Title: "T", Status: "draft"}
+	if err := m.Validate(); err == nil || !strings.Contains(err.Error(), "reserved") {
+		t.Errorf("slug tags: %v, want it refused as reserved", err)
+	}
+	m.Slug = "tags-i-use"
+	if err := m.Validate(); err != nil {
+		t.Errorf("slug tags-i-use: %v", err)
+	}
+}

@@ -86,7 +86,7 @@ anuragpradhan/
 ├── backend/           one Go module, two entry points
 │   ├── cmd/api/       main.go — the HTTP API
 │   ├── cmd/publish/   main.go — the publisher CLI
-│   ├── internal/      api, publishing, editing, store (pgx), storage (R2), render (goldmark), frontmatter,
+│   ├── internal/      api, publishing, editing, curation, store (pgx), storage (R2), render (goldmark), frontmatter,
 │   │                  browser + drawqueue (draw diagrams for saves made with no editor open),
 │   │                  browserd (cmd/browserd: the browser service on the Mac Mini),
 │   │                  mcpserver + oauth + safefetch (the MCP server and its sign-in),
@@ -141,6 +141,11 @@ themselves). See [MCP server](#mcp-server).
 
 `0007` adds `diagram_jobs`, the queue of posts whose mermaid diagrams a browser still has to
 draw: one row per post, with its state, tries, lease and what didn't draw (§4, Diagrams).
+
+`0008` adds curation: `tags` (the managed tag list), `series` and `series_posts` (ordered groups
+of posts, one series per post), `start_here` (the homepage's reading list) and `list_revisions`
+(the revisions of the lists that aren't rows of their own). `posts.tags` stays an array of slugs.
+See [Curation](#curation).
 
 `revision` is an optimistic lock. Every save sends the revision it loaded and the `UPDATE` matches
 on it (`WHERE slug = $1 AND revision = $2`), so of two saves made from the same starting point
@@ -514,7 +519,10 @@ or an editor save purges them (§8, Caching).
 | Endpoint | Returns |
 |---|---|
 | `GET /api/posts` | Published posts, newest first: slug, title, description, tags, dates, reading time. No body. |
-| `GET /api/posts/:slug` | The above plus `content_html`. 404 if missing, draft, or future-dated. |
+| `GET /api/posts/:slug` | The above plus `content_html`, and `series: {slug, title, part, of, prev, next}` when it's in one. 404 if missing, draft, or future-dated. |
+| `GET /api/home` | Start here (posts on the site, in order) and the series that have any, with their counts. |
+| `GET /api/series/:slug` | A series and its parts on the site, numbered from 1 without gaps. 404 if none is live. |
+| `GET /api/tags`, `GET /api/tags/:slug` | Tags on the list that are on a post on the site, with labels, descriptions and counts; one tag adds its posts. |
 | `GET /api/resume` | The newest published resume version, with roles marked `draft` left out. |
 | `GET /api/resume.pdf` | The newest printed PDF, streamed from the bucket. 404 until the first print. |
 | `GET /healthz` | Liveness — checks DB connectivity. Used by Railway. |
@@ -543,6 +551,8 @@ is set:
 | `GET /admin/api/resume/versions/:n` | One version with content and draft roles; `latest` is the one readers see |
 | `POST /admin/api/resume/versions/:n/restore` | Publish version `n` again as the newest, and make it the draft `{revision}` |
 | `POST /admin/api/resume/versions/:n/pdf` | Print version `n` to PDF again, in the background (202) |
+
+The curation routes (tags, series, Start here) are listed under [Curation](#curation).
 
 Every request needs `X-Admin-Token`, compared in constant time; without it they answer 404. Only
 the site calls them, server-side. The token matters even on a private network, because the
@@ -610,6 +620,7 @@ directly; nothing goes through `web`.
 | `update_resume` | Replace the draft with a whole resume; checked against the schema; readers see nothing yet |
 | `publish_resume` | Publish the draft: purges the edge and prints `resume.pdf` |
 | `list_resume_versions`, `restore_resume_version` | Every published version with its PDF's status; restoring publishes an old one again as the newest |
+| `list_tags`, `save_tag`, `merge_tag`, `delete_tag`, `set_post_tags`, `list_series`, `get_series`, `save_series`, `delete_series`, `set_post_series`, `get_start_here`, `set_start_here` | Curation, one tool per admin route ([Curation](#curation)) |
 
 The resume tools go through `internal/resume`, as `/admin/resume` does, so both check, lock,
 publish and print identically, and `edited_via`/`published_via` record `mcp`.
@@ -646,6 +657,58 @@ the signing-in computer (Claude Code), any port. Apps identify themselves with a
 Metadata Document (an https URL, fetched and checked), or by dynamic registration, which only
 accepts those same redirects. A look-alike page that collected the password still couldn't get a
 code sent anywhere else.
+
+### Curation
+
+Three things arrange posts for readers, beside the newest-first list:
+
+- **Tags** come from a managed list (`tags`: slug, label, description). A post may only be given
+  a tag on the list; one it already carries is accepted until it's retagged, so posts tagged
+  before the list existed still save. While the list is empty nothing is enforced. The rule is
+  `store.UnknownTags`, checked in `publishing.Publisher.Save`, so the editor, MCP and the
+  publisher CLI all refuse an unknown tag the same way, naming the valid ones, before anything is
+  uploaded.
+- **Series** are ordered groups of posts (`series`, `series_posts`). A post is in at most one
+  (a `UNIQUE` on the post); saving a series that takes a post from another is refused unless
+  it's asked to move it.
+- **Start here** is the homepage's 1 to 6 posts for a new reader (4 or 5 read best).
+
+`backend/internal/curation` is the one place they change, for the admin API and MCP alike (and,
+later, a restore from backup), as `internal/editing` is for saving posts: it holds the rules,
+checks revisions, and purges the edge after every change. Each change is one transaction in
+`internal/store` (`curation.go`). Every list has a revision, like a post: the tag list and Start
+here in `list_revisions`, each series on its row. A change made from a stale revision is
+refused with a 409 rather than overwriting the other tab's. Merging a tag, or retagging posts in
+bulk, saves each post it changes as a new revision, so an editor open on one can't save the old
+tag back. Deleting a post (by hand) drops it from its series and Start here.
+
+Readers only ever see posts on the site: drafts and scheduled posts keep their place in a series
+or Start here but are left out of every public answer, and a series is renumbered around them.
+
+| Admin route (`/admin/api`) | Does |
+|---|---|
+| `GET /tags` | The list with post counts (all, and on the site), its `revision`, and `unlisted` tags posts still carry |
+| `PUT /tags/:slug` | Add a tag, or change its label and description `{label, description, revision}` (the list's revision) |
+| `POST /tags/:slug/merge` | Move every post to `{into, revision}`, then delete the tag. Returns each post's new revision |
+| `DELETE /tags/:slug` | Delete `{revision}` a tag no post carries (422 otherwise) |
+| `PUT /posts/tags` | Bulk retag `{changes: [{slug, revision, tags}]}`, all or none, one purge |
+| `GET /series`, `GET /series/:slug` | Series in homepage order, with parts (drafts marked `status`, `live`) and `revision` |
+| `PUT /series/:slug` | Create (`revision: 0`) or replace `{revision, title, description, position, posts: [slug], move}` |
+| `DELETE /series/:slug` | Remove the grouping `{revision}`; the posts stay |
+| `PUT /posts/:slug/series` | Put a post into `{series, part, revision}` (part left out: the end), move it, or `{series: null, revision}` to take it out. `revision` is the series changed: the one it goes into, or leaves |
+| `GET /start-here`, `PUT /start-here` | The list and its revision; replace it `{revision, posts: [slug]}`, warning outside 4 to 5 |
+
+All answer 409 (with the current `revision`) on a stale revision, 422 with a readable message for
+a broken rule, and 404 for a missing tag, series or post. `GET /posts/:slug` adds the post's
+`series` (with the series' revision, for the editor's drawer) and its `start_here` place.
+
+**Webapp first, MCP in the same phase.** Every curation route has an MCP tool calling the same
+service: `list_tags`, `save_tag`, `merge_tag`, `delete_tag`, `set_post_tags`, `list_series`,
+`get_series`, `save_series`, `delete_series`, `set_post_series`, `get_start_here`,
+`set_start_here`; `get_post` and `list_posts` show a post's `series`. A new curation feature lands
+in the admin API with its tests first, and its MCP tool in the same change, never later. The
+server's instructions give Claude a short guide to the three, and the rule that no customer
+names, logos, data or screenshots of customer projects go in a post.
 
 ## 6. Environments
 

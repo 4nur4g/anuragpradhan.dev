@@ -37,6 +37,9 @@ type Bucket interface {
 type Store interface {
 	GetAny(ctx context.Context, slug string) (store.Post, error)
 	Save(ctx context.Context, p store.Post, expected int) (int, error)
+	// CheckTags refuses tags that aren't on the managed tag list (a
+	// *store.UnknownTagsError), unless the post already carries them.
+	CheckTags(ctx context.Context, slug string, tags []string) error
 }
 
 // Publisher saves posts.
@@ -78,6 +81,14 @@ func (e *InvalidError) Unwrap() error { return e.Err }
 func (p *Publisher) Save(ctx context.Context, d Draft, expected int, via string) (int, error) {
 	if err := d.Meta.Validate(); err != nil {
 		return 0, &InvalidError{err}
+	}
+	// Every save path comes through here, the CLI's included, so none can
+	// give a post a tag that isn't on the list.
+	var unknown *store.UnknownTagsError
+	if err := p.Store.CheckTags(ctx, d.Meta.Slug, d.Meta.Tags); errors.As(err, &unknown) {
+		return 0, &InvalidError{err}
+	} else if err != nil {
+		return 0, err
 	}
 	if err := p.checkImages(ctx, d); err != nil {
 		return 0, err

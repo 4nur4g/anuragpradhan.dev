@@ -11,6 +11,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"anuragpradhan.dev/backend/internal/curation"
 	"anuragpradhan.dev/backend/internal/frontmatter"
 	"anuragpradhan.dev/backend/internal/oauth"
 	"anuragpradhan.dev/backend/internal/publishing"
@@ -19,6 +20,8 @@ import (
 )
 
 const instructions = `Tools for writing and publishing posts on the anuragpradhan.dev blog, as its admin.
+
+Never put customer names, logos, data, or screenshots of customer projects in a post.
 
 Posts are markdown. Every post has a revision that goes up with each save. Read a post (get_post) before changing it, and pass the revision you read: a save is refused if the post changed since, so nobody's edit is lost. After a refusal, read the post again and redo the change.
 
@@ -75,6 +78,8 @@ type postInfo struct {
 	// Diagrams is set by get_post and list_posts, only when not every
 	// mermaid diagram in the post is drawn.
 	Diagrams *diagramsInfo `json:"diagrams,omitempty" jsonschema:"only when some mermaid diagrams aren't drawn"`
+	// Series is set by get_post and list_posts for a post in a series.
+	Series *placeInfo `json:"series,omitempty" jsonschema:"the series it's part of, drafts counted"`
 }
 
 type diagramsInfo struct {
@@ -174,12 +179,21 @@ func (s *Server) listPosts(ctx context.Context, _ *mcp.CallToolRequest, in listI
 	if err != nil {
 		return nil, listOut{}, err
 	}
+	var places map[string]curation.Place
+	if s.curation != nil {
+		if places, err = s.curation.Places(ctx); err != nil {
+			return nil, listOut{}, err
+		}
+	}
 	out := listOut{Posts: []postInfo{}}
 	for _, p := range posts {
 		if in.Status == "" || p.Status == in.Status {
 			info := s.info(p)
 			j, ok := jobs[p.Slug]
 			info.Diagrams = diagrams(j, ok)
+			if pl, ok := places[p.Slug]; ok {
+				info.Series = placeOf(pl)
+			}
 			out.Posts = append(out.Posts, info)
 		}
 	}
@@ -202,6 +216,15 @@ func (s *Server) getPost(ctx context.Context, _ *mcp.CallToolRequest, in slugIn)
 		return nil, getOut{}, err
 	}
 	info.Diagrams = diagrams(j, ok)
+	if s.curation != nil {
+		pl, ok, err := s.curation.PlaceOf(ctx, p.Slug)
+		if err != nil {
+			return nil, getOut{}, err
+		}
+		if ok {
+			info.Series = placeOf(pl)
+		}
+	}
 	return nil, getOut{Post: info, Markdown: string(body)}, nil
 }
 

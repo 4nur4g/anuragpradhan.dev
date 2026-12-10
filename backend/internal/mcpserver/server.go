@@ -25,6 +25,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"anuragpradhan.dev/backend/internal/curation"
 	"anuragpradhan.dev/backend/internal/editing"
 	"anuragpradhan.dev/backend/internal/oauth"
 	"anuragpradhan.dev/backend/internal/publishing"
@@ -54,8 +55,11 @@ type Config struct {
 	Bucket Bucket
 	Edit   *editing.Service
 	Resume *resume.Service // nil leaves out the resume tools
-	Auth   *oauth.Server
-	Fetch  oauth.Fetcher // fetches images for add_image_from_url
+	// Curation changes tags, series and Start here. Nil leaves out the
+	// curation tools, and the series field on posts.
+	Curation *curation.Service
+	Auth     *oauth.Server
+	Fetch    oauth.Fetcher // fetches images for add_image_from_url
 	// Sketch makes Excalidraw drawings in a browser (draw_excalidraw). Nil
 	// leaves the Excalidraw tools out.
 	Sketch *publishing.Drawing
@@ -68,24 +72,25 @@ type Config struct {
 
 // Server serves the MCP port.
 type Server struct {
-	store   Store
-	bucket  Bucket
-	edit    *editing.Service
-	resume  *resume.Service
-	pub     *publishing.Publisher
-	auth    *oauth.Server
-	fetch   oauth.Fetcher
-	sketch  *publishing.Drawing
-	baseURL string
-	siteURL string
-	loc     *time.Location
-	mcp     *mcp.Server
+	store    Store
+	bucket   Bucket
+	edit     *editing.Service
+	resume   *resume.Service
+	curation *curation.Service
+	pub      *publishing.Publisher
+	auth     *oauth.Server
+	fetch    oauth.Fetcher
+	sketch   *publishing.Drawing
+	baseURL  string
+	siteURL  string
+	loc      *time.Location
+	mcp      *mcp.Server
 }
 
 // New builds the server.
 func New(c Config) *Server {
 	s := &Server{
-		store: c.Store, bucket: c.Bucket, edit: c.Edit, resume: c.Resume, pub: c.Edit.Pub, auth: c.Auth, fetch: c.Fetch, sketch: c.Sketch,
+		store: c.Store, bucket: c.Bucket, edit: c.Edit, resume: c.Resume, curation: c.Curation, pub: c.Edit.Pub, auth: c.Auth, fetch: c.Fetch, sketch: c.Sketch,
 		baseURL: strings.TrimSuffix(c.BaseURL, "/"), siteURL: strings.TrimSuffix(c.SiteURL, "/"), loc: c.Loc,
 	}
 	if s.loc == nil {
@@ -98,6 +103,9 @@ func New(c Config) *Server {
 	if s.resume != nil {
 		text += resumeInstructions
 	}
+	if s.curation != nil {
+		text += curationInstructions
+	}
 	s.mcp = mcp.NewServer(&mcp.Implementation{Name: "anuragpradhan-blog", Title: "anuragpradhan.dev blog", Version: "1.0.0"},
 		&mcp.ServerOptions{Instructions: text})
 	s.addTools(s.mcp)
@@ -106,6 +114,9 @@ func New(c Config) *Server {
 	}
 	if s.resume != nil {
 		s.addResumeTools(s.mcp)
+	}
+	if s.curation != nil {
+		s.addCurationTools(s.mcp)
 	}
 	return s
 }

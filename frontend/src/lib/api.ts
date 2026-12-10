@@ -15,8 +15,20 @@ export interface Post {
   og_image: string;
 }
 
+/** Where a post stands in its series; prev and next are its neighbours. */
+export interface SeriesPlace {
+  slug: string;
+  title: string;
+  part: number;
+  of: number;
+  prev: { slug: string; title: string } | null;
+  next: { slug: string; title: string } | null;
+}
+
 export interface PostWithContent extends Post {
   content_html: string;
+  /** Set when the post is part of a series, counting only posts on the site. */
+  series?: SeriesPlace;
 }
 
 async function get<T>(path: string): Promise<T | undefined> {
@@ -35,6 +47,64 @@ export async function listPosts(): Promise<Post[]> {
 
 export async function getPost(slug: string): Promise<PostWithContent | undefined> {
   return get<PostWithContent>(`/api/posts/${encodeURIComponent(slug)}`);
+}
+
+// ---------------------------------------------------------------- curation
+// Tags, series and Start here (backend/internal/curation). Readers only see
+// posts on the site: drafts and scheduled posts are left out, and series
+// renumbered around them.
+
+export interface SeriesSummary {
+  slug: string;
+  title: string;
+  description: string;
+  /** Parts on the site. */
+  count: number;
+}
+
+export interface Home {
+  start_here: Post[];
+  /** In homepage order; only series with a part on the site. */
+  series: SeriesSummary[];
+}
+
+export interface Series {
+  slug: string;
+  title: string;
+  description: string;
+  posts: (Post & { part: number })[];
+}
+
+export interface Tag {
+  slug: string;
+  label: string;
+  description: string;
+  /** Posts on the site carrying it. */
+  count: number;
+}
+
+export interface TagWithPosts extends Tag {
+  /** Newest first. */
+  posts: Post[];
+}
+
+/** Start here and the series, for the homepage. */
+export async function getHome(): Promise<Home> {
+  return (await get<Home>("/api/home")) ?? { start_here: [], series: [] };
+}
+
+/** A series as readers see it; undefined if it has nothing on the site. */
+export function getSeries(slug: string): Promise<Series | undefined> {
+  return get<Series>(`/api/series/${encodeURIComponent(slug)}`);
+}
+
+/** The tags on any post on the site, by label. */
+export async function listTags(): Promise<Tag[]> {
+  return (await get<Tag[]>("/api/tags")) ?? [];
+}
+
+export function getTag(slug: string): Promise<TagWithPosts | undefined> {
+  return get<TagWithPosts>(`/api/tags/${encodeURIComponent(slug)}`);
 }
 
 // ------------------------------------------------------------------ resume
@@ -108,6 +178,10 @@ export interface AdminPost extends Omit<Post, "published_at"> {
 export interface AdminPostWithBody extends AdminPost {
   markdown: string;
   content_html?: string;
+  /** Its series, drafts counted, with the series' revision for setPostSeries. */
+  series?: SeriesPlace & { revision: number };
+  /** Its place in Start here, from 1; absent if it isn't in it. */
+  start_here?: number;
 }
 
 /** "draft", "scheduled" (published but dated in the future), or "live". */
@@ -217,6 +291,134 @@ export function getExcalidrawScene(slug: string, name: string, hash: string): Pr
     `/admin/api/posts/${encodeURIComponent(slug)}/excalidraw/${encodeURIComponent(name)}/${encodeURIComponent(hash)}`,
   );
 }
+
+// ------------------------------------------------------- admin: curation
+// The writes take the revision last read and answer 409 (with the current
+// revision) if it's stale, 422 with a message for a broken rule.
+
+/** A post in a list (a series or Start here) as the editor sees it, drafts included. */
+export interface AdminPart extends AdminPost {
+  part: number;
+  /** On the site now; readers don't see the others. */
+  live: boolean;
+}
+
+export interface AdminTag {
+  slug: string;
+  label: string;
+  description: string;
+  /** Posts carrying it, drafts included. */
+  posts: number;
+  /** Of those, on the site. */
+  published: number;
+  updated_at: string;
+}
+
+export interface AdminTagList {
+  /** The list's revision, for every tag write. */
+  revision: number;
+  tags: AdminTag[];
+  /** Tags posts carry that aren't on the list (from before it). */
+  unlisted: { slug: string; posts: number }[];
+}
+
+export interface AdminSeries {
+  slug: string;
+  title: string;
+  description: string;
+  /** Order on the homepage, low first. */
+  position: number;
+  revision: number;
+  updated_at: string;
+  posts: AdminPart[];
+}
+
+export interface AdminStartHere {
+  revision: number;
+  posts: AdminPart[];
+}
+
+/** A curation write's answer, passed through. */
+export interface CurationResult<B = object> {
+  status: number;
+  body: B & { revision?: number; warning?: string; error?: string };
+}
+
+type PostRevisions = { posts: { slug: string; revision: number }[] };
+
+function curationWrite<B>(path: string, method: string, body: unknown): Promise<CurationResult<B>> {
+  const init = { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) };
+  // Every write purges the edge; don't time out one that may have landed.
+  return adminFetch(path, init, 60_000).then(result) as Promise<CurationResult<B>>;
+}
+
+const enc = encodeURIComponent;
+
+export async function adminListTags(): Promise<AdminTagList> {
+  return (await adminJSON<AdminTagList>("/admin/api/tags")) ?? { revision: 0, tags: [], unlisted: [] };
+}
+
+/** Add a tag to the list, or change its label and description. */
+export const saveTag = (slug: string, tag: { label: string; description: string }, revision: number) =>
+  curationWrite(`/admin/api/tags/${enc(slug)}`, "PUT", { ...tag, revision });
+
+/** Move every post from slug to into, then delete slug. Each post retagged moves on a revision. */
+export const mergeTag = (slug: string, into: string, revision: number) =>
+  curationWrite<PostRevisions>(`/admin/api/tags/${enc(slug)}/merge`, "POST", { into, revision });
+
+/** Delete a tag no post carries. */
+export const deleteTag = (slug: string, revision: number) =>
+  curationWrite(`/admin/api/tags/${enc(slug)}`, "DELETE", { revision });
+
+/** Retag many posts at once, all or none. */
+export const setPostTags = (changes: { slug: string; revision: number; tags: string[] }[]) =>
+  curationWrite<PostRevisions>("/admin/api/posts/tags", "PUT", { changes });
+
+export async function adminListSeries(): Promise<AdminSeries[]> {
+  return (await adminJSON<AdminSeries[]>("/admin/api/series")) ?? [];
+}
+
+export function adminGetSeries(slug: string): Promise<AdminSeries | undefined> {
+  return adminJSON<AdminSeries>(`/admin/api/series/${enc(slug)}`);
+}
+
+export interface SeriesInput {
+  title: string;
+  description: string;
+  position: number;
+  /** Post slugs, part 1 first. */
+  posts: string[];
+  /** Take posts out of another series instead of refusing them. */
+  move?: boolean;
+}
+
+/** Create a series (revision 0) or replace one whole. */
+export const saveSeries = (slug: string, series: SeriesInput, revision: number) =>
+  curationWrite(`/admin/api/series/${enc(slug)}`, "PUT", { ...series, revision });
+
+/** Remove the grouping; its posts are untouched. */
+export const deleteSeries = (slug: string, revision: number) =>
+  curationWrite(`/admin/api/series/${enc(slug)}`, "DELETE", { revision });
+
+/**
+ * Put a post into a series as part (omitted: the last), move it, or with
+ * series null take it out. revision is the series changed: the one it goes
+ * into, or the one it leaves.
+ */
+export const setPostSeries = (slug: string, series: string | null, revision: number, part?: number) =>
+  curationWrite<{ series: (SeriesPlace & { revision: number }) | null }>(`/admin/api/posts/${enc(slug)}/series`, "PUT", {
+    series,
+    part,
+    revision,
+  });
+
+export function adminGetStartHere(): Promise<AdminStartHere | undefined> {
+  return adminJSON<AdminStartHere>("/admin/api/start-here");
+}
+
+/** Replace Start here with 1 to 6 posts, in order; warns outside 4 to 5. */
+export const setStartHere = (posts: string[], revision: number) =>
+  curationWrite("/admin/api/start-here", "PUT", { posts, revision });
 
 export function getResumeDraft(): Promise<ResumeDraft | undefined> {
   return adminJSON<ResumeDraft>("/admin/api/resume");
