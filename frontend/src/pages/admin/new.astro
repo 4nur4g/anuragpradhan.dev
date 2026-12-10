@@ -1,7 +1,7 @@
 ---
 import Editor from "../../components/Editor.astro";
 import Base from "../../layouts/Base.astro";
-import { emptyValues, submitEditor, type EditorValues } from "../../lib/editor";
+import { editorCuration, emptyValues, submitEditor, type EditorValues } from "../../lib/editor";
 
 let values: EditorValues = emptyValues;
 let error: string | undefined;
@@ -11,8 +11,9 @@ if (Astro.request.method === "POST") {
   ({ values, error } = outcome);
   Astro.response.status = outcome.status;
 }
+const curation = await editorCuration();
 ---
 
 <Base title="New post" bare>
-  <Editor values={values} isNew error={error} />
+  <Editor values={values} isNew error={error} curation={curation} />
 </Base>

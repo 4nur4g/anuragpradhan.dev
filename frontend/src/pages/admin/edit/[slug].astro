@@ -2,11 +2,12 @@
 import Editor from "../../../components/Editor.astro";
 import Base from "../../../layouts/Base.astro";
 import { getAny } from "../../../lib/api";
-import { submitEditor, valuesFromPost, type EditorValues } from "../../../lib/editor";
+import { editorCuration, submitEditor, valuesFromPost, type EditorValues } from "../../../lib/editor";
 
 const slug = Astro.params.slug ?? "";
 let values: EditorValues | undefined;
 let error: string | undefined;
+let post: Awaited<ReturnType<typeof getAny>>;
 
 if (Astro.request.method === "POST") {
   const outcome = await submitEditor(await Astro.request.formData());
@@ -14,16 +15,19 @@ if (Astro.request.method === "POST") {
   ({ values, error } = outcome);
   Astro.response.status = outcome.status;
 } else {
-  const post = await getAny(slug);
+  post = await getAny(slug);
   if (!post) return Astro.rewrite("/404");
   values = valuesFromPost(post);
 }
+const curation = await editorCuration(slug, post);
 
 const saved = Astro.url.searchParams.get("saved");
 const warning = Astro.url.searchParams.get("warning");
-const message = saved ? `Saved · revision ${saved}` : undefined;
+// From the series form posted without JavaScript (pages/admin/post-series).
+const series = Astro.url.searchParams.get("series");
+const message = saved ? `Saved · revision ${saved}` : series ?? undefined;
 ---
 
 <Base title={`Edit: ${values.title || slug}`} bare>
-  <Editor values={values} isNew={false} error={error ?? warning ?? undefined} message={message} />
+  <Editor values={values} isNew={false} error={error ?? warning ?? undefined} message={message} curation={curation} />
 </Base>

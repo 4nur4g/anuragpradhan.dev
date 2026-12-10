@@ -1,7 +1,17 @@
 // Form handling shared by /admin/new and /admin/edit/[slug] when the editor
 // is submitted as a plain form (no JavaScript). With JavaScript, the editor
 // script posts the same fields as JSON to /admin/save/[slug] instead.
-import { savePost, type AdminPostWithBody, type SaveInput } from "./api";
+import {
+  adminGetStartHere,
+  adminListSeries,
+  adminListTags,
+  getAny,
+  savePost,
+  type AdminPostWithBody,
+  type AdminTag,
+  type SaveInput,
+  type SeriesPlace,
+} from "./api";
 
 /** What the editor form shows. */
 export interface EditorValues {
@@ -46,7 +56,9 @@ export function valuesFromForm(form: FormData): EditorValues {
     // One line each, though the editor shows them as wrapping text boxes.
     title: text("title").replace(/\s*[\r\n]+\s*/g, " "),
     description: text("description").replace(/\s*[\r\n]+\s*/g, " "),
-    tags: text("tags"),
+    // Chips (one "tag" per ticked box) when the managed list has tags; the
+    // free-text box when it doesn't.
+    tags: form.has("tag_chips") ? form.getAll("tag").map(String).join(", ") : text("tags"),
     // The clicked button names the status: "Save draft" or "Publish".
     status: text("status") === "published" ? "published" : "draft",
     published_at: text("published_at"),
@@ -82,4 +94,50 @@ export async function submitEditor(form: FormData): Promise<SubmitOutcome> {
     return { redirect: `/admin/edit/${values.slug}?${q}` };
   }
   return { error: body.error ?? `Save failed (${status}).`, values, status };
+}
+
+/** What the settings drawer shows beside the post's own fields. */
+export interface EditorCuration {
+  /** The managed list; empty means tags are typed freely. */
+  tags: Pick<AdminTag, "slug" | "label">[];
+  /** Every series, with the revision a move into it needs. */
+  series: SeriesOption[];
+  /** The post's series, with that series' revision; absent if in none. */
+  place?: SeriesPlace & { revision: number };
+  /** Its place in Start here, from 1, and how many there are. */
+  startHere?: { at: number; of: number };
+}
+
+export interface SeriesOption {
+  slug: string;
+  title: string;
+  revision: number;
+  parts: number;
+}
+
+export const seriesOptions = (all: Awaited<ReturnType<typeof adminListSeries>>): SeriesOption[] =>
+  all.map((s) => ({ slug: s.slug, title: s.title, revision: s.revision, parts: s.posts.length }));
+
+/**
+ * The drawer's curation for a post (or a new one, with no slug). A failure
+ * to load it leaves the drawer as it was before curation: free-text tags.
+ */
+export async function editorCuration(slug?: string, post?: AdminPostWithBody): Promise<EditorCuration> {
+  try {
+    const [tags, series, start, p] = await Promise.all([
+      adminListTags(),
+      adminListSeries(),
+      slug ? adminGetStartHere() : undefined,
+      slug && !post ? getAny(slug) : post,
+    ]);
+    const at = start?.posts.findIndex((x) => x.slug === slug) ?? -1;
+    return {
+      tags: tags.tags.map(({ slug, label }) => ({ slug, label })),
+      series: seriesOptions(series),
+      place: p?.series,
+      startHere: at >= 0 ? { at: at + 1, of: start!.posts.length } : undefined,
+    };
+  } catch {
+    return { tags: [], series: [] };
+  }
 }

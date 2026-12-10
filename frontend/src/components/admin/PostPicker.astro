@@ -1,0 +1,45 @@
+---
+// Choosing a post to add to a list (a series, Start here): a select of
+// posts in groups, and a box that filters it once the page's script runs
+// (lib/curation-page.ts). Submits `add` with the button's action "add".
+interface Option {
+  slug: string;
+  title: string;
+  /** After the title: draft, or the series it's in. */
+  note?: string;
+  disabled?: boolean;
+}
+interface Props {
+  id: string;
+  label: string;
+  groups: { label: string; options: Option[] }[];
+  button: string;
+  /** Why nothing can be added now, in place of the picker. */
+  closed?: string;
+}
+const { id, label, groups, button, closed } = Astro.props;
+const any = groups.some((g) => g.options.some((o) => !o.disabled));
+---
+
+<div class="picker">
+  <label class="label" for={id}>{label}</label>
+  {closed ? (
+    <p class="hint">{closed}</p>
+  ) : !any ? (
+    <p class="hint">Every post is in already.</p>
+  ) : (
+    <>
+      <input class="picker-filter" type="search" placeholder="Filter posts…" aria-label="Filter posts" autocomplete="off" data-filter={id} hidden />
+      <select id={id} name="add" size="7">
+        {groups.filter((g) => g.options.length).map((g) => (
+          <optgroup label={g.label}>
+            {g.options.map((o) => (
+              <option value={o.slug} disabled={o.disabled}>{o.title}{o.note && ` — ${o.note}`}</option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+      <button class="button" type="submit" name="action" value="add">{button}</button>
+    </>
+  )}
+</div>

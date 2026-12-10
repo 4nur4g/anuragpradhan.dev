@@ -587,7 +587,7 @@ none of it. The editor's script is bundled only into the editor pages, and fetch
 CodeMirror chunk from there, and mermaid.js only when there's a diagram to draw. Without JavaScript the editor is still a plain form that saves: the
 settings drawer and publish panel are native popovers, and the text is a textarea. The admin UI
 is built from a few shared pieces, styled once in `frontend/src/styles/admin.css` with their markup
-in `frontend/src/components/admin/` (`Field`, `Notice`, `Panel`, `StatusTag`) and toasts in
+in `frontend/src/components/admin/` (`Field`, `Notice`, `Panel`, `StatusTag`, and for the curation pages `CurationNav` and `PostPicker`) and toasts in
 `frontend/src/lib/toast.ts`.
 
 **The resume editor** is `/admin/resume`. Its form isn't written by hand, and isn't a form
@@ -723,6 +723,33 @@ See `frontend/design/DESIGN.md`.
 All answer 409 (with the current `revision`) on a stale revision, 422 with a readable message for
 a broken rule, and 404 for a missing tag, series or post. `GET /posts/:slug` adds the post's
 `series` (with the series' revision, for the editor's drawer) and its `start_here` place.
+
+**The admin pages** are where curation is done by hand: `/admin/tags`, `/admin/series` (and
+`/admin/series/[slug]`) and `/admin/start-here`, reached from the admin bar's `curation`. Like
+the rest of the admin, each is a plain form that posts to its own page, which calls the route
+and redirects back with what happened, so all of it works without JavaScript; a small script
+(`frontend/src/lib/curation-page.ts`) adds live counts to the tag grid, filters the post
+pickers and puts focus back on the button pressed. The logic they share is in
+`frontend/src/lib/curation.ts`, tested with `pnpm test`.
+
+- **Tags:** the list (add; edit label and description; merge into another, after a
+  confirmation that says how many posts move; delete one no post carries), then the tag grid:
+  every post, drafts marked, against every tag, with tags carried from before the list as
+  extra columns that can only be unticked. One save sends the posts whose ticks changed, each
+  with the revision the page showed, as one bulk retag; a 409 or 422 is shown above the grid
+  and the ticks are kept, over each post's latest version. Above it, what to look at: tags on
+  fewer than 3 posts, posts with none, posts with more than 3.
+- **Series:** in homepage order with up and down buttons (positions are renumbered 1, 2, 3…,
+  saving each series whose number changed, so a refusal partway leaves the earlier moves
+  made); a new series from a panel. One series: its parts with up, down and remove; a picker
+  of posts in no series (those in another are listed, greyed out, with where they are); title
+  and description; delete after a confirmation. Every change saves the whole series.
+- **Start here:** the list as the homepage shows it, title and description, with up, down and
+  remove, and a picker. These pages keep it to 5 posts; the API allows 6.
+- **The editor's settings drawer:** tags are chips from the list, with the post's unlisted ones
+  shown dashed until unticked (a text box while the list is empty); a series select and part
+  number, saved at once on their own through `/admin/post-series/[slug]` against the series'
+  revision, not the post's; and whether the post is in Start here.
 
 **Webapp first, MCP in the same phase.** Every curation route has an MCP tool calling the same
 service: `list_tags`, `save_tag`, `merge_tag`, `delete_tag`, `set_post_tags`, `list_series`,

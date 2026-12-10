@@ -1,0 +1,328 @@
+---
+// The managed tag list, and the tag grid: every post against every tag,
+// saved in one go. Admin only (src/middleware.ts). Plain forms that post
+// here and reload; lib/curation-page.ts adds live counts to the grid.
+import CurationNav from "../../components/admin/CurationNav.astro";
+import Notice from "../../components/admin/Notice.astro";
+import StatusTag from "../../components/admin/StatusTag.astro";
+import Base from "../../layouts/Base.astro";
+import { adminListTags, deleteTag, listAll, mergeTag, saveTag, setPostTags, visibility, type CurationResult } from "../../lib/api";
+import { gridChanges, MAX_POST_TAGS, plural, tagWarnings, THIN_TAG } from "../../lib/curation";
+
+const text = (form: FormData, k: string) => String(form.get(k) ?? "").trim();
+
+let error: string | undefined;
+/** Where the error goes: beside the form it came from. */
+let errorAt: string | undefined;
+/** What was typed into the form that failed, to show again. */
+let typed: { slug: string; label: string; description: string } | undefined;
+/** The grid's ticks from a save that failed, by post: kept, not lost. */
+let kept: Map<string, string[]> | undefined;
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const action = text(form, "action");
+  const revision = Number(form.get("revision")) || 0;
+  const slug = text(form, "slug");
+  let out: { status: number; body: CurationResult["body"] & { posts?: { slug: string; revision: number }[] } } | undefined;
+  let ok = "";
+  switch (action) {
+    case "add":
+    case "save": {
+      typed = { slug, label: text(form, "label"), description: text(form, "description") };
+      errorAt = action === "add" ? "new" : `tag-${slug}`;
+      if (action === "add" && (await adminListTags()).tags.some((t) => t.slug === slug)) {
+        error = `There's already a tag "${slug}". Edit it in the list instead.`;
+        break;
+      }
+      out = await saveTag(slug, typed, revision);
+      ok = action === "add" ? `Added ${typed.label}.` : `Saved ${typed.label}.`;
+      break;
+    }
+    case "merge": {
+      errorAt = "merge";
+      const into = text(form, "into");
+      out = await mergeTag(slug, into, revision);
+      const moved = out.body.posts?.length ?? 0;
+      ok = `Merged ${slug} into ${into}: ${plural(moved, "post")} moved.`;
+      break;
+    }
+    case "delete":
+      errorAt = `tag-${slug}`;
+      out = await deleteTag(slug, revision);
+      ok = `Deleted ${slug}.`;
+      break;
+    case "retag": {
+      errorAt = "grid";
+      const changes = gridChanges(form);
+      kept = new Map(changes.map((c) => [c.slug, c.tags]));
+      if (!changes.length) {
+        error = "Nothing changed: tick or untick a box first.";
+        break;
+      }
+      out = await setPostTags(changes);
+      ok = `Retagged ${plural(changes.length, "post")}.`;
+      break;
+    }
+    default:
+      error = "Bad request.";
+  }
+  if (out?.status === 200) {
+    const q = new URLSearchParams({ ok });
+    if (out.body.warning) q.set("warning", out.body.warning);
+    return Astro.redirect(`/admin/tags?${q}${action === "retag" ? "#grid" : ""}`, 303);
+  }
+  if (out) {
+    error = out.body.error ?? `The API answered ${out.status}.`;
+    Astro.response.status = out.status;
+    // A stale grid: rows saved elsewhere since come back fresh, and the
+    // ticks made here stay ticked over them.
+    if (action === "retag" && out.status === 409) {
+      error += " Your ticks are kept, over the latest version of each post: check them and save again.";
+    }
+  } else if (error) {
+    Astro.response.status = 422;
+  }
+}
+
+const [list, posts] = await Promise.all([adminListTags(), listAll()]);
+const ok = Astro.url.searchParams.get("ok");
+const warning = Astro.url.searchParams.get("warning");
+const open = Astro.url.searchParams.get("edit") ?? (errorAt?.startsWith("tag-") ? errorAt.slice(4) : undefined);
+const addSlug = Astro.url.searchParams.get("add") ?? "";
+
+// Merging asks first (?merge=a&into=b), without any script.
+const mergeFrom = list.tags.find((t) => t.slug === Astro.url.searchParams.get("merge"));
+const mergeInto = list.tags.find((t) => t.slug === Astro.url.searchParams.get("into"));
+
+// The grid's columns: the list, then tags posts carry from before it (which
+// can only be taken off).
+const columns = [
+  ...list.tags.map((t) => ({ slug: t.slug, label: t.label, listed: true })),
+  ...list.unlisted.map((t) => ({ slug: t.slug, label: `${t.slug} (not on the list)`, listed: false })),
+];
+const rows = posts.map((p) => ({ ...p, ticked: kept?.get(p.slug) ?? p.tags }));
+const warnings = tagWarnings(
+  rows.map((p) => ({ slug: p.slug, title: p.title, tags: p.ticked })),
+  list.tags.map((t) => t.slug),
+);
+const titleOf = new Map(posts.map((p) => [p.slug, p.title]));
+const colCount = (slug: string) => rows.filter((p) => p.ticked.includes(slug)).length;
+const counts = (t: { posts: number; published: number }) =>
+  t.posts === t.published ? plural(t.posts, "post") : `${plural(t.posts, "post")} · ${t.published} live`;
+---
+
+<Base title="Tags">
+  <section class="hero wrap curation">
+    <CurationNav title="Tags" current="tags" />
+
+    <div class="curation-messages">
+      {ok && <Notice kind="ok">{ok}</Notice>}
+      {warning && <Notice kind="info">{warning}</Notice>}
+      {error && errorAt === "merge" && <Notice kind="error">{error}</Notice>}
+      {mergeFrom && mergeInto && mergeFrom.slug !== mergeInto.slug && (
+        <form class="notice" method="post" data-kind="info" data-astro-reload>
+          <span>
+            Merge <strong>{mergeFrom.label}</strong> into <strong>{mergeInto.label}</strong>? {plural(mergeFrom.posts, "post")} {mergeFrom.posts === 1 ? "moves" : "move"}
+            to {mergeInto.label}, and {mergeFrom.label} is deleted. Can't be undone.
+          </span>
+          <input type="hidden" name="slug" value={mergeFrom.slug} />
+          <input type="hidden" name="into" value={mergeInto.slug} />
+          <input type="hidden" name="revision" value={list.revision} />
+          <span class="notice-actions">
+            <button class="button primary" type="submit" name="action" value="merge">merge</button>
+            <a class="button" href="/admin/tags" data-astro-reload>cancel</a>
+          </span>
+        </form>
+      )}
+    </div>
+
+    <div class="section-head curation-section"><h2 class="label">The list</h2><span class="hint">{plural(list.tags.length, "tag")}</span></div>
+    {list.tags.length === 0 ? (
+      <p class="hint">No tags yet. While the list is empty, posts may carry any tag; once it has one, only tags on it.</p>
+    ) : (
+      <ul class="tag-list">
+        {list.tags.map((t) => {
+          const editing = open === t.slug;
+          const shown = editing && typed?.slug === t.slug ? typed : t;
+          return (
+            <li id={`tag-${t.slug}`}>
+              <details open={editing}>
+                <summary>
+                  <span class="tag-name">{t.label}</span>
+                  <span class="tag-slug">{t.slug}</span>
+                  <span class="tag-count" data-warn={String(t.posts < THIN_TAG)}>{counts(t)}</span>
+                </summary>
+                {error && errorAt === `tag-${t.slug}` && <Notice kind="error">{error}</Notice>}
+                <form class="tag-form" method="post" data-astro-reload>
+                  <input type="hidden" name="slug" value={t.slug} />
+                  <input type="hidden" name="revision" value={list.revision} />
+                  <label class="field">
+                    <span class="label">Label</span>
+                    <input name="label" value={shown.label} required maxlength="60" autocomplete="off" />
+                  </label>
+                  <label class="field">
+                    <span class="label">Description</span>
+                    <textarea name="description" rows="2" maxlength="500">{shown.description}</textarea>
+                    <span class="hint">On the tag's page, under its name.</span>
+                  </label>
+                  <div class="tag-actions">
+                    <button class="button" type="submit" name="action" value="save">save</button>
+                    {t.posts === 0 ? (
+                      <button class="quiet danger" type="submit" name="action" value="delete" formnovalidate data-confirm={`Delete the tag ${t.label}?`}>delete</button>
+                    ) : (
+                      <span class="hint">On {plural(t.posts, "post")}: merge it to remove it.</span>
+                    )}
+                  </div>
+                </form>
+                {list.tags.length > 1 && (
+                  <form class="tag-merge" method="get" data-astro-reload>
+                    <input type="hidden" name="merge" value={t.slug} />
+                    <label class="field">
+                      <span class="label">Merge into</span>
+                      <select name="into" required>
+                        <option value="">Choose a tag…</option>
+                        {list.tags.filter((o) => o.slug !== t.slug).map((o) => <option value={o.slug}>{o.label} ({o.slug})</option>)}
+                      </select>
+                    </label>
+                    <button class="button" type="submit">merge…</button>
+                  </form>
+                )}
+              </details>
+            </li>
+          );
+        })}
+      </ul>
+    )}
+
+    {list.unlisted.length > 0 && (
+      <p class="hint curation-note">
+        Posts also carry tags that aren't on the list:{" "}
+        {list.unlisted.map((t, i) => (
+          <>{i > 0 && ", "}<a class="quiet" href={`/admin/tags?add=${t.slug}#new`} data-astro-reload>{t.slug}</a> ({t.posts})</>
+        ))}. Add them to the list, or untick them in the grid.
+      </p>
+    )}
+
+    <form id="new" class="tag-new" method="post" data-astro-reload>
+      <div class="section-head curation-section"><h2 class="label">Add a tag</h2></div>
+      {error && errorAt === "new" && <Notice kind="error">{error}</Notice>}
+      <div class="tag-new-fields">
+        <label class="field">
+          <span class="label">Label</span>
+          <input name="label" required maxlength="60" autocomplete="off" placeholder="Real-time systems" value={errorAt === "new" ? typed?.label : addSlug} />
+        </label>
+        <label class="field">
+          <span class="label">Slug</span>
+          <input
+            name="slug"
+            required
+            pattern="[a-z0-9]+(-[a-z0-9]+)*"
+            title="Lowercase words joined by hyphens"
+            autocomplete="off"
+            placeholder="real-time-systems"
+            value={errorAt === "new" ? typed?.slug : addSlug}
+            data-slug-from="label"
+          />
+        </label>
+      </div>
+      <label class="field">
+        <span class="label">Description</span>
+        <textarea name="description" rows="2" maxlength="500">{errorAt === "new" ? typed?.description : ""}</textarea>
+      </label>
+      <input type="hidden" name="revision" value={list.revision} />
+      <button class="button" type="submit" name="action" value="add">add tag</button>
+    </form>
+
+    <div class="section-head curation-section" id="grid"><h2 class="label">Tag grid</h2><span class="hint">{plural(posts.length, "post")}</span></div>
+    {columns.length === 0 || posts.length === 0 ? (
+      <p class="hint">{posts.length === 0 ? "No posts yet." : "Add a tag to the list to tag posts here."}</p>
+    ) : (
+      <>
+        <div class="grid-warnings" data-grid-warnings hidden={!warnings.thin.length && !warnings.untagged.length && !warnings.crowded.length}>
+          <p data-warning="thin" hidden={!warnings.thin.length}>
+            <span class="label">On fewer than {THIN_TAG} posts</span>
+            <span data-items>{warnings.thin.map((t) => `${t.slug} (${t.count})`).join(", ")}</span>
+          </p>
+          <p data-warning="untagged" hidden={!warnings.untagged.length}>
+            <span class="label">No tag</span>
+            <span data-items>{warnings.untagged.map((s) => titleOf.get(s)).join(", ")}</span>
+          </p>
+          <p data-warning="crowded" hidden={!warnings.crowded.length}>
+            <span class="label">More than {MAX_POST_TAGS} tags</span>
+            <span data-items>{warnings.crowded.map((s) => titleOf.get(s)).join(", ")}</span>
+          </p>
+        </div>
+        <form class="tag-grid-form" method="post" action="/admin/tags#grid" data-tag-grid data-astro-reload>
+          {error && errorAt === "grid" && <Notice kind="error">{error}</Notice>}
+          <div class="tag-grid-wrap" tabindex="0" role="region" aria-label="Tag grid: posts against tags">
+            <table class="tag-grid">
+              <thead>
+                <tr>
+                  <th scope="col" class="label">Post</th>
+                  {columns.map((c) => (
+                    <th scope="col" data-col={c.slug} title={c.label} class:list={{ unlisted: !c.listed }}><span>{c.slug}</span></th>
+                  ))}
+                  <th scope="col" title="Tags on the post"><span>tags</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((p) => (
+                  <tr data-post={p.slug} data-was={p.tags.join(",")} data-title={p.title} class:list={{ changed: kept?.has(p.slug) }}>
+                    <th scope="row">
+                      <a href={`/admin/edit/${p.slug}`}>{p.title}</a>
+                      <StatusTag status={visibility(p)} />
+                      <input type="hidden" name="post" value={p.slug} />
+                      <input type="hidden" name={`rev.${p.slug}`} value={p.revision} />
+                      <input type="hidden" name={`was.${p.slug}`} value={p.tags.join(",")} />
+                    </th>
+                    {columns.map((c) => {
+                      const carries = p.tags.includes(c.slug);
+                      return (
+                        <td>
+                          <input
+                            type="checkbox"
+                            name={`tags.${p.slug}`}
+                            value={c.slug}
+                            checked={p.ticked.includes(c.slug)}
+                            disabled={!c.listed && !carries}
+                            aria-label={`${c.slug} on ${p.title}`}
+                          />
+                        </td>
+                      );
+                    })}
+                    <td class="count" data-row-count data-warn={String(p.ticked.length === 0 || p.ticked.length > MAX_POST_TAGS)}>{p.ticked.length}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row" class="label">Posts</th>
+                  {columns.map((c) => {
+                    const n = colCount(c.slug);
+                    return <td class="count" data-col-count={c.slug} data-listed={String(c.listed)} data-warn={String(c.listed && n < THIN_TAG)}>{n}</td>;
+                  })}
+                  <td></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <div class="grid-foot">
+            <span class="hint" data-changed aria-live="polite">{kept ? `${plural(kept.size, "post")} changed` : ""}</span>
+            <button class="button primary" type="submit" name="action" value="retag" data-grid-save>save tags</button>
+          </div>
+        </form>
+      </>
+    )}
+  </section>
+</Base>
+
+<script>
+  import { bindCuration } from "../../lib/curation-page";
+
+  let unbind: (() => void) | undefined;
+  document.addEventListener("astro:page-load", () => {
+    unbind?.();
+    unbind = document.querySelector(".curation") ? bindCuration() : undefined;
+  });
+</script>

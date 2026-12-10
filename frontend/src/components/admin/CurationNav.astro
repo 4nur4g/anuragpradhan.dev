@@ -1,0 +1,24 @@
+---
+// The curation pages' heading: the page's title, and links between the
+// three (tags, series, Start here), the current one marked.
+interface Props {
+  title: string;
+  current: "tags" | "series" | "start-here";
+}
+const { title, current } = Astro.props;
+const pages = [
+  { key: "tags", href: "/admin/tags", label: "tags" },
+  { key: "series", href: "/admin/series", label: "series" },
+  { key: "start-here", href: "/admin/start-here", label: "start here" },
+] as const;
+---
+
+<div class="admin-head">
+  <h1>{title}</h1>
+  <slot />
+</div>
+<nav class="curation-nav" aria-label="Curation">
+  {pages.map((p) => (
+    <a class="quiet" href={p.href} aria-current={p.key === current ? "page" : undefined} data-astro-reload>{p.label}</a>
+  ))}
+</nav>

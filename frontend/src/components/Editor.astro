@@ -6,7 +6,12 @@
 // adds CodeMirror, saving in place (Cmd+S), autosave of drafts, preview,
 // image upload by paste, drop or picker, a copy in this browser, and a
 // warning before leaving unsaved work. It's bundled only into editor pages.
-import type { EditorValues } from "../lib/editor";
+//
+// The drawer also curates: tags are chips from the managed list (free text
+// while the list is empty), the series is set on its own, straight away
+// (pages/admin/post-series), and it says whether the post is in Start here.
+import { ordinal } from "../lib/curation";
+import type { EditorCuration, EditorValues } from "../lib/editor";
 import Field from "./admin/Field.astro";
 import Notice from "./admin/Notice.astro";
 import Panel from "./admin/Panel.astro";
@@ -17,11 +22,21 @@ interface Props {
   isNew: boolean;
   error?: string;
   message?: string;
+  curation?: EditorCuration;
 }
 
-const { values, isNew, error, message } = Astro.props;
+const { values, isNew, error, message, curation = { tags: [], series: [] } } = Astro.props;
 const published = values.status === "published";
 const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · revision ${values.revision}`;
+
+// Chips: the list, then any tag the post carries from before it, which
+// stays until it's unticked.
+const carried = values.tags.split(",").map((t) => t.trim()).filter(Boolean);
+const chips = [
+  ...curation.tags.map((t) => ({ slug: t.slug, label: t.label, listed: true })),
+  ...carried.filter((c) => !curation.tags.some((t) => t.slug === c)).map((slug) => ({ slug, label: slug, listed: false })),
+];
+const { place, startHere } = curation;
 ---
 
 <form
@@ -104,9 +119,63 @@ const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · rev
       <textarea name="description" rows="3" autocomplete="off">{values.description}</textarea>
       <span slot="hint" class="hint">For search results and link previews. <span data-desc-count></span></span>
     </Field>
-    <Field label="Tags" hint="Separated by commas.">
-      <input name="tags" value={values.tags} placeholder="go, infra" autocomplete="off" />
-    </Field>
+    {curation.tags.length > 0 ? (
+      <fieldset class="field editor-chips">
+        <legend class="label">Tags</legend>
+        <input type="hidden" name="tag_chips" value="1" />
+        <div class="chips">
+          {chips.map((t) => (
+            <label class:list={["chip", { unlisted: !t.listed }]} title={t.listed ? t.slug : "Not on the list: kept until you untick it"}>
+              <input type="checkbox" name="tag" value={t.slug} checked={carried.includes(t.slug)} data-tag-chip />
+              <span>{t.label}</span>
+            </label>
+          ))}
+        </div>
+        <span class="hint">
+          <span data-tag-hint>One to three read best.</span>{" "}
+          <a class="quiet" href="/admin/tags#new" target="_blank">new tag →</a>
+        </span>
+      </fieldset>
+    ) : (
+      <Field label="Tags" hint="Separated by commas.">
+        <input name="tags" value={values.tags} placeholder="go, infra" autocomplete="off" />
+      </Field>
+    )}
+    <fieldset class="field editor-series" data-series>
+      <legend class="label">Series</legend>
+      {isNew ? (
+        <span class="hint">Save the post first to put it in a series.</span>
+      ) : curation.series.length === 0 ? (
+        <span class="hint">No series yet. <a class="quiet" href="/admin/series" target="_blank">make one →</a></span>
+      ) : (
+        <>
+          <div class="editor-series-row">
+            <select name="series_to" aria-label="Series" data-series-select>
+              <option value="" selected={!place}>None</option>
+              {curation.series.map((s) => (
+                <option value={s.slug} selected={place?.slug === s.slug} data-revision={s.revision}>{s.title} ({s.parts})</option>
+              ))}
+            </select>
+            <input name="series_part" type="number" min="1" step="1" inputmode="numeric" placeholder="last" aria-label="Part number (empty: the last)" value={place?.part} data-series-part />
+            <button class="button" type="submit" formaction={`/admin/post-series/${values.slug}`} formnovalidate data-series-set>set</button>
+          </div>
+          <input type="hidden" name="series_from_rev" value={place?.revision ?? 0} data-series-from />
+          {curation.series.map((s) => <input type="hidden" name={`series_rev.${s.slug}`} value={s.revision} />)}
+          <span class="hint" data-series-hint>
+            {place ? `Part ${place.part} of ${place.of} in ${place.title}.` : "In no series."}{" "}
+            Saved on its own, at once.
+          </span>
+        </>
+      )}
+    </fieldset>
+    <div class="field">
+      <span class="label">Start here</span>
+      <span class="hint">
+        {startHere ? <span class="status-tag in-start-here">in start here</span> : "Not in Start here."}
+        {startHere && ` ${ordinal(startHere.at)} of ${startHere.of} on the homepage.`}{" "}
+        <a class="quiet" href="/admin/start-here" target="_blank">{startHere ? "edit →" : "add it →"}</a>
+      </span>
+    </div>
     {published && (
       <Field label="Date" hint="On your calendar. A later date takes it off the site until midnight then.">
         <input name="published_at" type="date" value={values.published_at} required />
@@ -142,6 +211,7 @@ const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · rev
 </form>
 
 <script>
+  import { MAX_POST_TAGS } from "../lib/curation";
   import { drawPreview, fillMissing } from "../lib/diagram";
   import type { Surface } from "../lib/markdown-editor";
   import { showPending, toast, toastNext, type Toast } from "../lib/toast";
@@ -204,18 +274,28 @@ const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · rev
 
     let surface = plain(body);
 
+    // Tags: chips from the managed list, or a text box while it's empty.
+    const chips = [...form.querySelectorAll<HTMLInputElement>("[data-tag-chip]")];
+    const readTags = () => (chips.length ? chips.filter((c) => c.checked).map((c) => c.value).join(", ") : input("tags").value);
+    const writeTags = (tags: string) => {
+      if (!chips.length) return void (input("tags").value = tags);
+      const want = tags.split(",").map((t) => t.trim());
+      for (const c of chips) c.checked = want.includes(c.value);
+    };
+
     const read = (): Fields => ({
       slug: input("slug").value.trim(),
       title: oneLine(title.value),
       description: oneLine(input("description").value),
-      tags: input("tags").value,
+      tags: readTags(),
       status: currentStatus,
       published_at: input("published_at").value,
       markdown: surface.get(),
       revision: Number(input("revision").value) || 0,
     });
     const write = (f: Partial<Fields>) => {
-      for (const k of ["title", "description", "tags", "published_at"] as const) if (f[k] !== undefined) input(k).value = f[k]!;
+      for (const k of ["title", "description", "published_at"] as const) if (f[k] !== undefined) input(k).value = f[k]!;
+      if (f.tags !== undefined) writeTags(f.tags);
       if (f.slug !== undefined && isNew) input("slug").value = f.slug;
       if (f.markdown !== undefined) surface.set(f.markdown);
       refresh();
@@ -257,6 +337,12 @@ const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · rev
       $("[data-share-url]").textContent = `${location.host} › blog › ${f.slug || "…"}`;
       $("[data-share-title]").textContent = f.title || "Title";
       $("[data-share-desc]").textContent = f.description || "No description: search engines pick a passage from the post.";
+      const tagHint = form.querySelector<HTMLElement>("[data-tag-hint]");
+      if (tagHint) {
+        const n = chips.filter((c) => c.checked).length;
+        tagHint.textContent = n > MAX_POST_TAGS ? `${n} tags: one to three read best.` : "One to three read best.";
+        tagHint.classList.toggle("over", n > MAX_POST_TAGS);
+      }
     };
     on(form, "input", refresh);
     // The title is one line that wraps: Enter moves on to the writing.
@@ -512,8 +598,60 @@ const status = isNew ? "New post" : `${published ? "Published" : "Draft"} · rev
     on(form, "submit", (e: SubmitEvent) => {
       e.preventDefault();
       const button = e.submitter as HTMLButtonElement | null;
+      if (button?.hasAttribute("data-series-set")) return;
       save(button?.value === "published" ? "published" : "draft");
     });
+
+    // ---- the series: its own write, against the series' revision, not
+    // the post's. Without this it's a form post (pages/admin/post-series).
+    const seriesSet = form.querySelector<HTMLButtonElement>("[data-series-set]");
+    if (seriesSet) {
+      const select = $<HTMLSelectElement>("[data-series-select]");
+      const part = $<HTMLInputElement>("[data-series-part]");
+      const from = $<HTMLInputElement>("[data-series-from]");
+      const hint = $<HTMLElement>("[data-series-hint]");
+      on(seriesSet, "click", async (e: MouseEvent) => {
+        e.preventDefault();
+        const to = select.value;
+        const revision = to ? Number(select.selectedOptions[0].dataset.revision) : Number(from.value);
+        seriesSet.disabled = true;
+        seriesSet.setAttribute("aria-busy", "true");
+        try {
+          const res = await fetch(`/admin/post-series/${encodeURIComponent(slugNow())}`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ series: to || null, part: Number(part.value) || undefined, revision }),
+          });
+          const out = await res.json().catch(() => ({ error: `The site answered ${res.status}.` }));
+          // Every series' revision may have moved (one left, one joined).
+          for (const o of out.options ?? []) {
+            const opt = [...select.options].find((x) => x.value === o.slug);
+            if (opt) { opt.dataset.revision = String(o.revision); opt.textContent = `${o.title} (${o.parts})`; }
+            const hidden = form.querySelector<HTMLInputElement>(`input[name="series_rev.${CSS.escape(o.slug)}"]`);
+            if (hidden) hidden.value = String(o.revision);
+          }
+          if (!res.ok) {
+            toast({ kind: "error", title: "Series not changed", detail: out.error ?? `The site answered ${res.status}.` });
+            return;
+          }
+          const place = out.series;
+          from.value = String(place?.revision ?? 0);
+          part.value = place ? String(place.part) : "";
+          select.value = place?.slug ?? "";
+          hint.textContent = `${place ? `Part ${place.part} of ${place.of} in ${place.title}.` : "In no series."} Saved on its own, at once.`;
+          toast({
+            kind: out.warning ? "warn" : "ok",
+            title: place ? `In ${place.title}` : "Out of its series",
+            detail: out.warning ?? (place ? `Part ${place.part} of ${place.of}.` : undefined),
+          });
+        } catch {
+          toast({ kind: "error", title: "Series not changed", detail: "Couldn't reach the server." });
+        } finally {
+          seriesSet.disabled = false;
+          seriesSet.removeAttribute("aria-busy");
+        }
+      });
+    }
 
     // ---- leaving with unsaved work
     on(window, "beforeunload", (e: BeforeUnloadEvent) => { if (dirty() && !saving) e.preventDefault(); });

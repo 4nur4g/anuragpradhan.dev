@@ -1,0 +1,134 @@
+---
+// Start here: the few posts the homepage offers a new reader, in order,
+// each shown with its title and description as the homepage will show
+// them. Admin only (src/middleware.ts). Every change saves the list.
+import CurationNav from "../../components/admin/CurationNav.astro";
+import Notice from "../../components/admin/Notice.astro";
+import PostPicker from "../../components/admin/PostPicker.astro";
+import StatusTag from "../../components/admin/StatusTag.astro";
+import Base from "../../layouts/Base.astro";
+import { adminGetStartHere, listAll, setStartHere, visibility } from "../../lib/api";
+import { MAX_START_HERE, plural, reorder } from "../../lib/curation";
+
+let error: string | undefined;
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const current = await adminGetStartHere();
+  const revision = Number(form.get("revision")) || 0;
+  let posts = current?.posts.map((p) => p.slug) ?? [];
+  const part = String(form.get("part") ?? "");
+  const add = String(form.get("add") ?? "");
+  let ok = "";
+  if (part) {
+    const [verb, which] = part.split(":");
+    const title = current?.posts.find((p) => p.slug === which)?.title ?? which;
+    posts = reorder(posts, part);
+    ok = verb === "remove" ? `Took ${title} out.` : `Moved ${title} ${verb}.`;
+  } else if (form.get("action") === "add") {
+    if (!add) error = "Choose a post to add.";
+    else if (posts.length >= MAX_START_HERE) error = `Start here holds ${MAX_START_HERE} posts at most. Take one out first.`;
+    else {
+      posts = [...posts, add];
+      ok = "Added at the end.";
+    }
+  } else {
+    error = "Bad request.";
+  }
+  if (!error) {
+    const out = await setStartHere(posts, revision);
+    if (out.status === 200) {
+      const q = new URLSearchParams({ ok });
+      if (out.body.warning) q.set("warning", out.body.warning);
+      return Astro.redirect(`/admin/start-here?${q}`, 303);
+    }
+    error = out.body.error ?? `The API answered ${out.status}.`;
+    Astro.response.status = out.status;
+  } else {
+    Astro.response.status = 422;
+  }
+}
+
+const [list, posts] = await Promise.all([adminGetStartHere(), listAll()]);
+const chosen = list?.posts ?? [];
+const ok = Astro.url.searchParams.get("ok");
+const warning = Astro.url.searchParams.get("warning");
+const inList = new Set(chosen.map((p) => p.slug));
+const options = posts.filter((p) => !inList.has(p.slug));
+const hidden = chosen.filter((p) => !p.live).length;
+---
+
+<Base title="Start here">
+  <section class="hero wrap curation">
+    <CurationNav title="Start here" current="start-here" />
+
+    <div class="curation-messages">
+      {ok && <Notice kind="ok">{ok}</Notice>}
+      {warning && <Notice kind="info">{warning}</Notice>}
+      {error && <Notice kind="error">{error}</Notice>}
+    </div>
+
+    <p class="hint curation-note">
+      Up to {MAX_START_HERE} posts for someone new, at the top of the homepage. Four or five read best.
+      {hidden > 0 && ` ${plural(hidden, "draft or scheduled post")} here ${hidden === 1 ? "is" : "are"} left out until ${hidden === 1 ? "it goes" : "they go"} live.`}
+    </p>
+
+    <form method="post" data-astro-reload>
+      <input type="hidden" name="revision" value={list?.revision ?? 0} />
+      <div class="section-head curation-section">
+        <h2 class="label">As the homepage shows it</h2>
+        <span class="hint">{chosen.length} of {MAX_START_HERE}</span>
+      </div>
+      {chosen.length === 0 ? (
+        <p class="hint curation-note">Empty: the homepage shows no Start here.</p>
+      ) : (
+        <ol class="curation-list start-here-list">
+          {chosen.map((p, i) => (
+            <li class:list={{ off: !p.live }}>
+              <span class="curation-pos">{i + 1}</span>
+              <span class="curation-item">
+                <a class="curation-title" href={`/admin/edit/${p.slug}`}>{p.title}</a>
+                <StatusTag status={visibility(p)} />
+                {p.description ? (
+                  <span class="curation-excerpt">{p.description}</span>
+                ) : (
+                  <span class="curation-excerpt missing">No description: the homepage shows only the title. Add one in the post's settings.</span>
+                )}
+              </span>
+              <span class="curation-moves">
+                <button class="move" type="submit" name="part" value={`up:${p.slug}`} disabled={i === 0} aria-label={`Move ${p.title} up`} title="Move up">↑</button>
+                <button class="move" type="submit" name="part" value={`down:${p.slug}`} disabled={i === chosen.length - 1} aria-label={`Move ${p.title} down`} title="Move down">↓</button>
+                {chosen.length > 1 && (
+                  <button class="quiet" type="submit" name="part" value={`remove:${p.slug}`} aria-label={`Take ${p.title} out of Start here`}>remove</button>
+                )}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <PostPicker
+        id="start-here-add"
+        label="Add a post"
+        button="add at the end"
+        closed={chosen.length >= MAX_START_HERE ? `Full at ${MAX_START_HERE}. Take one out to add another.` : undefined}
+        groups={[
+          { label: "Live", options: options.filter((p) => visibility(p) === "live").map((p) => ({ slug: p.slug, title: p.title })) },
+          {
+            label: "Not live yet",
+            options: options.filter((p) => visibility(p) !== "live").map((p) => ({ slug: p.slug, title: p.title, note: visibility(p) })),
+          },
+        ]}
+      />
+    </form>
+  </section>
+</Base>
+
+<script>
+  import { bindCuration } from "../../lib/curation-page";
+
+  let unbind: (() => void) | undefined;
+  document.addEventListener("astro:page-load", () => {
+    unbind?.();
+    unbind = document.querySelector(".curation") ? bindCuration() : undefined;
+  });
+</script>

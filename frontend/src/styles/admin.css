@@ -131,6 +131,8 @@
 .notice[data-kind="error"] { color: var(--danger); background: none; border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
 .notice[data-kind="ok"] { color: var(--ok); background: none; border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
 .notice .button { color: var(--fg); }
+.notice .button.primary { color: var(--bg); }
+.notice-actions { display: flex; gap: 8px; }
 
 /* ----------------------------------------------------------------- panel */
 /* components/admin/Panel.astro: a popover; where it sits is up to its use. */
@@ -214,6 +216,9 @@
   min-height: 36px;
 }
 .admin-bar .label { margin-right: auto; }
+/* On a phone the links wrap to a second row whole, never mid-label. */
+.admin-bar :is(a, button) { white-space: nowrap; }
+@media (max-width: 480px) { .admin-bar .wrap { flex-wrap: wrap; gap: 4px 14px; padding-block: 8px; } }
 .admin-bar form { margin: 0; display: flex; }
 
 /* ------------------------------------------------------------ post lists */
@@ -682,3 +687,179 @@ body:has(.resume-editor)::before { display: none; }
 .resume-versions li { display: flex; justify-content: space-between; gap: 16px; }
 .resume-version-actions { display: flex; gap: 12px; flex: none; }
 .resume-history { position: fixed; inset: 64px var(--gutter) auto auto; width: min(380px, calc(100vw - 2 * var(--gutter))); }
+
+/* -------------------------------------------------------------- curation */
+/* pages/admin/tags, series, start-here: the list pages' voice (mono
+   labels, hairline rows, no boxes), with up/down buttons that work from
+   the keyboard and a picker to add posts. */
+.admin-head > :not(h1) { flex: none; white-space: nowrap; }
+.curation-nav { display: flex; gap: 16px; margin-top: 10px; }
+.curation-nav [aria-current="page"] { color: var(--fg); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.curation-messages { display: grid; gap: 8px; margin-top: 24px; }
+.curation-messages:empty { display: none; }
+.curation-section { margin-top: 40px; border-bottom: 1px solid var(--rule); }
+.curation-note { margin: 12px 0 0; }
+.quiet.danger:hover { color: var(--danger); }
+
+/* A list in order: its number, the post or series, and its moves. */
+.curation-list { list-style: none; margin: 0; padding: 0; }
+.curation-note + .curation-list { margin-top: 12px; border-top: 1px solid var(--rule); }
+.curation-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.curation-pos { flex: none; width: 20px; font-family: var(--font-mono); font-size: 12px; color: var(--fg-faint); font-variant-numeric: tabular-nums; }
+.curation-item { flex: 1; min-width: 0; }
+.curation-title { font-size: 15px; font-weight: 500; color: var(--fg-heading); text-decoration: none; }
+.curation-title:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.curation-meta { display: block; margin-top: 2px; font-family: var(--font-mono); font-size: 12px; color: var(--fg-faint); }
+/* Start here: the description as the homepage's list shows it. */
+.curation-excerpt { display: block; margin-top: 2px; font-size: 14px; color: var(--fg-muted); }
+/* One line, cut with an ellipsis, as the homepage's Start here shows it;
+   except the note that there's no description, which is for the editor. */
+.start-here-list .curation-excerpt:not(.missing) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.start-here-list .curation-title { font-size: 17px; }
+.curation-excerpt.missing { font-family: var(--font-mono); font-size: 12px; color: var(--warn); }
+.curation-list li.off .curation-title { color: var(--fg-muted); }
+.curation-moves { flex: none; display: flex; align-items: center; gap: 4px; align-self: center; }
+.curation-moves .quiet { margin-left: 8px; }
+.move {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  color: var(--fg-muted);
+  background: none;
+  border: 1px solid var(--rule);
+  cursor: pointer;
+}
+.move:hover:not(:disabled) { color: var(--fg); border-color: var(--fg-faint); }
+.move:disabled { opacity: 0.3; cursor: default; }
+@media (max-width: 480px) {
+  .curation-list li { flex-wrap: wrap; }
+  .curation-moves { width: 100%; padding-left: 32px; }
+}
+
+/* Choosing a post to add (components/admin/PostPicker.astro). */
+.picker { display: grid; gap: 6px; margin-top: 24px; justify-items: start; }
+.picker select,
+.picker-filter {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 14px;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--hairline);
+  border-radius: 0;
+  padding: 6px 8px;
+}
+.picker-filter { font-size: 15px; padding: 8px 10px; }
+.picker :is(select, input):focus { outline: 2px solid var(--link); outline-offset: -1px; }
+.picker optgroup { font-family: var(--font-mono); font-size: 11px; font-weight: 400; color: var(--fg-faint); }
+.picker option { font-family: var(--font-sans); font-size: 14px; color: var(--fg); padding: 3px 4px; }
+.picker option:disabled { color: var(--fg-faint); }
+
+.curation-panel { position: fixed; inset: 96px auto auto 50%; transform: translateX(-50%); width: min(420px, calc(100vw - 2 * var(--gutter))); }
+.curation-panel-form,
+.curation-details { display: grid; gap: 16px; justify-items: stretch; }
+.curation-panel-form .button { justify-self: start; }
+.curation-details .section-head { margin-bottom: 0; }
+
+/* The tag list: one line a tag, which opens to edit it. */
+.tag-list { list-style: none; margin: 0; padding: 0; }
+.tag-list > li { border-bottom: 1px solid var(--rule); }
+.tag-list summary {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 12px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.tag-list summary::-webkit-details-marker { display: none; }
+.tag-list summary::before { content: "›"; width: 10px; color: var(--fg-faint); transition: transform 0.15s; }
+.tag-list details[open] > summary::before { transform: rotate(90deg); }
+.tag-name { font-size: 15px; font-weight: 500; color: var(--fg-heading); }
+.tag-slug { font-family: var(--font-mono); font-size: 12px; color: var(--fg-faint); }
+.tag-count { margin-left: auto; font-family: var(--font-mono); font-size: 12px; color: var(--fg-muted); white-space: nowrap; }
+.tag-count[data-warn="true"] { color: var(--warn); }
+.tag-list details > :not(summary) { margin: 0 0 16px 22px; }
+.tag-form, .tag-merge { display: grid; gap: 12px; }
+.tag-merge { grid-template-columns: 1fr auto; align-items: end; padding-top: 16px; border-top: 1px solid var(--rule); }
+.tag-actions { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+@media (max-width: 480px) { .tag-list details > :not(summary) { margin-left: 0; } }
+
+.tag-new { display: grid; gap: 12px; justify-items: stretch; }
+.tag-new .button { justify-self: start; }
+.tag-new .section-head { margin-bottom: 4px; }
+.tag-new-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 560px) { .tag-new-fields { grid-template-columns: 1fr; } }
+
+/* What to look at in the grid, a line each. */
+.grid-warnings { display: grid; gap: 4px; margin: 12px 0 0; font-size: 13px; color: var(--fg-muted); }
+.grid-warnings p { margin: 0; display: flex; gap: 10px; align-items: baseline; }
+.grid-warnings .label { flex: none; color: var(--warn); }
+
+/* The tag grid: posts down, tags across, scrolling sideways inside the
+   column when there are more tags than fit, the titles staying put. */
+.tag-grid-form { display: grid; gap: 12px; margin-top: 12px; }
+.tag-grid-wrap { max-width: 100%; overflow-x: auto; border-block: 1px solid var(--rule); }
+.tag-grid-wrap:focus-visible { outline: 1.5px solid var(--link); outline-offset: 3px; }
+.tag-grid { border-collapse: collapse; font-size: 14px; min-width: 100%; }
+.tag-grid th, .tag-grid td { padding: 6px 4px; border-top: 1px solid var(--rule); text-align: center; vertical-align: middle; }
+.tag-grid thead th { border-top: 0; vertical-align: bottom; font-family: var(--font-mono); font-size: 11px; font-weight: 400; color: var(--fg-faint); }
+.tag-grid thead th span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; padding-top: 4px; }
+.tag-grid thead th.unlisted { color: var(--warn); }
+.tag-grid tbody th,
+.tag-grid tfoot th,
+.tag-grid thead th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--bg);
+  text-align: left;
+  font-weight: 400;
+  min-width: 170px;
+  max-width: 260px;
+  padding-right: 12px;
+}
+.tag-grid thead th:first-child { vertical-align: bottom; }
+.tag-grid tbody th a { color: var(--fg-heading); text-decoration: none; font-weight: 500; }
+.tag-grid tbody th a:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.tag-grid tbody th .status-tag { margin-left: 6px; }
+.tag-grid input[type="checkbox"] { width: 16px; height: 16px; margin: 4px; accent-color: var(--fg-heading); cursor: pointer; }
+.tag-grid input[type="checkbox"]:disabled { opacity: 0.2; cursor: default; }
+.tag-grid .count { font-family: var(--font-mono); font-size: 12px; color: var(--fg-faint); font-variant-numeric: tabular-nums; }
+.tag-grid .count[data-warn="true"] { color: var(--warn); }
+.tag-grid tr.changed > * { background: var(--surface); }
+.tag-grid tr.changed > th a::after { content: " •"; color: var(--link); }
+.grid-foot { display: flex; align-items: center; justify-content: flex-end; gap: 16px; }
+
+/* The editor's drawer: tags as chips, the series, Start here. */
+fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset.field > legend { padding: 0; margin-bottom: 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { position: relative; display: inline-flex; cursor: pointer; }
+.editor-chips .chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+.chip span {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 4px 10px;
+  border: 1px solid var(--rule);
+  color: var(--fg-muted);
+}
+.chip:hover span { border-color: var(--fg-faint); color: var(--fg); }
+.chip input:checked + span { background: var(--fg-heading); border-color: var(--fg-heading); color: var(--bg); }
+.chip input:focus-visible + span { outline: 1.5px solid var(--link); outline-offset: 2px; }
+.chip.unlisted span { border-style: dashed; }
+.editor-series-row { display: flex; gap: 8px; }
+.editor-series-row select { flex: 1; min-width: 0; }
+.field .editor-series-row input[type="number"] { width: 76px; flex: none; }
+.status-tag.in-start-here { margin-left: 0; color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }

@@ -1,0 +1,179 @@
+---
+// One series: its title and description, and its parts in order. Add a
+// post, move parts up and down, take one out, or delete the series (its
+// posts stay). Admin only (src/middleware.ts). Every change saves the
+// whole series against the revision the page showed.
+import CurationNav from "../../../components/admin/CurationNav.astro";
+import Field from "../../../components/admin/Field.astro";
+import Notice from "../../../components/admin/Notice.astro";
+import PostPicker from "../../../components/admin/PostPicker.astro";
+import StatusTag from "../../../components/admin/StatusTag.astro";
+import Base from "../../../layouts/Base.astro";
+import { adminGetSeries, adminListSeries, deleteSeries, formatDate, listAll, saveSeries, visibility } from "../../../lib/api";
+import { plural, reorder } from "../../../lib/curation";
+
+const slug = Astro.params.slug ?? "";
+const text = (form: FormData, k: string) => String(form.get(k) ?? "").trim();
+
+let error: string | undefined;
+let typed: { title: string; description: string } | undefined;
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const current = await adminGetSeries(slug);
+  if (!current) return Astro.rewrite("/404");
+  const revision = Number(form.get("revision")) || 0;
+  const action = text(form, "action");
+  const part = text(form, "part");
+  let posts = current.posts.map((p) => p.slug);
+  let details = { title: current.title, description: current.description };
+  let ok = "";
+
+  if (action === "delete") {
+    const out = await deleteSeries(slug, revision);
+    if (out.status === 200) {
+      const q = new URLSearchParams({ ok: `Deleted the series ${current.title}. Its posts are untouched.` });
+      return Astro.redirect(`/admin/series?${q}`, 303);
+    }
+    error = out.body.error ?? `The API answered ${out.status}.`;
+    Astro.response.status = out.status;
+  } else {
+    if (part) {
+      posts = reorder(posts, part);
+      const [verb, which] = part.split(":");
+      const title = current.posts.find((p) => p.slug === which)?.title ?? which;
+      ok = verb === "remove" ? `Took ${title} out of the series.` : `Moved ${title} ${verb}.`;
+    } else if (action === "add") {
+      const add = text(form, "add");
+      if (!add) error = "Choose a post to add.";
+      else {
+        posts = [...posts, add];
+        ok = "Added as the last part.";
+      }
+    } else if (action === "details") {
+      typed = details = { title: text(form, "title"), description: text(form, "description") };
+      ok = "Saved.";
+    } else {
+      error = "Bad request.";
+    }
+    if (!error) {
+      const out = await saveSeries(slug, { ...details, position: current.position, posts }, revision);
+      if (out.status === 200) {
+        const q = new URLSearchParams({ ok });
+        if (out.body.warning) q.set("warning", out.body.warning);
+        return Astro.redirect(`/admin/series/${slug}?${q}`, 303);
+      }
+      error = out.body.error ?? `The API answered ${out.status}.`;
+    }
+    Astro.response.status = error ? 422 : 200;
+  }
+}
+
+const [series, all, posts] = await Promise.all([adminGetSeries(slug), adminListSeries(), listAll()]);
+if (!series) return Astro.rewrite("/404");
+
+const ok = Astro.url.searchParams.get("ok");
+const warning = Astro.url.searchParams.get("warning");
+const confirmDelete = Astro.url.searchParams.has("delete");
+
+// The picker: posts in no series can be added; those in another one are
+// listed, greyed out, with where they are (move them from the editor).
+const inSeries = new Map(all.flatMap((s) => s.posts.map((p) => [p.slug, s] as const)));
+const candidates = posts.filter((p) => inSeries.get(p.slug)?.slug !== slug);
+const free = candidates.filter((p) => !inSeries.has(p.slug));
+const taken = candidates.filter((p) => inSeries.has(p.slug));
+const status = (p: (typeof posts)[number]) => (visibility(p) === "live" ? undefined : visibility(p));
+const live = series.posts.filter((p) => p.live).length;
+---
+
+<Base title={`Series: ${series.title}`}>
+  <section class="hero wrap curation">
+    <CurationNav title={series.title} current="series">
+      <a class="quiet" href="/admin/series" data-astro-reload>← all series</a>
+    </CurationNav>
+
+    <div class="curation-messages">
+      {ok && <Notice kind="ok">{ok}</Notice>}
+      {warning && <Notice kind="info">{warning}</Notice>}
+      {error && <Notice kind="error">{error}</Notice>}
+      {confirmDelete && (
+        <form class="notice" method="post" data-kind="info" data-astro-reload>
+          <span>Delete the series <strong>{series.title}</strong>? Its {plural(series.posts.length, "post")} stay, in no series.</span>
+          <input type="hidden" name="revision" value={series.revision} />
+          <span class="notice-actions">
+            <button class="button primary" type="submit" name="action" value="delete">delete</button>
+            <a class="button" href={`/admin/series/${slug}`} data-astro-reload>cancel</a>
+          </span>
+        </form>
+      )}
+    </div>
+
+    <div class="section-head curation-section">
+      <h2 class="label">Parts</h2>
+      <span class="hint">
+        {plural(series.posts.length, "part")}{live !== series.posts.length && ` · readers see ${live}, numbered from 1`}
+      </span>
+    </div>
+    <form method="post" data-astro-reload>
+      <input type="hidden" name="revision" value={series.revision} />
+      {series.posts.length === 0 ? (
+        <p class="hint curation-note">No parts yet.</p>
+      ) : (
+        <ol class="curation-list">
+          {series.posts.map((p, i) => (
+            <li>
+              <span class="curation-pos">{i + 1}</span>
+              <span class="curation-item">
+                <a class="curation-title" href={`/admin/edit/${p.slug}`}>{p.title}</a>
+                <StatusTag status={visibility(p)} />
+                <span class="curation-meta">{p.published_at ? formatDate(p.published_at) : "undated"}</span>
+              </span>
+              <span class="curation-moves">
+                <button class="move" type="submit" name="part" value={`up:${p.slug}`} disabled={i === 0} aria-label={`Move ${p.title} up`} title="Move up">↑</button>
+                <button class="move" type="submit" name="part" value={`down:${p.slug}`} disabled={i === series.posts.length - 1} aria-label={`Move ${p.title} down`} title="Move down">↓</button>
+                <button class="quiet" type="submit" name="part" value={`remove:${p.slug}`} aria-label={`Take ${p.title} out of the series`}>remove</button>
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <PostPicker
+        id="series-add"
+        label="Add a post"
+        button="add as last part"
+        groups={[
+          { label: "In no series", options: free.map((p) => ({ slug: p.slug, title: p.title, note: status(p) })) },
+          {
+            label: "In another series (move it from the post's settings)",
+            options: taken.map((p) => ({ slug: p.slug, title: p.title, note: `in ${inSeries.get(p.slug)!.title}`, disabled: true })),
+          },
+        ]}
+      />
+    </form>
+
+    <form class="curation-details" method="post" data-astro-reload>
+      <div class="section-head curation-section"><h2 class="label">Details</h2><span class="hint">/series/{slug}</span></div>
+      <input type="hidden" name="revision" value={series.revision} />
+      <Field label="Title">
+        <input name="title" required maxlength="120" autocomplete="off" value={typed?.title ?? series.title} />
+      </Field>
+      <Field label="Description" hint="Under the title on the series page and the homepage.">
+        <textarea name="description" rows="3" maxlength="500">{typed?.description ?? series.description}</textarea>
+      </Field>
+      <div class="tag-actions">
+        <button class="button" type="submit" name="action" value="details">save</button>
+        <a class="quiet danger" href={`/admin/series/${slug}?delete`} data-astro-reload>delete series…</a>
+      </div>
+    </form>
+  </section>
+</Base>
+
+<script>
+  import { bindCuration } from "../../../lib/curation-page";
+
+  let unbind: (() => void) | undefined;
+  document.addEventListener("astro:page-load", () => {
+    unbind?.();
+    unbind = document.querySelector(".curation") ? bindCuration() : undefined;
+  });
+</script>

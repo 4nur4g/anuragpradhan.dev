@@ -1,0 +1,124 @@
+---
+// Every series, in the order the homepage shows them: move them up and
+// down, or start a new one. Admin only (src/middleware.ts). Plain forms
+// that post here and reload.
+import CurationNav from "../../../components/admin/CurationNav.astro";
+import Field from "../../../components/admin/Field.astro";
+import Notice from "../../../components/admin/Notice.astro";
+import Panel from "../../../components/admin/Panel.astro";
+import Base from "../../../layouts/Base.astro";
+import { adminListSeries, saveSeries, type AdminSeries } from "../../../lib/api";
+import { plural, reorder } from "../../../lib/curation";
+
+const text = (form: FormData, k: string) => String(form.get(k) ?? "").trim();
+
+let error: string | undefined;
+let typed: { slug: string; title: string; description: string } | undefined;
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const all = await adminListSeries();
+  const move = text(form, "move");
+  if (move) {
+    // Positions become 1, 2, 3… in the new order; only the series whose
+    // number changes are saved, each against the revision this page showed.
+    const order = reorder(all.map((s) => s.slug), move);
+    const shown = new Map(form.getAll("rev").map(String).map((v) => v.split(":") as [string, string]));
+    for (const [i, slug] of order.entries()) {
+      const s = all.find((x) => x.slug === slug)!;
+      if (s.position === i + 1) continue;
+      const out = await saveSeries(slug, fields(s, i + 1), Number(shown.get(slug) ?? s.revision));
+      if (out.status !== 200) {
+        error = out.body.error ?? `The API answered ${out.status}.`;
+        Astro.response.status = out.status;
+        break;
+      }
+    }
+    if (!error) return Astro.redirect("/admin/series", 303);
+  } else {
+    typed = { slug: text(form, "slug"), title: text(form, "title"), description: text(form, "description") };
+    const last = Math.max(0, ...all.map((s) => s.position));
+    const out = await saveSeries(typed.slug, { title: typed.title, description: typed.description, position: last + 1, posts: [] }, 0);
+    if (out.status === 200) return Astro.redirect(`/admin/series/${typed.slug}?ok=${encodeURIComponent("Created. Add its posts.")}`, 303);
+    error = out.body.error ?? `The API answered ${out.status}.`;
+    Astro.response.status = out.status;
+  }
+}
+
+/** A series' fields as saved, at a new position. */
+function fields(s: AdminSeries, position: number) {
+  return { title: s.title, description: s.description, position, posts: s.posts.map((p) => p.slug) };
+}
+
+const series = await adminListSeries();
+const ok = Astro.url.searchParams.get("ok");
+const live = (s: AdminSeries) => s.posts.filter((p) => p.live).length;
+---
+
+<Base title="Series">
+  <section class="hero wrap curation">
+    <CurationNav title="Series" current="series">
+      <button class="button primary" type="button" popovertarget="new-series">new series</button>
+    </CurationNav>
+
+    <div class="curation-messages">
+      {ok && <Notice kind="ok">{ok}</Notice>}
+      {error && <Notice kind="error">{error}</Notice>}
+    </div>
+
+    {series.length === 0 ? (
+      <p class="hint">No series yet. A series is an ordered set of posts, read in turn.</p>
+    ) : (
+      <form method="post" data-astro-reload>
+        <p class="hint curation-note">In the order the homepage lists them. A series shows there once one of its parts is live.</p>
+        <ol class="curation-list">
+          {series.map((s, i) => (
+            <li>
+              <span class="curation-pos">{i + 1}</span>
+              <span class="curation-item">
+                <a class="curation-title" href={`/admin/series/${s.slug}`}>{s.title}</a>
+                <span class="curation-meta">
+                  {plural(s.posts.length, "part")}{s.posts.length !== live(s) && ` · ${live(s)} live`}
+                  {live(s) === 0 && " · not on the homepage"}
+                </span>
+              </span>
+              <span class="curation-moves">
+                <button class="move" type="submit" name="move" value={`up:${s.slug}`} disabled={i === 0} aria-label={`Move ${s.title} up`} title="Move up">↑</button>
+                <button class="move" type="submit" name="move" value={`down:${s.slug}`} disabled={i === series.length - 1} aria-label={`Move ${s.title} down`} title="Move down">↓</button>
+              </span>
+              <input type="hidden" name="rev" value={`${s.slug}:${s.revision}`} />
+            </li>
+          ))}
+        </ol>
+      </form>
+    )}
+
+    <Panel id="new-series" title="New series" class="curation-panel">
+      <form class="curation-panel-form" method="post" data-astro-reload>
+        {error && typed && <Notice kind="error">{error}</Notice>}
+        <Field label="Title">
+          <input name="title" required maxlength="120" autocomplete="off" value={typed?.title} />
+        </Field>
+        <Field label="Slug" hint="Its address: /series/slug. Fixed once made.">
+          <input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" title="Lowercase words joined by hyphens" autocomplete="off" value={typed?.slug} data-slug-from="title" />
+        </Field>
+        <Field label="Description">
+          <textarea name="description" rows="3" maxlength="500">{typed?.description}</textarea>
+        </Field>
+        <button class="button primary" type="submit" name="action" value="create">create</button>
+      </form>
+    </Panel>
+    {/* A refused create reopens the panel, with what was typed. */}
+    {error && typed && <script is:inline>document.getElementById("new-series")?.showPopover?.()</script>}
+  </section>
+</Base>
+
+<script>
+  import { bindCuration } from "../../../lib/curation-page";
+
+  let unbind: (() => void) | undefined;
+  document.addEventListener("astro:page-load", () => {
+    unbind?.();
+    unbind = document.querySelector(".curation") ? bindCuration() : undefined;
+  });
+</script>
