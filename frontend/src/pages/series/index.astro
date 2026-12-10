@@ -1,0 +1,35 @@
+---
+import Base from "../../layouts/Base.astro";
+import { getHome } from "../../lib/api";
+
+// In homepage order; only series with a part on the site.
+const { series } = await getHome();
+---
+
+<Base title="Series" description="Posts that go together, in the order to read them.">
+  <article class="article wrap">
+    <header class="article-head">
+      <h1>Series</h1>
+      <p class="standfirst">Posts that go together, in the order to read them.</p>
+    </header>
+    {series.length > 0 ? (
+      <ul class="post-list">
+        {series.map((s) => (
+          <li>
+            <a class="post-item" href={`/series/${s.slug}`}>
+              <span class="aside">{s.count} {s.count === 1 ? "post" : "posts"}</span>
+              <span>
+                <span class="title">{s.title}</span>
+                {s.description && <span class="excerpt">{s.description}</span>}
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    ) : <p class="empty">No series yet.</p>}
+    <footer class="article-foot">
+      <a href="/">← home</a>
+      <a href="/tags">tags →</a>
+    </footer>
+  </article>
+</Base>

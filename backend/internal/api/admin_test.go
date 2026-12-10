@@ -162,7 +162,7 @@ func TestAdminSaveThenRead(t *testing.T) {
 	rec = send(h, http.MethodGet, "/admin/api/posts/new-post?html=1", token, nil, "")
 	var got adminPostJSON
 	json.Unmarshal(rec.Body.Bytes(), &got)
-	if got.Markdown != "# Hi\n" || got.Revision != 1 || got.Status != "published" || !strings.Contains(got.ContentHTML, "<h1") {
+	if got.Markdown != "# Hi\n" || got.Revision != 1 || got.Status != "published" || !strings.Contains(got.ContentHTML, "<h2") {
 		t.Errorf("read back: %s", rec.Body)
 	}
 	if rec := send(h, http.MethodGet, "/admin/api/posts/nope", token, nil, ""); rec.Code != http.StatusNotFound {

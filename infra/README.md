@@ -18,7 +18,7 @@ the one-time prerequisites below.
 |---|---|---|
 | R2 bucket | `anuragpradhan-dev-staging` | `anuragpradhan-dev-production` |
 | R2 keys | one read-write key → `backend/.env.r2` | API: **read-only** key → Railway variable. Publisher: read-write key → `backend/.env.r2.production` |
-| CDN | — | `cdn.anuragpradhan.dev` on the bucket |
+| CDN | — | `cdn.anuragpradhan.dev` on the bucket, serving only `/images/*` (a WAF custom rule blocks every other path) |
 | Web Analytics | — | token from `infra/.env` → `web` service (the site itself is added in the dashboard, below) |
 | Postgres | — | database + role `anuragpradhan_dev` on the shared server |
 | Railway | — | in the shared `apps` project: `anuragpradhan-api` (private), `anuragpradhan-web` (public) |
@@ -74,6 +74,7 @@ and publisher to use.
    | Zone | DNS | Edit | the apex CNAME and the `cdn.` record |
    | Zone | Zone Settings | Edit | SSL mode and Smart Tiered Cache |
    | Zone | Cache Rules | Edit | the cache rule for the apex |
+   | Zone | Zone WAF | Edit | the rate limit, and the rule that keeps the CDN to images |
 
    Set Account Resources to your account and Zone Resources to **Specific zone →
    anuragpradhan.dev**. Copy the token; it's shown once.

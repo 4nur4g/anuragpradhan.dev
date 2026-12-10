@@ -1,5 +1,11 @@
 ---
-// Shared by the 404 route and by post pages whose slug doesn't exist.
+// Shared by the 404 route and by post, series and tag pages whose slug
+// doesn't exist. Offers the newest posts, and the ways to browse the rest.
+import { listPosts } from "../lib/api";
+import PostList from "./PostList.astro";
+
+// A 404 must still render if the API is down.
+const newest = (await listPosts().catch(() => [])).slice(0, 5);
 ---
 
 <section class="hero wrap">
@@ -7,5 +13,14 @@
   <p class="subdued">There's nothing at this address. It may have moved, or never existed.</p>
   <ul class="links">
     <li><a href="/">home</a></li>
+    <li><a href="/series">series</a></li>
+    <li><a href="/tags">tags</a></li>
   </ul>
 </section>
+
+{newest.length > 0 && (
+  <section class="section wrap" aria-labelledby="newest">
+    <div class="section-head"><h2 class="label" id="newest">Newest</h2></div>
+    <PostList posts={newest} />
+  </section>
+)}

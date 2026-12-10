@@ -3,14 +3,30 @@ import Notice from "../../components/admin/Notice.astro";
 import NotFound from "../../components/NotFound.astro";
 import Base from "../../layouts/Base.astro";
 import { SITE_URL } from "astro:env/server";
-import { formatDateLong, getAny, getPost, isoDate, listPosts, visibility, type PostWithContent } from "../../lib/api";
+import PostList from "../../components/PostList.astro";
+import {
+  formatDateLong,
+  getAny,
+  getPost,
+  getSeries,
+  isoDate,
+  listPosts,
+  listTags,
+  visibility,
+  type PostWithContent,
+} from "../../lib/api";
+import { related, showContents, tagLabel } from "../../lib/reader";
 
 const slug = Astro.params.slug ?? "";
 const admin = Astro.locals.admin;
 
 // An admin can open drafts and scheduled posts too. Older/newer links still
 // follow the public list.
-const [found, posts] = await Promise.all([admin ? getAny(slug, { html: true }) : getPost(slug), listPosts()]);
+const [found, posts, tags] = await Promise.all([
+  admin ? getAny(slug, { html: true }) : getPost(slug),
+  listPosts(),
+  listTags(),
+]);
 const notice = found && "status" in found && visibility(found) !== "live" ? visibility(found) : undefined;
 const post = found && ({
   ...found,
@@ -18,6 +34,12 @@ const post = found && ({
   content_html: found.content_html ?? "",
 } as PostWithContent);
 if (!post) Astro.response.status = 404;
+
+// Related posts leave out the post's own series, which has its box above them.
+const series = post?.series;
+const seriesSlugs = series ? ((await getSeries(series.slug))?.posts ?? []).map((p) => p.slug) : [];
+const relatedPosts = post ? related(post, posts, seriesSlugs) : [];
+const contents = post && showContents(post) ? post.headings ?? [] : [];
 
 // The list is newest first, so the next entry is the older post.
 const i = posts.findIndex((p) => p.slug === slug);
@@ -59,11 +81,58 @@ const postLd = post && {
           <span class="dot" aria-hidden="true">·</span>
           <span>{post.reading_time} min read</span>
         </div>
+        {series && (
+          <p class="series-line"><a href={`/series/${series.slug}`}>Part {series.part} of {series.of} · {series.title}</a></p>
+        )}
         <h1>{post.title}</h1>
+        {post.description && <p class="standfirst">{post.description}</p>}
+        {/* Long posts only: a list of sections helps there, and is clutter on a short one. */}
+        {contents.length > 0 && (
+          <details class="contents" data-no-preview>
+            <summary class="label">Contents</summary>
+            <ol>
+              {contents.map((h) => (
+                <li class={`contents-h${h.level}`}><a href={`#${h.id}`}>{h.text}</a></li>
+              ))}
+            </ol>
+          </details>
+        )}
       </header>
 
       {/* Rendered and sanitised by the Go API (raw HTML in markdown is dropped). */}
       <div class="prose" set:html={post.content_html} />
+
+      {series && (
+        <nav class="series-box" aria-label="Series" data-no-preview>
+          <p class="series-box-head">
+            <span class="label">Part {series.part} of {series.of}</span>
+            <a href={`/series/${series.slug}`}>{series.title}</a>
+          </p>
+          {(series.prev || series.next) && (
+            <div class="series-box-nav">
+              {series.prev && (
+                <a class="series-box-prev" href={`/blog/${series.prev.slug}`}>
+                  <span class="label">← Part {series.part - 1}</span>
+                  <span class="post-nav-title">{series.prev.title}</span>
+                </a>
+              )}
+              {series.next && (
+                <a class="series-box-next" href={`/blog/${series.next.slug}`}>
+                  <span class="label">Part {series.part + 1} →</span>
+                  <span class="post-nav-title">{series.next.title}</span>
+                </a>
+              )}
+            </div>
+          )}
+        </nav>
+      )}
+
+      {relatedPosts.length > 0 && (
+        <section class="related" aria-labelledby="related" data-no-preview>
+          <div class="section-head"><h2 class="label" id="related">Related</h2></div>
+          <PostList posts={relatedPosts} />
+        </section>
+      )}
 
       {(older || newer) && (
         <nav class="post-nav" aria-label="More posts">
@@ -85,7 +154,14 @@ const postLd = post && {
       <footer class="article-foot">
         <a href="/">← home</a>
         {post.tags.length > 0 && (
-          <span class="tags"><span class="visually-hidden">Tags: </span>{post.tags.join(" · ")}</span>
+          <span class="tags">
+            <span class="visually-hidden">Tags: </span>
+            {/* A tag off the list (from before it) has no page, so it isn't a link. */}
+            {post.tags.map((t, i) => <>
+              {i > 0 && <span aria-hidden="true"> · </span>}
+              {tags.some((x) => x.slug === t) ? <a href={`/tags/${t}`}>{tagLabel(tags, t)}</a> : t}
+            </>)}
+          </span>
         )}
       </footer>
     </article>

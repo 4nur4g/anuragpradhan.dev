@@ -115,12 +115,18 @@ func TestGetPostRendersAndCaches(t *testing.T) {
 			t.Fatalf("status = %d: %s", rec.Code, rec.Body)
 		}
 		var got struct {
-			ContentHTML string `json:"content_html"`
+			ContentHTML string           `json:"content_html"`
+			Headings    []render.Heading `json:"headings"`
+			Words       int              `json:"words"`
 		}
 		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(got.ContentHTML, `<h1 id="hi">Hi</h1>`) ||
+		// The cached copy keeps the sections and length, not just the HTML.
+		if len(got.Headings) != 1 || got.Headings[0] != (render.Heading{Level: 2, ID: "hi", Text: "Hi"}) || got.Words == 0 {
+			t.Errorf("headings = %+v, words = %d", got.Headings, got.Words)
+		}
+		if !strings.Contains(got.ContentHTML, `<h2 id="hi">Hi<a class="anchor"`) ||
 			!strings.Contains(got.ContentHTML, `src="https://cdn.test/images/hello/d.png"`) {
 			t.Errorf("unexpected html: %s", got.ContentHTML)
 		}

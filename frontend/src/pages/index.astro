@@ -2,7 +2,8 @@
 import ContactIcon from "../components/ContactIcon.astro";
 import PostList from "../components/PostList.astro";
 import Base from "../layouts/Base.astro";
-import { getResume, listAll, listPosts } from "../lib/api";
+import { getHome, getResume, listAll, listPosts, listTags, type AdminPost, type Post } from "../lib/api";
+import { byYear, tagsByCount } from "../lib/reader";
 import { SITE_URL } from "astro:env/server";
 
 // An admin also sees drafts and scheduled posts, each with an edit link.
@@ -10,13 +11,22 @@ const admin = Astro.locals.admin;
 // The contact links are the resume's. If the API can't give it (mid-deploy,
 // the site can be up before the API has the resume routes), the page still
 // renders, without the links and uncached, so they're back on the next load.
-const [posts, links] = await Promise.all([
+// Start here, series and tags only ever show what's on the site. Each section
+// hides itself when it's empty, so with nothing curated the page is the intro
+// and the list.
+const [posts, links, home, tags] = await Promise.all([
   admin ? listAll() : listPosts(),
   getResume(admin).then(
     (v) => v.resume.links,
     (err) => (console.error("homepage: no resume, so no contact links:", err), undefined),
   ),
+  getHome(),
+  listTags(),
 ]);
+const years = byYear<Post | AdminPost>(posts);
+// With nothing curated above it, the list sits right under the intro with no
+// visible heading, as it always has.
+const curated = home.start_here.length > 0 || home.series.length > 0;
 
 // Who the site is about, for search engines. sameAs mirrors the rel="me" links.
 const person = {
@@ -31,6 +41,7 @@ const person = {
 ---
 
 <Base jsonLd={person} uncached={!links}>
+  <div class="home">
   {/* The longer version lives on /about. Classes are an h-card
       (indieweb.org/h-card), so readers and tools can tell who the site is. */}
   <section class="hero wrap">
@@ -58,12 +69,66 @@ const person = {
     </div>
   </section>
 
-  <section class="section section-flush wrap">
-    {/* No visible heading: the list sits right under the intro's bottom rule.
-        Screen readers still get one. */}
-    <h2 class="visually-hidden">Writing</h2>
-    {posts.length > 0 ? <PostList posts={posts} admin={admin} /> : <p class="empty">Nothing published yet.</p>}
+  {home.start_here.length > 0 && (
+    <section class="section wrap" aria-labelledby="start-here">
+      <div class="section-head"><h2 class="label" id="start-here">Start here</h2></div>
+      <ol class="post-list">
+        {home.start_here.map((p, i) => (
+          <li>
+            <a class="post-item" href={`/blog/${p.slug}`}>
+              <span class="aside">{String(i + 1).padStart(2, "0")}</span>
+              <span>
+                <span class="title">{p.title}</span>
+                {p.description && <span class="excerpt one-line">{p.description}</span>}
+              </span>
+            </a>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )}
+
+  {home.series.length > 0 && (
+    <section class="section wrap" aria-labelledby="series">
+      <div class="section-head">
+        <h2 class="label" id="series">Series</h2>
+        <a href="/series">all series →</a>
+      </div>
+      <ul class="post-list">
+        {home.series.map((s) => (
+          <li>
+            <a class="post-item" href={`/series/${s.slug}`}>
+              <span class="aside">{s.count} {s.count === 1 ? "post" : "posts"}</span>
+              <span>
+                <span class="title">{s.title}</span>
+                {s.description && <span class="excerpt one-line">{s.description}</span>}
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  <section class:list={["section wrap", { "section-flush": !curated }]} aria-labelledby="writing">
+    <div class:list={["section-head", { "visually-hidden": !curated }]}><h2 class="label" id="writing">All writing</h2></div>
+    {posts.length > 0 ? years.map(({ year, posts }) => (
+      <div class="year">
+        <h3 class="label">{year ?? "Undated"}</h3>
+        <PostList posts={posts} admin={admin} compact />
+      </div>
+    )) : <p class="empty">Nothing published yet.</p>}
   </section>
+
+  {tags.length > 0 && (
+    <section class="wrap">
+      <p class="browse-tags" data-no-preview>
+        <span>Browse by tag:</span>
+        {tagsByCount(tags).map((t) => <a href={`/tags/${t.slug}`}>{t.label}</a>)}
+      </p>
+    </section>
+  )}
+  </div>
 </Base>
 
 <script>

@@ -153,18 +153,18 @@ func (s *Server) adminGet(c *gin.Context) {
 		}
 	}
 	if c.Query("html") == "1" {
-		html, ok := s.cache.get(p.Slug, p.UpdatedAt)
+		doc, ok := s.cache.get(p.Slug, p.UpdatedAt)
 		if !ok {
 			var complete bool
-			if html, complete, err = s.render(ctx, p.Slug, body); err != nil {
+			if doc, complete, err = s.render(ctx, p.Slug, body); err != nil {
 				internalError(c, "admin: render "+p.Slug, err)
 				return
 			}
 			if complete {
-				s.cache.put(p.Slug, p.UpdatedAt, html)
+				s.cache.put(p.Slug, p.UpdatedAt, doc)
 			}
 		}
-		out.ContentHTML = html
+		out.withDoc(doc)
 	}
 	c.JSON(http.StatusOK, out)
 }
@@ -292,12 +292,12 @@ func (s *Server) adminPreview(c *gin.Context) {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "Give the post a slug first: images are resolved under it."})
 		return
 	}
-	html, _, err := s.render(c.Request.Context(), req.Slug, []byte(req.Markdown))
+	doc, _, err := s.render(c.Request.Context(), req.Slug, []byte(req.Markdown))
 	if err != nil {
 		internalError(c, "admin: preview", err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"html": html})
+	c.JSON(http.StatusOK, gin.H{"html": doc.HTML})
 }
 
 // adminMissingDiagrams lists the mermaid blocks in {markdown} that have no

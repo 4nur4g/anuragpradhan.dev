@@ -1,0 +1,35 @@
+---
+import Base from "../../layouts/Base.astro";
+import { listTags } from "../../lib/api";
+import { tagsByCount } from "../../lib/reader";
+
+const tags = tagsByCount(await listTags());
+---
+
+<Base title="Tags" description="Every topic written about here, most written about first.">
+  <article class="article wrap">
+    <header class="article-head">
+      <h1>Tags</h1>
+      <p class="standfirst">Every topic written about here, most written about first.</p>
+    </header>
+    {tags.length > 0 ? (
+      <ul class="post-list">
+        {tags.map((t) => (
+          <li>
+            <a class="post-item" href={`/tags/${t.slug}`}>
+              <span class="aside">{t.count} {t.count === 1 ? "post" : "posts"}</span>
+              <span>
+                <span class="title">{t.label}</span>
+                {t.description && <span class="excerpt">{t.description}</span>}
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    ) : <p class="empty">No tags yet.</p>}
+    <footer class="article-foot">
+      <a href="/">← home</a>
+      <a href="/series">series →</a>
+    </footer>
+  </article>
+</Base>

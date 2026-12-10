@@ -86,6 +86,10 @@ type postJSON struct {
 	UpdatedAt   time.Time  `json:"updated_at"`
 	OGImage     string     `json:"og_image"`
 	ContentHTML string     `json:"content_html,omitempty"`
+	// Headings and Words come with ContentHTML, from the same render: the
+	// post's h2 and h3 sections, and its length, for a table of contents.
+	Headings []render.Heading `json:"headings,omitempty"`
+	Words    int              `json:"words,omitempty"`
 	// Series is set on a single post that's part of a series.
 	Series *placeJSON `json:"series,omitempty"`
 }
@@ -151,7 +155,7 @@ func (s *Server) getPost(c *gin.Context) {
 		return
 	}
 
-	html, ok := s.cache.get(slug, p.UpdatedAt)
+	doc, ok := s.cache.get(slug, p.UpdatedAt)
 	if !ok {
 		body, err := s.bucket.Get(ctx, p.R2Key)
 		if err != nil {
@@ -160,17 +164,17 @@ func (s *Server) getPost(c *gin.Context) {
 			return
 		}
 		var complete bool
-		if html, complete, err = s.render(ctx, p.Slug, body); err != nil {
+		if doc, complete, err = s.render(ctx, p.Slug, body); err != nil {
 			internalError(c, "render "+p.Slug, err)
 			return
 		}
 		if complete {
-			s.cache.put(slug, p.UpdatedAt, html)
+			s.cache.put(slug, p.UpdatedAt, doc)
 		}
 	}
 
 	out := s.toJSON(p)
-	out.ContentHTML = html
+	out.withDoc(doc)
 	if s.curation != nil {
 		pl, ok, err := s.curation.PublicPlace(ctx, slug)
 		if err != nil {
@@ -188,7 +192,7 @@ func (s *Server) getPost(c *gin.Context) {
 // while some diagram has none, so the caller doesn't cache a page that will
 // change as soon as one is drawn. A drawing that can't be read leaves its
 // block as code rather than failing the page.
-func (s *Server) render(ctx context.Context, slug string, body []byte) (html string, complete bool, err error) {
+func (s *Server) render(ctx context.Context, slug string, body []byte) (doc render.Doc, complete bool, err error) {
 	sources := render.MermaidBlocks(body)
 	drawn := make(map[string]render.Diagram, len(sources))
 	var mu sync.Mutex
@@ -214,8 +218,12 @@ func (s *Server) render(ctx context.Context, slug string, body []byte) (html str
 		})
 	}
 	wg.Wait()
-	html, err = s.renderer.HTMLWithDiagrams(slug, body, drawn)
-	return html, len(drawn) == len(sources), err
+	doc, err = s.renderer.Render(slug, body, drawn)
+	return doc, len(drawn) == len(sources), err
+}
+
+func (p *postJSON) withDoc(d render.Doc) {
+	p.ContentHTML, p.Headings, p.Words = d.HTML, d.Headings, d.Words
 }
 
 func (s *Server) asset(c *gin.Context) {
@@ -265,7 +273,7 @@ func accessLog() gin.HandlerFunc {
 	}
 }
 
-// htmlCache keeps rendered HTML per slug. An entry is reused only while the
+// htmlCache keeps rendered posts per slug. An entry is reused only while the
 // post's updated_at is unchanged, so a republish invalidates it automatically.
 type htmlCache struct {
 	mu sync.RWMutex
@@ -274,17 +282,17 @@ type htmlCache struct {
 
 type cached struct {
 	updatedAt time.Time
-	html      string
+	doc       render.Doc
 }
 
-func (h *htmlCache) get(slug string, updatedAt time.Time) (string, bool) {
+func (h *htmlCache) get(slug string, updatedAt time.Time) (render.Doc, bool) {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	e, ok := h.m[slug]
 	if !ok || !e.updatedAt.Equal(updatedAt) {
-		return "", false
+		return render.Doc{}, false
 	}
-	return e.html, true
+	return e.doc, true
 }
 
 // drop forgets a post's HTML, for a change updated_at doesn't show.
@@ -294,8 +302,8 @@ func (h *htmlCache) drop(slug string) {
 	delete(h.m, slug)
 }
 
-func (h *htmlCache) put(slug string, updatedAt time.Time, html string) {
+func (h *htmlCache) put(slug string, updatedAt time.Time, doc render.Doc) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.m[slug] = cached{updatedAt: updatedAt, html: html}
+	h.m[slug] = cached{updatedAt: updatedAt, doc: doc}
 }

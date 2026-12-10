@@ -1,12 +1,12 @@
 import type { APIRoute } from "astro";
 import { SITE_URL } from "astro:env/server";
-import { isoDate, listPosts } from "../lib/api";
+import { getHome, isoDate, listPosts, listTags } from "../lib/api";
 import { cacheAtEdge, PAGE } from "../lib/cache";
 
 // Hand-written rather than @astrojs/sitemap, which only sees static routes
 // and would miss every post on a server-rendered site.
 export const GET: APIRoute = async () => {
-  const posts = await listPosts();
+  const [posts, home, tags] = await Promise.all([listPosts(), getHome(), listTags()]);
   const url = (path: string, lastmod?: string) =>
     `  <url><loc>${new URL(path, SITE_URL).href}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ""}</url>`;
 
@@ -17,6 +17,8 @@ export const GET: APIRoute = async () => {
     url("/about"),
     url("/resume"),
     ...posts.map((p) => url(`/blog/${p.slug}`, isoDate(p.updated_at))),
+    ...(home.series.length ? [url("/series"), ...home.series.map((s) => url(`/series/${s.slug}`))] : []),
+    ...(tags.length ? [url("/tags"), ...tags.map((t) => url(`/tags/${t.slug}`))] : []),
     `</urlset>`,
   ].join("\n");
 

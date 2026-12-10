@@ -72,6 +72,7 @@ func New(assetBase string) *Renderer {
 					// Lower runs first: videos must become players before
 					// imageTransformer sees them as pictures.
 					util.Prioritized(embedTransformer{}, 50),
+					util.Prioritized(headingTransformer{}, 60),
 					util.Prioritized(imageTransformer{}, 100),
 					util.Prioritized(anchorTransformer{}, 100),
 					util.Prioritized(diagramTransformer{}, 100),
@@ -100,6 +101,15 @@ func (r *Renderer) AssetURL(key string) string {
 	return r.assetBase + "/" + key
 }
 
+// Doc is a rendered post: its HTML, its h2 and h3 sections, and its length.
+type Doc struct {
+	HTML     string
+	Headings []Heading
+	// Words counts the markdown's words, the same way reading time does
+	// (publishing.ReadingTime).
+	Words int
+}
+
 // HTML renders one post's markdown. Its mermaid diagrams stay code blocks;
 // HTMLWithDiagrams draws them.
 func (r *Renderer) HTML(slug string, src []byte) (string, error) {
@@ -109,18 +119,28 @@ func (r *Renderer) HTML(slug string, src []byte) (string, error) {
 // HTMLWithDiagrams renders one post's markdown, placing the stored drawing
 // of each mermaid block found in diagrams (keyed by the block's source).
 func (r *Renderer) HTMLWithDiagrams(slug string, src []byte, diagrams map[string]Diagram) (string, error) {
+	d, err := r.Render(slug, src, diagrams)
+	return d.HTML, err
+}
+
+// Render renders one post's markdown as HTMLWithDiagrams does, and lists its
+// sections from the same pass.
+func (r *Renderer) Render(slug string, src []byte, diagrams map[string]Diagram) (Doc, error) {
 	pc := parser.NewContext()
 	pc.Set(imageContextKey, imageContext{base: r.assetBase, slug: slug})
 	pc.Set(diagramContextKey, diagrams)
+	headings := []Heading{}
+	pc.Set(headingsContextKey, &headings)
 
 	var buf bytes.Buffer
 	if err := r.md.Convert(src, &buf, parser.WithContext(pc)); err != nil {
-		return "", err
+		return Doc{}, err
 	}
 	// A wrapper lets wide tables scroll on narrow screens without the
 	// whole page scrolling sideways; a table can't do that itself.
 	out := strings.ReplaceAll(buf.String(), "<table>", `<div class="table-wrap"><table>`)
-	return strings.ReplaceAll(out, "</table>", "</table></div>"), nil
+	out = strings.ReplaceAll(out, "</table>", "</table></div>")
+	return Doc{HTML: out, Headings: headings, Words: len(bytes.Fields(src))}, nil
 }
 
 // LocalImages lists the local image paths a post references, in order of

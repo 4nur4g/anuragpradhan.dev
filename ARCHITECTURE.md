@@ -78,7 +78,7 @@ Diagrams). If a page-wide Content-Security-Policy is ever added, it needs
 anuragpradhan/
 ├── frontend/          Astro site
 │   ├── design/        DESIGN.md, boat.dev notes, HTML mockups (the visual source of truth)
-│   ├── src/pages/     index.astro, blog/[slug].astro, rss.xml.ts
+│   ├── src/pages/     index.astro, blog/[slug].astro, series/, tags/, rss.xml.ts
 │   ├── src/layouts/   Base.astro (theme script, meta tags, header, footer)
 │   ├── src/lib/api.ts typed fetch wrapper for the Go API
 │   ├── src/lib/resume.gen.ts  generated from schema/ (pnpm gen:types)
@@ -359,6 +359,19 @@ same way, from their filename (or `image-<timestamp>` when pasted), and the edit
 same `name.hash.png?w=…&h=…` reference the CLI writes. A save checks that every image the body
 refers to exists in the bucket.
 
+Only `images/` is public. The bucket's domain, `cdn.anuragpradhan.dev`, would serve every object
+in it: post bodies (drafts and every earlier version), Excalidraw scenes, diagram drawings and
+the resume PDF. A Cloudflare WAF custom rule (`CdnFirewall` in `infra/alchemy.run.ts`) blocks
+every path on that host outside `/images/`. Nothing a reader loads needs more: pages link only
+`ImageKey`s (share cards included), and the API reads everything else with the bucket's own keys.
+
+### Headings
+
+The renderer shifts every heading by the same amount, so a post's shallowest heading is an h2
+(the page's h1 is the title; most posts are written with `###` only). The h2s and h3s get `#`
+anchors, and the same render pass lists them, which `GET /api/posts/:slug` returns as
+`headings` for the post page's Contents, beside `words` (counted as reading time counts them).
+
 ### Videos
 
 A video is embedded with image syntax, and only that way:
@@ -519,7 +532,7 @@ or an editor save purges them (§8, Caching).
 | Endpoint | Returns |
 |---|---|
 | `GET /api/posts` | Published posts, newest first: slug, title, description, tags, dates, reading time. No body. |
-| `GET /api/posts/:slug` | The above plus `content_html`, and `series: {slug, title, part, of, prev, next}` when it's in one. 404 if missing, draft, or future-dated. |
+| `GET /api/posts/:slug` | The above plus `content_html`, its `headings: [{level, id, text}]` (h2 and h3, §4 Headings) and `words`, and `series: {slug, title, part, of, prev, next}` when it's in one. 404 if missing, draft, or future-dated. |
 | `GET /api/home` | Start here (posts on the site, in order) and the series that have any, with their counts. |
 | `GET /api/series/:slug` | A series and its parts on the site, numbered from 1 without gaps. 404 if none is live. |
 | `GET /api/tags`, `GET /api/tags/:slug` | Tags on the list that are on a post on the site, with labels, descriptions and counts; one tag adds its posts. |
@@ -684,6 +697,15 @@ tag back. Deleting a post (by hand) drops it from its series and Start here.
 
 Readers only ever see posts on the site: drafts and scheduled posts keep their place in a series
 or Start here but are left out of every public answer, and a series is renumbered around them.
+
+Readers meet them on the homepage (Start here, then the series, then every post by year, then
+"Browse by tag"), on `/series`, `/series/<slug>`, `/tags` and `/tags/<slug>`, and on a post page
+(the series line above the title, the series box and related posts at the end, tags as links).
+Every section hides itself when it has nothing, so with nothing curated the homepage is the
+intro and the list. Related posts are worked out by the site (`frontend/src/lib/reader.ts`):
+the three sharing the most tags, newest first among equals, leaving out the post's own series.
+The feed carries each post's full HTML (`content:encoded`, with absolute links) and tag labels.
+See `frontend/design/DESIGN.md`.
 
 | Admin route (`/admin/api`) | Does |
 |---|---|
@@ -869,8 +891,8 @@ branch.
 
 ## 9. Deliberate non-goals
 
-No user accounts beyond the one admin login. No comments. No search — at this post count,
-Cmd+F on the homepage is sufficient. No client-side state or SPA framework — navigation is smooth via `<ClientRouter />`, but every URL is still a server-rendered page. No analytics beyond Cloudflare's cookieless
+No user accounts beyond the one admin login. No comments. No search — at this post count, the homepage
+still lists every title, and tags and series group them; Cmd+F there is sufficient. No client-side state or SPA framework — navigation is smooth via `<ClientRouter />`, but every URL is still a server-rendered page. No analytics beyond Cloudflare's cookieless
 beacon. (A post that embeds a video does load that provider's player, and whatever it measures,
 once the player nears the viewport; YouTube's no-cookie domain holds off cookies until play.) Each of these is easy to add later and none of them earns its complexity today.
 

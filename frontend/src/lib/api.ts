@@ -25,8 +25,19 @@ export interface SeriesPlace {
   next: { slug: string; title: string } | null;
 }
 
+/** One of a post's sections: its h2s and h3s, as the renderer numbered them. */
+export interface Heading {
+  level: 2 | 3;
+  id: string;
+  text: string;
+}
+
 export interface PostWithContent extends Post {
   content_html: string;
+  /** Its sections, in order, from the same render as content_html. */
+  headings?: Heading[];
+  /** Words in the markdown, counted as reading_time counts them. */
+  words?: number;
   /** Set when the post is part of a series, counting only posts on the site. */
   series?: SeriesPlace;
 }

@@ -216,6 +216,27 @@ export default Alchemy.Stack(
       ],
     });
 
+    // The bucket's public domain serves every object in it, but only images
+    // are meant for readers: post bodies (posts/<slug>/<hash>.md, drafts and
+    // every old version), Excalidraw scenes, diagram drawings and the resume
+    // PDF all live there too. The API reads those through the bucket's own
+    // keys, and pages only link images/<slug>/… (backend/internal/render,
+    // ImageKey; share cards too), so everything else on the CDN host is
+    // refused at the edge. The free plan allows five custom rules; this
+    // phase holds only this one, and owning it replaces any rule added to
+    // it in the dashboard.
+    yield* Cloudflare.Ruleset.Ruleset("CdnFirewall", {
+      zone,
+      phase: "http_request_firewall_custom",
+      rules: [
+        {
+          description: "Serve only images from the CDN",
+          expression: `(http.host eq "${CDN_DOMAIN}" and not starts_with(http.request.uri.path, "/images/"))`,
+          action: "block",
+        },
+      ],
+    });
+
     // A miss in one city asks a single upper-tier location near the origin
     // before Railway, so the origin sees roughly one request per page per TTL.
     yield* Cloudflare.Cache.SmartTieredCache("TieredCache", { zoneId: zone.zoneId });

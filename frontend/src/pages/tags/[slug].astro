@@ -1,0 +1,35 @@
+---
+import NotFound from "../../components/NotFound.astro";
+import PostList from "../../components/PostList.astro";
+import Base from "../../layouts/Base.astro";
+import { getTag } from "../../lib/api";
+
+// Undefined for a tag that isn't on the list or on no post on the site.
+const tag = await getTag(Astro.params.slug ?? "");
+if (!tag) Astro.response.status = 404;
+---
+
+{tag ? (
+  <Base title={tag.label} description={tag.description || `Posts tagged ${tag.label}.`}>
+    <article class="article wrap">
+      <header class="article-head">
+        <div class="article-meta">
+          <a href="/tags">Tag</a>
+          <span class="dot" aria-hidden="true">·</span>
+          <span>{tag.count} {tag.count === 1 ? "post" : "posts"}</span>
+        </div>
+        <h1>{tag.label}</h1>
+        {tag.description && <p class="standfirst">{tag.description}</p>}
+      </header>
+      <PostList posts={tag.posts} />
+      <footer class="article-foot">
+        <a href="/">← home</a>
+        <a href="/tags">all tags →</a>
+      </footer>
+    </article>
+  </Base>
+) : (
+  <Base title="Not found">
+    <NotFound />
+  </Base>
+)}

@@ -1,0 +1,46 @@
+---
+import NotFound from "../../components/NotFound.astro";
+import Base from "../../layouts/Base.astro";
+import { getSeries } from "../../lib/api";
+
+// Parts on the site only, numbered from 1 without gaps.
+const series = await getSeries(Astro.params.slug ?? "");
+if (!series) Astro.response.status = 404;
+---
+
+{series ? (
+  <Base title={series.title} description={series.description || undefined}>
+    <article class="article wrap">
+      <header class="article-head">
+        <div class="article-meta">
+          <a href="/series">Series</a>
+          <span class="dot" aria-hidden="true">·</span>
+          <span>{series.posts.length} {series.posts.length === 1 ? "part" : "parts"}</span>
+        </div>
+        <h1>{series.title}</h1>
+        {series.description && <p class="standfirst">{series.description}</p>}
+      </header>
+      <ol class="post-list">
+        {series.posts.map((p) => (
+          <li>
+            <a class="post-item" href={`/blog/${p.slug}`}>
+              <span class="aside">Part {p.part}</span>
+              <span>
+                <span class="title">{p.title}</span>
+                {p.description && <span class="excerpt">{p.description}</span>}
+              </span>
+            </a>
+          </li>
+        ))}
+      </ol>
+      <footer class="article-foot">
+        <a href="/">← home</a>
+        <a href="/series">all series →</a>
+      </footer>
+    </article>
+  </Base>
+) : (
+  <Base title="Not found">
+    <NotFound />
+  </Base>
+)}

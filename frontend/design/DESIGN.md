@@ -101,7 +101,10 @@ and single orphaned words. Keyboard focus shows a 1.5px ring in `--link` with a 
   line on the page (rules, borders, the column's edges) is drawn at the same faint weight. In print
   `--rule` is `--hairline` at full strength.
 - Vertical rhythm: 56px header, **56px above every page title** (48px on phones; the same on all pages, so nothing
-  jumps during client-side navigation), 56px between sections, 96px before the footer.
+  jumps during client-side navigation), 40px between a page's sections, 96px before the footer.
+- The homepage stays short: with 35 posts and everything curated it's under ~2,500px on a
+  desktop. Its lists use a 64px first column (52px on phones) instead of 104px, since what sits
+  there ("Nov 27", "01", "4 posts") is short, and titles then rarely wrap.
 - The body is a flex column, so on short pages the footer stays at the bottom of the window.
 
 ## 4. Components
@@ -112,8 +115,7 @@ links from landing underneath. Wordmark `anuragpradhan.dev` in mono at left
 (the `.dev` in `--fg-faint`, hidden below 360px so everything fits on a 320px phone); `about`
 (→ `/about`), `resume` (→ `/resume`) and the theme toggle at right; the current page's link
 carries `aria-current="page"` and reads in `--fg`. `/about` also links the resume, beside its PDF. There's no separate post index: the homepage lists
-every post right under the intro, its first row on the intro's bottom rule, with no visible heading (a visually hidden "Writing" h2 keeps
-the outline). The toggle is a 16px half-filled circle in the nav's colour, with
+every post (see **Homepage**). The toggle is a 16px half-filled circle in the nav's colour, with
 no box, in a 40px hit area; it turns over (180°, 320ms) when the theme flips, and stays still
 under reduced motion. Nav links get vertical padding for ~40px tap targets. The toggle's
 `aria-label`/`title` name the theme it switches *to*.
@@ -140,20 +142,42 @@ written out. No arrows in a row of links: four arrows read
 as bullets. A faint `→` is kept for a *standalone* link (`→ resume`, `→ github`), where only the
 word is underlined, never the arrow.
 
+**Homepage** — top to bottom, each part hidden when it has nothing to show:
+1. the intro card;
+2. **Start here**: the curated posts in order, numbered `01`… in the first column, each a title
+   and a one-line description (cut with an ellipsis);
+3. **Series**: one row each, "n posts" in the first column, the title and a one-line
+   description, linking to `/series/<slug>`; "all series →" in the section head;
+4. **All writing**: every post under its year (the 11px mono label), each row a short date
+   ("Nov 27") and the title, no excerpt. Set close like an index (2px padding, 5px on phones)
+   with no rules or corner marks between rows. With nothing curated above it, its heading is
+   visually hidden and the list sits right under the intro, as it always has;
+5. "Browse by tag:" in 13px faint mono, then each tag's label linking to `/tags/<slug>`, most
+   used first, in the muted link style of `.links`.
+
 **Section head** — flex row: an 11px uppercase mono label at left (an `<h2>`, for the page outline), an optional "all posts →" at
 right. No rule underneath: a title belongs to what follows it, and a rule would cut it off. (The
 same goes for the resume's section labels on screen; the printed resume keeps them.)
 
 **Post list item** — a two-column grid, 104px date column plus flexible title column, 14px vertical
 padding, a rule between items and none after the last: rules separate, they don't close. Date is 12px mono in `--fg-faint` with tabular numerals; title is
-15px/500 in `--fg-heading`; a 14px muted excerpt sits underneath. The whole row is the link; only
+17px/500 in `--fg-heading`; a 14px muted excerpt sits underneath. The same row lists series,
+parts and tags, with "4 posts" or "Part 2" (`.aside`, styled as the date) in the first column. The whole row is the link; only
 the title underlines on hover. Below 600px the grid collapses to a single stacked column.
 
-**Article** — date · reading time in 12px faint mono *above* the title (there's no genre label),
-then the h1, then `.prose`. Tags are plain faint mono text (`meta · demo`) in the article
-footer next to "← home". They aren't links, so they don't look like buttons.
+**Article** — date · reading time in 12px faint mono *above* the title (there's no genre label).
+A post in a series has a second mono line under it, "Part 2 of 4 · <series>", linking to the
+series. Then the h1, and the description as a **standfirst**: 19px (17px on phones), 1.5,
+`--fg-muted`. A long post (1,200+ words and 4+ sections) then has **Contents**: a `<details>`,
+closed, between hairlines, its summary the 11px label with `+`/`−`, opening to the h2s and h3s
+(h3s indented 18px) as 15px muted links. Then `.prose`. Tags in the article footer, next to
+"← home", are labels from the tag list linking to `/tags/<slug>`, in the foot's quiet link
+style (no underline until hover), so they don't look like buttons; a tag that isn't on the
+list stays plain text. Series and tag pages use the same head: a mono line ("Series · 4
+parts", "Tag · 7 posts", the first word linking to the index), the h1, the standfirst.
 
-**Heading anchors** — the renderer appends a `#` link to every h2/h3. Faint mono, 0.75em,
+**Heading anchors** — the renderer shifts headings so a post's shallowest is an h2 (posts are
+mostly written with `###`), then appends a `#` link to every h2/h3. Faint mono, 0.75em,
 invisible until the heading is hovered or the link focused (always shown on touch). Headings
 carry `scroll-margin-top: 32px` so a `#link` doesn't land them on the window edge.
 
@@ -183,6 +207,14 @@ nested, and faint monospace numerals for ordered lists. Native markers are style
 removed. **Task lists** use a drawn 14px square checkbox with a hairline border and no radius.
 Checked boxes are filled with `--fg`, and completed items turn `--fg-muted`.
 
+**Series box** — after the prose of a post in a series: the one boxed thing on the page, a
+1px `--rule` border, no radius, no shadow. "PART 2 OF 4" label and the series title (a link),
+then the previous and next parts in the post nav's two columns ("← Part 1", "Part 3 →").
+
+**Related** — after the series box: a "Related" section head and three ordinary post-list
+rows (date, title, excerpt): the posts sharing the most tags with this one, newest first among
+equals, never the post's own series, filled with the newest posts when few share a tag.
+
 **Post nav** — above the article foot when there are other posts: two columns, `← Older` left
 and `Newer →` right as 11px mono labels over the post title (15px/500), hairline top. Stacks
 under 600px.
@@ -196,11 +228,14 @@ The links are 40px-tall tap targets (padding, cancelled by negative margins, so 
 
 | Route | Content |
 |---|---|
-| `/` | Hero (name, one-line bio, links) + a list of every published post (no visible heading), newest first. |
-| `/blog/[slug]` | Full article: eyebrow, title, meta row, prose body, article foot. |
+| `/` | Hero (name, one-line bio, links), Start here, Series, every post by year, Browse by tag (§4, Homepage). |
+| `/blog/[slug]` | Full article: meta row, series line, title, standfirst, Contents, prose body, series box, Related, post nav, article foot. |
+| `/series`, `/series/[slug]` | Every series (count, title, description); one series: its numbered parts with descriptions. |
+| `/tags`, `/tags/[slug]` | Every tag on a live post, most used first, with counts; one tag: label, description, its posts. |
+| 404 | "Not found", links home, to series and to tags, and the five newest posts. |
 | `/about` | Intro card: h1 "About", two paragraphs of bio (second in `--fg-muted`), then `→ resume` and the PDF button along the bottom. Below it a "Highlights" section: three one-line achievements as a plain bulleted list (faint markers), each linking to the post that tells it. Then a "Journey" section: a muted intro line, then a timeline rendered from `src/lib/journey.ts`, newest first: roles, projects, education and milestones, each a short paragraph in the reader's voice rather than resume bullets. Same grid as the post list (104px `when` column, then a kind label, title, text, optional `→` links), with a rule above the first entry and between entries, none after the last. `/journey`, its old address, redirects here. An entry marked `draft: true` shows (dimmed) only in `pnpm dev`. |
 | `/resume` | Web resume rendered from `src/lib/resume.ts`: education, experience, projects, skills, in one column. Its print styles give a light, one-page A4 layout: header across the top, experience left, everything else right. `pnpm resume:pdf` prints that to `public/resume.pdf` (committed), which the "resume.pdf" button downloads. A role marked `draft: true` in `resume.ts` shows only in `pnpm dev`, never in a build or the PDF. |
-| `/rss.xml`, `/sitemap.xml`, `/robots.txt` | Generated, not designed. |
+| `/rss.xml`, `/sitemap.xml`, `/robots.txt` | Generated, not designed. The feed is full text. |
 
 ## 6. Metadata and SEO
 

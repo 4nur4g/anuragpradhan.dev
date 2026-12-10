@@ -372,7 +372,8 @@ h1, h2, h3, h4 {
 }
 .post-item:hover { color: var(--fg); text-decoration: none; }
 
-.post-item time {
+.post-item time,
+.post-item .aside {
   font-family: var(--font-mono);
   font-size: 12px;
   color: var(--fg-faint);
@@ -380,8 +381,11 @@ h1, h2, h3, h4 {
   white-space: nowrap;
 }
 
+/* Lets a one-line excerpt end in an ellipsis rather than widen the grid. */
+.post-item > span { min-width: 0; }
+
 .post-item .title {
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 500;
   color: var(--fg-heading);
 }
@@ -398,6 +402,36 @@ h1, h2, h3, h4 {
   font-weight: 400;
   margin-top: 2px;
 }
+
+.post-item .excerpt.one-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* The homepage: a narrower first column ("Nov 27", "01", "4 posts" all fit
+   in it), so titles rarely wrap. */
+.home .post-item { grid-template-columns: 64px 1fr; }
+.home .post-item .title { line-height: 1.4; }
+.home .post-item .excerpt { line-height: 1.5; }
+.home .post-item { padding: 10px 0; }
+/* Its archive: dates and titles only, under their year, set close like an
+   index, so no rules between them. */
+.post-list.compact .post-item { padding: 2px 0; }
+.post-list.compact li + li { border-top: 0; }
+.post-list.compact li + li::before { display: none; } /* no rule, no corner marks */
+.year > .label { margin: 0; padding: 20px 0 6px; }
+.section-head + .year > .label { padding-top: 0; }
+.section-flush .section-head + .year > .label { padding-top: 16px; }
+
+/* "Browse by tag:" closes the homepage, after the archive. */
+.browse-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 40px 0 0;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--fg-faint);
+}
+.browse-tags a { color: var(--fg-muted); text-decoration-color: var(--hairline); }
+.browse-tags a:hover { color: var(--fg); text-decoration-color: currentColor; }
 
 /* --------------------------------------------------------------- article */
 
@@ -421,9 +455,45 @@ h1, h2, h3, h4 {
   color: var(--fg-faint);
 }
 .article-meta .dot { color: var(--fg-faint); }
+.article-meta a { color: inherit; text-decoration-color: var(--hairline); }
+.article-meta a:hover { color: var(--fg); text-decoration-color: currentColor; }
 .article-meta + h1 { margin-top: 12px; }
 
-/* Plain text: tags aren't links, so they shouldn't look like buttons. */
+/* "Part 2 of 4 · <series>", between the date and the title. */
+.series-line { margin: 8px 0 0; font-family: var(--font-mono); font-size: 12px; }
+.series-line a { color: var(--fg-muted); text-decoration-color: var(--hairline); }
+.series-line a:hover { color: var(--link); text-decoration-color: currentColor; }
+.series-line + h1 { margin-top: 10px; }
+
+/* The description under a title: what the page is about, in a sentence. */
+.standfirst {
+  margin: 16px 0 0;
+  font-size: 19px;
+  line-height: 1.5;
+  color: var(--fg-muted);
+  max-width: 62ch;
+}
+
+/* A long post's sections, folded away until asked for. */
+.contents { margin-top: 28px; border-block: 1px solid var(--rule); }
+.contents summary {
+  display: block;
+  padding: 10px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.contents summary::-webkit-details-marker { display: none; }
+.contents summary::after { content: " +"; }
+.contents[open] summary::after { content: " −"; }
+.contents summary:hover { color: var(--fg-muted); }
+.contents ol { margin: 0; padding: 0 0 14px; list-style: none; font-size: 15px; line-height: 1.5; }
+.contents li + li { margin-top: 4px; }
+.contents .contents-h3 { padding-left: 18px; }
+.contents a { color: var(--fg-muted); text-decoration-color: var(--hairline); }
+.contents a:hover { color: var(--link); text-decoration-color: currentColor; }
+
+/* Each tag on the list links to its page, in the foot's quiet link style:
+   tags shouldn't look like buttons. */
 .tags { color: var(--fg-faint); }
 
 .prose { font-size: 17px; line-height: 1.7; }
@@ -676,6 +746,25 @@ h1, h2, h3, h4 {
   letter-spacing: 0.04em;
   color: var(--fg-muted);
 }
+
+/* A series post's way on: the series, and the parts either side. A box,
+   since it belongs to the post rather than to the site's list. */
+.series-box {
+  margin-top: 64px;
+  padding: 16px 20px 18px;
+  border: 1px solid var(--rule);
+}
+.series-box-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; }
+.series-box-head .label { margin: 0; }
+.series-box-head a { font-weight: 500; color: var(--fg-heading); text-decoration-color: var(--hairline); }
+.series-box-head a:hover { text-decoration-color: currentColor; }
+.series-box-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 14px; }
+.series-box-nav a { display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: var(--fg-heading); }
+.series-box-next { grid-column: 2; text-align: right; }
+.series-box-nav a:hover .post-nav-title { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+
+.related { margin-top: 56px; }
+.related + .post-nav { margin-top: 40px; }
 
 /* Older / newer: the way onward from the end of a post. */
 .post-nav {
@@ -1019,9 +1108,16 @@ h1, h2, h3, h4 {
     grid-template-columns: 1fr;
     gap: 3px;
   }
+  /* The homepage's first column is short enough to stay beside the title. */
+  .home .post-item { grid-template-columns: 52px 1fr; gap: 12px; }
+  /* Titles wrap at this width; a wrapped row needs air above the next. */
+  .post-list.compact .post-item { padding: 5px 0; }
   .site-footer .wrap { flex-direction: column; align-items: flex-start; gap: 8px; }
   .post-nav { grid-template-columns: 1fr; gap: 20px; }
   .post-nav-newer { grid-column: auto; text-align: left; }
+  .standfirst { font-size: 17px; }
+  .series-box-nav { grid-template-columns: 1fr; gap: 16px; }
+  .series-box-next { grid-column: auto; text-align: left; }
   /* Long lines are the norm on a phone: fade the edge so it reads as scrollable. */
   .prose pre {
     tab-size: 2;
