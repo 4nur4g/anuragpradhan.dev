@@ -27,7 +27,7 @@ const updated = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeri
 );
 ---
 
-<Base title="Resume" description={`Resume of ${resume.name}: experience, projects, and skills.`} bare={embedded}>
+<Base title="Resume" description={`Resume of ${resume.name}: experience, projects, and skills.`} bare={embedded} printFont>
   <article class="resume wrap">
     {draft && !embedded && <Notice class="screen-only">Draft, revision {draft.revision}: readers don't see this until you publish it.</Notice>}
     {/* Paper only: the site header in miniature, so the PDF reads as part of

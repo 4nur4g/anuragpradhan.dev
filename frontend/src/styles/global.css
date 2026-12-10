@@ -5,54 +5,64 @@
    Modelled on boat.dev (light) + boat.dev/dashboard (dark).
    --------------------------------------------------------------- */
 
+/* The page is a drafting sheet: a solid reading column (--bg-elevated) laid
+   on a gridded mat (--bg). One accent colour, oxblood, marks the site's own
+   voice: links, labels, the wordmark, corner marks. */
 :root {
-  --bg:           #ffffff;
-  --bg-elevated:  #ffffff;
+  --bg:           #f4f2ec; /* the mat, under the grid */
+  --bg-elevated:  #fffefb; /* the sheet: the reading column, cards */
   --fg:           #111111;
   --fg-heading:   #111111;
-  --fg-muted:     #6b6b6b;
-  --fg-faint:     #767676; /* 4.5:1 on --bg: the lightest grey that still passes AA */
-  --link:         #2563eb;
-  --link-hover:   #1e40af;
-  --accent:       #5ac8fa;
-  --hairline:     #e0e0e0;
-  /* Every rule and border is drawn in this: the hairline grey at 40%. */
-  --rule:         color-mix(in srgb, var(--hairline) 40%, transparent);
-  /* Corner marks where rules meet the column's edges: a touch above --rule. */
-  --corner:       color-mix(in srgb, var(--hairline) 50%, transparent);
-  --surface:      #f7f7f7;
-  --selection:    #dcebfc;
-  --scrollbar:       #d4d4d4;
-  --scrollbar-hover: #a8a8a8;
+  --fg-muted:     #5f5c56;
+  --fg-faint:     #6b6760; /* 4.8:1 on --surface, its darkest ground: still AA */
+  --accent:       #9f1239;
+  --link:         var(--accent);
+  --link-hover:   #881337;
+  --hairline:     #d6d1c4;
+  /* Every rule and border is drawn in this: the hairline at 85%. */
+  --rule:         color-mix(in srgb, var(--hairline) 85%, transparent);
+  /* Rows inside a list: fainter than --rule, and only as wide as the text. */
+  --rule-row:     color-mix(in srgb, var(--hairline) 70%, transparent);
+  /* Corner marks where rules meet the column's edges. */
+  --corner:       var(--accent);
+  /* The mat's dots: there if you look, never behind text. */
+  --grid:         color-mix(in srgb, var(--fg-faint) 45%, transparent);
+  --surface:      #efece4;
+  --selection:    #fecdd3;
+  --scrollbar:       #d6d1c4;
+  --scrollbar-hover: #a8a294;
 
-  /* --font-funnel and --font-inter come from Astro's Fonts API (self-hosted). */
-  --font-display: var(--font-funnel);
+  /* --font-newsreader, --font-inter and --font-geist-mono come from Astro's
+     Fonts API (self-hosted). */
+  --font-display: var(--font-newsreader);
   --font-sans:    var(--font-inter);
-  --font-mono:    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-                  'Liberation Mono', 'Courier New', monospace;
+  /* Geist Mono, also from the Fonts API, with the system stack behind it. */
+  --font-mono:    var(--font-geist-mono);
 
   /* 592px of text: ~70–75 characters a line at the 17px prose size. */
   --measure: 640px;
   --gutter: 24px;
+  /* Space above every page's first line, under the header. */
+  --page-top: 56px;
 
   color-scheme: light;
 }
 
 .dark {
-  --bg:           #141415;
-  --bg-elevated:  #1a1a1c;
+  --bg:           #0f1012;
+  --bg-elevated:  #17181b;
   --fg:           #cdcbcb;
   --fg-heading:   #f2f1f1;
-  --fg-muted:     #8f8d93;
-  --fg-faint:     #85838a; /* 4.9:1 on --bg */
-  --link:         #7fb0ff;
-  --link-hover:   #a8caff;
-  --accent:       #5ac8fa;
-  --hairline:     #2e2e31;
-  --surface:      #212125;
-  --selection:    #1f3350;
-  --scrollbar:       #343437;
-  --scrollbar-hover: #4f4e54;
+  --fg-muted:     #94929a;
+  --fg-faint:     #8b8990; /* 4.8:1 on --surface */
+  --accent:       #fb7185;
+  --link-hover:   #fda4af;
+  --hairline:     #30333a;
+  --grid:         color-mix(in srgb, var(--fg-faint) 40%, transparent);
+  --surface:      #1d1f23;
+  --selection:    #4c0519;
+  --scrollbar:       #30333a;
+  --scrollbar-hover: #4f525a;
 
   color-scheme: dark;
 }
@@ -63,12 +73,21 @@
 
 html { -webkit-text-size-adjust: 100%; }
 
+html { background: var(--bg); }
+
+/* The sheet and the mat are the body's own background: a solid stripe the
+   width of the column, over a 20px dot grid (1px dots) centred on it, so
+   each of the column's edges falls midway between two columns of dots. Below the column's
+   width the stripe is the whole screen, so phones see only the sheet. */
 body {
   margin: 0;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: var(--bg);
+  background:
+    linear-gradient(var(--bg-elevated), var(--bg-elevated)) top center / min(100%, var(--measure)) 100% no-repeat,
+    radial-gradient(circle at 10px 10px, var(--grid) 1px, transparent 1.4px) calc(50% - 10px) 0 / 20px 20px,
+    var(--bg);
   color: var(--fg);
   font-family: var(--font-sans);
   font-size: 16px;
@@ -174,31 +193,37 @@ hr {
 /* Not inside an SVG: mermaid drawings use "label" for their own text. */
 .label:not(svg *) {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--fg-faint);
+  color: var(--accent);
   font-weight: 400;
 }
 
+/* Headings are set in Newsreader, a text serif: tracked in only slightly,
+   since a serif's spacing is already drawn tight at display sizes. */
 h1, h2, h3, h4 {
   font-family: var(--font-display);
   color: var(--fg-heading);
   font-weight: 500;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
   line-height: 1.25;
 }
 
 /* --------------------------------------------------------------- header */
 
-/* Sticky, on the page's own background so text scrolls away under it. */
+/* Sticky. Over the column it's the solid sheet, so text scrolls away under
+   it; either side, the mat, nearly opaque, so the grid moves faintly behind. */
 .site-header {
   position: sticky;
   top: 0;
   z-index: 5;
-  background: var(--bg);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+          backdrop-filter: blur(6px);
   border-bottom: 1px solid var(--rule);
 }
+.site-header .wrap { background: var(--bg-elevated); }
 
 .site-header .wrap {
   display: flex;
@@ -217,7 +242,7 @@ h1, h2, h3, h4 {
   font-weight: 500;
 }
 .wordmark:hover { color: var(--fg); text-decoration: none; }
-.wordmark .slash { color: var(--fg-faint); }
+.wordmark .slash { color: var(--accent); }
 
 .site-nav {
   display: flex;
@@ -259,36 +284,40 @@ h1, h2, h3, h4 {
 
 /* Longhand on purpose: these elements also carry .wrap, whose horizontal
    padding a `padding` shorthand would silently reset to 0. */
-.hero { padding-top: 56px; }
+.hero { padding-top: var(--page-top); }
 
 /* The intro that opens the homepage and /about, in the same spot on both.
-   Not a box: a band ruled above and below across the full column, edge to
-   edge, with its text on the page's own margin. */
+   Not a box: a band across the full column, edge to edge, with its text on
+   the page's own margin.
+   Ruled only below: the header's rule is the one above it, and its title
+   sits the same --page-top under it as every other page's. */
 .intro-card {
   position: relative;
   margin-inline: calc(-1 * var(--gutter));
-  padding: 32px var(--gutter) 0;
-  border-block: 1px solid var(--rule);
+  padding: 0 var(--gutter);
+  border-bottom: 1px solid var(--rule);
 }
-/* A small topographic map fading out of the top-right corner, drawn by
-   src/lib/intro-map.ts. The card's content sits above it. */
+/* A small topographic map fading out of the top-right corner, under the
+   header, drawn by src/lib/intro-map.ts in the accent (canvas colours can't
+   take var(), so these are --accent's channels). The card's content sits
+   above it. */
 .intro-map {
   position: absolute;
-  top: 0;
+  top: calc(-1 * var(--page-top));
   right: 0;
-  width: 240px;
-  height: 150px;
+  width: 300px;
+  height: 190px;
   pointer-events: none;
   mask-image: radial-gradient(ellipse 100% 100% at 100% 0%, #000 25%, transparent 75%);
-  --contour:       rgb(17 17 17 / 0.13);
-  --contour-index: rgb(17 17 17 / 0.24);
+  --contour:       rgb(159 18 57 / 0.26);
+  --contour-index: rgb(159 18 57 / 0.5);
 }
 .dark .intro-map {
-  --contour:       rgb(205 203 203 / 0.14);
-  --contour-index: rgb(205 203 203 / 0.26);
+  --contour:       rgb(251 113 133 / 0.2);
+  --contour-index: rgb(251 113 133 / 0.4);
 }
 .intro-card > :not(.intro-map) { position: relative; }
-.intro-card h1 { font-size: 32px; font-weight: 600; margin: 0 0 12px; }
+.intro-card h1 { font-size: 44px; font-weight: 500; line-height: 1.05; letter-spacing: -0.02em; margin: 0 0 16px; }
 .intro-card p { margin: 0 0 18px; color: var(--fg); max-width: 62ch; }
 .intro-card p.subdued { color: var(--fg-muted); }
 .intro-card p:last-of-type { margin-bottom: 0; }
@@ -332,6 +361,19 @@ h1, h2, h3, h4 {
 
 /* Same gap as between resume sections on /resume. */
 .section { padding-top: 40px; }
+/* Zones: a rule across the sheet, with corner marks (min-width: 721px),
+   between one section and the next. The first section's boundary is the
+   intro card's rule. On the homepage a section is the sheet's width
+   already (.wrap); on /about it sits in the article's column. */
+.section ~ .section {
+  position: relative;
+  margin-top: 56px;
+  border-top: 1px solid var(--rule);
+}
+.about .section ~ .section {
+  margin-inline: calc(-1 * var(--gutter));
+  padding-inline: var(--gutter);
+}
 /* A section with no visible heading starts on the rule above it. */
 .section-flush { padding-top: 0; }
 
@@ -358,8 +400,20 @@ h1, h2, h3, h4 {
 
 .post-list { margin: 0; padding: 0; list-style: none; }
 
-/* Rules separate rows; none after the last. */
-.post-list li + li { border-top: 1px solid var(--rule); }
+/* Rows are ruled between, none after the last: a faint line as wide as the
+   text. Drawn by ::before, not a border, so a row's hover fill (which
+   reaches the sheet's edges) doesn't cover it. */
+.post-list li { position: relative; }
+.post-list li + li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--row-inset, 0);
+  right: var(--row-inset, 0);
+  height: 1px;
+  background: var(--rule-row);
+  pointer-events: none;
+}
 
 .post-item {
   display: grid;
@@ -375,25 +429,33 @@ h1, h2, h3, h4 {
 .post-item time,
 .post-item .aside {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--fg-faint);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-/* Lets a one-line excerpt end in an ellipsis rather than widen the grid. */
+/* Lets a long title or excerpt wrap rather than widen the grid. */
 .post-item > span { min-width: 0; }
 
 .post-item .title {
-  font-size: 17px;
+  font-family: var(--font-display);
+  font-size: 19px;
   font-weight: 500;
+  line-height: 1.35;
   color: var(--fg-heading);
+  transition: color 120ms ease;
 }
-.post-item:hover .title {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-decoration-thickness: 1px;
+.post-item:hover .title { color: var(--accent); }
+/* A row with an excerpt is a card-sized target: the whole row lights up,
+   out to the column's edges. The archive's index rows only change colour,
+   and admin rows keep room for their edit link. */
+.post-list:not(.compact) li > .post-item {
+  margin-inline: calc(-1 * var(--gutter));
+  padding-inline: var(--gutter);
+  transition: background-color 120ms ease;
 }
+.post-list:not(.compact) li > .post-item:hover { background: var(--surface); }
 
 .post-item .excerpt {
   display: block;
@@ -403,22 +465,115 @@ h1, h2, h3, h4 {
   margin-top: 2px;
 }
 
-.post-item .excerpt.one-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-/* The homepage: a narrower first column ("Nov 27", "01", "4 posts" all fit
-   in it), so titles rarely wrap. */
+/* The homepage: a narrower first column ("01", "08" fit in it), so titles
+   rarely wrap. */
 .home .post-item { grid-template-columns: 64px 1fr; }
-.home .post-item .title { line-height: 1.4; }
+.home .post-item .title { line-height: 1.35; }
 .home .post-item .excerpt { line-height: 1.5; }
 .home .post-item { padding: 10px 0; }
-/* Its archive: dates and titles only, under their year, set close like an
-   index, so no rules between them. */
-.post-list.compact .post-item { padding: 2px 0; }
-.post-list.compact li + li { border-top: 0; }
-.post-list.compact li + li::before { display: none; } /* no rule, no corner marks */
-.year > .label { margin: 0; padding: 20px 0 6px; }
-.section-head + .year > .label { padding-top: 0; }
-.section-flush .section-head + .year > .label { padding-top: 16px; }
+
+/* Start here: a numbered index (the <ol> carries the numbers for screen
+   readers; the big numerals are for the eye). Each summary gets two lines
+   rather than a one-line cut. */
+.home .start-here .post-item { padding-block: 18px; }
+.home .start-here .post-item .aside {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0;
+  color: var(--accent);
+}
+.home .start-here .post-item .title { font-size: 20px; line-height: 1.3; }
+.home .start-here .excerpt.clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  margin-top: 6px;
+  font-size: 14.5px;
+}
+
+/* Series: cards in two columns, since a series is a collection to browse
+   rather than one more post. Its length is a count, in words, so a long
+   series takes no more room than a short one. */
+.series-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.series-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  padding: 18px 18px 16px;
+  border: 1px solid var(--rule);
+  color: var(--fg);
+  text-decoration: none;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+.series-card:hover { border-color: var(--accent); background: var(--surface); color: var(--fg); text-decoration: none; }
+.series-card-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.3;
+  transition: color 120ms ease;
+}
+.series-card:hover .series-card-title { color: var(--accent); }
+.series-card-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--fg-muted);
+}
+.series-card-count {
+  margin-top: auto;
+  padding-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--accent);
+}
+
+/* All writing: a quiet archive. Each month is a row ruled above, its label
+   in the left column, then the day and the title, in Inter rather than the
+   serif: these are an index to scan, not headlines. No rules between posts. */
+/* 88px: room for "Dec 2025" on one line. */
+.archive .month {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  align-items: baseline;
+  padding-block: 14px;
+  border-top: 1px solid var(--rule-row);
+}
+/* No rule straight under the section's label (or, unheaded, the intro's). */
+.archive .section-head + .month { border-top: 0; }
+.archive .month > .label { margin: 0; line-height: inherit; white-space: nowrap; }
+.post-list.compact li + li::before { display: none; } /* a month's posts aren't ruled */
+.archive .post-list.compact .post-item {
+  grid-template-columns: 32px 1fr;
+  gap: 16px;
+  padding: 5px 0;
+}
+.archive .post-list.compact .post-item .title {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.45;
+  letter-spacing: -0.005em;
+  color: var(--fg);
+}
+.archive .post-list.compact .post-item:hover .title { color: var(--accent); }
 
 /* "Browse by tag:" closes the homepage, after the archive. */
 .browse-tags {
@@ -435,13 +590,14 @@ h1, h2, h3, h4 {
 
 /* --------------------------------------------------------------- article */
 
-.article { padding-top: 56px; }
+.article { padding-top: var(--page-top); }
 
 .article-head { margin-bottom: 40px; }
 
 .article-head h1 {
-  font-size: 36px;
-  font-weight: 600;
+  font-size: 38px;
+  font-weight: 500;
+  line-height: 1.1;
   margin: 12px 0 0;
 }
 
@@ -451,8 +607,8 @@ h1, h2, h3, h4 {
   align-items: center;
   gap: 10px;
   font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--fg-faint);
+  font-size: 13px;
+  color: var(--accent);
 }
 .article-meta .dot { color: var(--fg-faint); }
 .article-meta a { color: inherit; text-decoration-color: var(--hairline); }
@@ -460,7 +616,7 @@ h1, h2, h3, h4 {
 .article-meta + h1 { margin-top: 12px; }
 
 /* "Part 2 of 4 · <series>", between the date and the title. */
-.series-line { margin: 8px 0 0; font-family: var(--font-mono); font-size: 12px; }
+.series-line { margin: 8px 0 0; font-family: var(--font-mono); font-size: 13px; }
 .series-line a { color: var(--fg-muted); text-decoration-color: var(--hairline); }
 .series-line a:hover { color: var(--link); text-decoration-color: currentColor; }
 .series-line + h1 { margin-top: 10px; }
@@ -468,14 +624,18 @@ h1, h2, h3, h4 {
 /* The description under a title: what the page is about, in a sentence. */
 .standfirst {
   margin: 16px 0 0;
-  font-size: 19px;
-  line-height: 1.5;
+  font-family: var(--font-newsreader-italic);
+  font-style: italic;
+  font-size: 20px;
+  line-height: 1.45;
   color: var(--fg-muted);
   max-width: 62ch;
 }
 
 /* A long post's sections, folded away until asked for. */
-.contents { margin-top: 28px; border-block: 1px solid var(--rule); }
+/* Part of the title block, so unruled: nothing comes between a page's
+   title block and its body. */
+.contents { margin-top: 24px; }
 .contents summary {
   display: block;
   padding: 10px 0;
@@ -492,30 +652,90 @@ h1, h2, h3, h4 {
 .contents a { color: var(--fg-muted); text-decoration-color: var(--hairline); }
 .contents a:hover { color: var(--link); text-decoration-color: currentColor; }
 
+/* From 1180px the same list is a rail on the mat, right of the sheet: the
+   640px sheet plus a 40px gap and the 200px rail on each side is 1120px,
+   which leaves the rail ~30px clear of the window's edge (less a
+   scrollbar). Its top clears the 56px sticky header by the page's top
+   margin. The site script opens it and marks the section being read with
+   aria-current. */
+@media screen and (min-width: 1180px) {
+  .contents {
+    position: fixed;
+    top: calc(56px + var(--page-top));
+    left: calc(50% + var(--measure) / 2 + 40px);
+    width: 200px;
+    max-height: calc(100vh - 56px - 2 * var(--page-top));
+    overflow-y: auto;
+    margin: 0;
+    border: 0;
+  }
+  .contents summary { padding: 0 0 10px; }
+  .contents summary::after { color: var(--fg-faint); }
+  .contents ol {
+    padding: 0;
+    border-left: 1px solid var(--hairline);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .contents li + li { margin-top: 0; }
+  .contents .contents-h3 { padding-left: 0; }
+  .contents a {
+    display: block;
+    margin-left: -1px;
+    padding: 4px 0 4px 12px;
+    border-left: 2px solid transparent;
+    color: var(--fg-faint);
+    text-decoration: none;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .contents .contents-h3 a { padding-left: 24px; }
+  .contents a:hover { color: var(--fg); }
+  .contents a[aria-current] { color: var(--accent); border-left-color: var(--accent); }
+}
+@media (prefers-reduced-motion: reduce) { .contents a { transition: none; } }
+
 /* Each tag on the list links to its page, in the foot's quiet link style:
    tags shouldn't look like buttons. */
 .tags { color: var(--fg-faint); }
 
-.prose { font-size: 17px; line-height: 1.7; }
+/* 16px on every screen: Inter's x-height is large (0.55 of its size), so
+   16px reads like 17-18px of most text faces. About 78 characters a line in
+   the 592px column, about 43 on a 390px phone. */
+.prose { font-size: 16px; line-height: 1.65; }
 
 .prose > * + * { margin-top: 22px; }
 
+/* Headings are sized by x-height, not px: Newsreader's is 0.44 of its
+   size, Inter's 0.55, so an 18px serif h3 would look smaller than 16px
+   body. h3 at 21px (x 9.3) sits clearly above the body (x 8.7), h2 at 24px
+   (x 10.6) above that. */
 .prose h2 {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 600;
   margin-top: 48px;
   margin-bottom: -4px;
 }
 
+/* A section mark before each h2, like a numbered clause. Read aloud as
+   nothing (the alt text after "/"; browsers without it show the mark). */
+.prose h2::before {
+  content: "§";
+  content: "§" / "";
+  margin-right: 0.35em;
+  font-weight: 400;
+  color: var(--accent);
+}
+
 .prose h3 {
-  font-size: 17px;
+  font-size: 21px;
   font-weight: 600;
   margin-top: 36px;
   margin-bottom: -6px;
 }
 
 /* Room above a heading reached by its #link, so it doesn't sit on the edge. */
-.prose :is(h2, h3) { scroll-margin-top: 32px; }
+/* Clear of the 56px sticky header when a contents link jumps here. */
+.prose :is(h2, h3) { scroll-margin-top: calc(56px + 32px); }
 
 /* The "#" link the renderer appends to each h2/h3: there when you reach for it. */
 .prose .anchor {
@@ -569,7 +789,7 @@ h1, h2, h3, h4 {
   margin-left: 0;
   margin-right: 0;
   padding: 2px 0 2px 18px;
-  border-left: 1px solid var(--rule);
+  border-left: 2px solid var(--accent);
   color: var(--fg-muted);
 }
 
@@ -593,6 +813,9 @@ h1, h2, h3, h4 {
 }
 
 .prose pre { tab-size: 4; }
+/* Code shows what a reader would type: no ligature may turn "-->" or "!="
+   into one glyph. Geist Mono has none; this keeps it so if the face changes. */
+.prose :is(code, pre), textarea, .cm-editor { font-variant-ligatures: none; }
 
 /* Code blocks: the renderer frames each <pre> with a header naming its
    language; the site's script adds a copy button there. The header stays put
@@ -660,7 +883,7 @@ h1, h2, h3, h4 {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 5.2 4 7.6 8.5 2.4' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='square'/%3E%3C/svg%3E");
 }
 .dark .prose li > input[type='checkbox']:checked {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 5.2 4 7.6 8.5 2.4' fill='none' stroke='%23141415' stroke-width='1.6' stroke-linecap='square'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 5.2 4 7.6 8.5 2.4' fill='none' stroke='%2317181b' stroke-width='1.6' stroke-linecap='square'/%3E%3C/svg%3E");
 }
 .prose li:has(> input[type='checkbox']:checked) { color: var(--fg-muted); }
 
@@ -747,13 +970,22 @@ h1, h2, h3, h4 {
   color: var(--fg-muted);
 }
 
-/* A series post's way on: the series, and the parts either side. A box,
-   since it belongs to the post rather than to the site's list. */
-.series-box {
-  margin-top: 64px;
-  padding: 16px 20px 18px;
-  border: 1px solid var(--rule);
+/* The end of a post is one zone: the series it's part of, related posts,
+   older and newer, and the foot, under one rule across the sheet (with
+   corner marks from 721px). Inside, space separates them, not rules. */
+.article-end {
+  position: relative;
+  margin: 64px calc(-1 * var(--gutter)) 0;
+  padding: 40px var(--gutter) 0;
+  border-top: 1px solid var(--rule);
 }
+.article-end > :first-child { margin-top: 0; }
+.article-end :is(.post-nav, .article-foot) { border-top: 0; padding-top: 0; }
+.article-end .post-nav { margin-top: 48px; }
+.article-end .article-foot { margin-top: 48px; }
+
+/* A series post's way on: the series, and the parts either side. */
+.series-box { margin-top: 0; }
 .series-box-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; }
 .series-box-head .label { margin: 0; }
 .series-box-head a { font-weight: 500; color: var(--fg-heading); text-decoration-color: var(--hairline); }
@@ -763,8 +995,7 @@ h1, h2, h3, h4 {
 .series-box-next { grid-column: 2; text-align: right; }
 .series-box-nav a:hover .post-nav-title { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 
-.related { margin-top: 56px; }
-.related + .post-nav { margin-top: 40px; }
+.related { margin-top: 48px; }
 
 /* Older / newer: the way onward from the end of a post. */
 .post-nav {
@@ -783,7 +1014,7 @@ h1, h2, h3, h4 {
   color: var(--fg-heading);
 }
 .post-nav-newer { grid-column: 2; text-align: right; }
-.post-nav-title { font-size: 15px; font-weight: 500; line-height: 1.4; }
+.post-nav-title { font-family: var(--font-display); font-size: 17px; font-weight: 500; line-height: 1.35; }
 .post-nav a:hover .post-nav-title {
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -808,11 +1039,11 @@ h1, h2, h3, h4 {
 
 /* --------------------------------------------------------------- resume */
 
-.resume { padding-top: 56px; }
+.resume { padding-top: var(--page-top); }
 
 .resume-head h1 {
-  font-size: 40px;
-  font-weight: 600;
+  font-size: 44px;
+  font-weight: 500;
   margin: 0 0 20px;
 }
 .resume-head p { margin: 0; max-width: 62ch; }
@@ -858,7 +1089,7 @@ h1, h2, h3, h4 {
 .resume-entry { padding: 20px 0; }
 .resume-section > h2 + .resume-entry { padding-top: 14px; }
 .resume-entry:last-child { padding-bottom: 0; }
-.resume-entry + .resume-entry { border-top: 1px solid var(--rule); }
+.resume-entry + .resume-entry { border-top: 1px solid var(--rule-row); }
 
 .resume-entry h3 {
   font-family: var(--font-sans);
@@ -924,7 +1155,7 @@ h1, h2, h3, h4 {
 
 /* --------------------------------------------------------------- about */
 
-.about { padding-top: 56px; }
+.about { padding-top: var(--page-top); }
 
 
 .highlights {
@@ -946,7 +1177,6 @@ h1, h2, h3, h4 {
   margin: 24px 0 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--rule);
 }
 
 .timeline-entry {
@@ -955,8 +1185,8 @@ h1, h2, h3, h4 {
   gap: 16px;
   padding: 20px 0;
 }
-/* Rules separate entries; none after the last. */
-.timeline-entry + .timeline-entry { border-top: 1px solid var(--rule); }
+/* Entries are rows: ruled between, as wide as the text. */
+.timeline-entry + .timeline-entry { border-top: 1px solid var(--rule-row); }
 /* Dev only (drafts never reach a build): a reminder it still has TODOs. */
 .timeline-entry[data-draft] { opacity: 0.55; }
 
@@ -1089,18 +1319,22 @@ h1, h2, h3, h4 {
   .wordmark .slash { display: none; }
 }
 
+@media (max-width: 640px) {
+  .series-cards { grid-template-columns: 1fr; }
+  /* The month above its posts. */
+  .archive .month { grid-template-columns: 1fr; row-gap: 4px; }
+  .archive .post-list.compact .post-item { grid-template-columns: 28px 1fr; gap: 10px; }
+}
+
 @media (max-width: 600px) {
+  :root { --page-top: 48px; }
   .site-nav { gap: 14px; }
-  .hero { padding-top: 48px; }
-  .intro-card { padding-top: 24px; }
-  .intro-map { width: 180px; height: 112px; }
-  .intro-card h1 { font-size: 28px; }
+  .intro-map { width: 200px; height: 126px; }
+  .intro-card h1 { font-size: 34px; }
   .intro-card .intro-card-foot { margin-top: 18px; padding-bottom: 20px; }
-  .article { padding-top: 48px; }
-  .article-head h1 { font-size: 27px; }
-  .resume { padding-top: 48px; }
-  .resume-head h1 { font-size: 32px; }
-  .about { padding-top: 48px; }
+  .article-head h1 { font-size: 30px; }
+  .resume-head h1 { font-size: 34px; }
+  .prose h2 { font-size: 22px; }
   .timeline-entry { grid-template-columns: 1fr; gap: 3px; }
   .skills { gap: 10px; }
   .skills > div { grid-template-columns: 1fr; gap: 0; }
@@ -1110,12 +1344,11 @@ h1, h2, h3, h4 {
   }
   /* The homepage's first column is short enough to stay beside the title. */
   .home .post-item { grid-template-columns: 52px 1fr; gap: 12px; }
-  /* Titles wrap at this width; a wrapped row needs air above the next. */
-  .post-list.compact .post-item { padding: 5px 0; }
+  .home .start-here .post-item .aside { font-size: 22px; }
   .site-footer .wrap { flex-direction: column; align-items: flex-start; gap: 8px; }
   .post-nav { grid-template-columns: 1fr; gap: 20px; }
   .post-nav-newer { grid-column: auto; text-align: left; }
-  .standfirst { font-size: 17px; }
+  .standfirst { font-size: 19px; }
   .series-box-nav { grid-template-columns: 1fr; gap: 16px; }
   .series-box-next { grid-column: auto; text-align: left; }
   /* Long lines are the norm on a phone: fade the edge so it reads as scrollable. */
@@ -1129,12 +1362,14 @@ h1, h2, h3, h4 {
 /* Where the column's edges are drawn, the rules that run across the column
    reach out to meet them; the content stays where it was. */
 @media screen and (min-width: 721px) {
-  .post-list li,
   .post-nav,
-  .article-foot,
-  .resume-entry + .resume-entry,
-  .timeline,
-  .timeline-entry {
+  .article-foot {
+    margin-inline: calc(-1 * var(--gutter));
+    padding-inline: var(--gutter);
+  }
+  /* A row reaches the edges for its hover fill; its rule stays on the text. */
+  .post-list:not(.compact) li {
+    --row-inset: var(--gutter);
     margin-inline: calc(-1 * var(--gutter));
     padding-inline: var(--gutter);
   }
@@ -1146,21 +1381,17 @@ h1, h2, h3, h4 {
      in along the rule, like the corner protectors on a mounted print.
      ::before marks a rule along the top of its element, ::after one along
      the bottom. */
-  .site-footer, .post-list li, .post-nav, .article-foot,
-  .resume-entry, .timeline, .timeline-entry, hr { position: relative; }
+  .site-footer, .post-nav, .article-foot, hr { position: relative; }
 
   .site-header::after,
   .admin-bar::after,
   .editor-bar::after,
   .site-footer::before,
-  .intro-card::before,
   .intro-card::after,
-  .post-list li + li::before,
+  .section ~ .section::before,
+  .article-end::before,
   .post-nav::before,
   .article-foot::before,
-  .resume-entry + .resume-entry::before,
-  .timeline::before,
-  .timeline-entry + .timeline-entry::before,
   hr::before {
     --arm: 5px;
     --weight: 1.5px;
@@ -1180,14 +1411,13 @@ h1, h2, h3, h4 {
     background-repeat: no-repeat;
   }
   .site-footer::before,
-  .intro-card::before,
-  .post-list li + li::before,
+  .section ~ .section::before,
+  .article-end::before,
   .post-nav::before,
   .article-foot::before,
-  .resume-entry + .resume-entry::before,
-  .timeline::before,
-  .timeline-entry + .timeline-entry::before,
   hr::before { top: calc(-1 * var(--arm) - 1px); }
+  /* Inside the end-of-article zone, its one rule stands for them all. */
+  .article-end :is(.post-nav, .article-foot)::before { content: none; }
   .site-header::after,
   .admin-bar::after,
   .editor-bar::after,
@@ -1213,6 +1443,7 @@ h1, h2, h3, h4 {
 
 @media (prefers-reduced-motion: reduce) {
   .theme-toggle svg { transition: none; }
+  .post-item, .post-item .title, .series-card, .series-card-title { transition: none; }
   .link-preview, .link-preview.is-open { transition: none; transform: none; }
   ::view-transition-group(*),
   ::view-transition-old(*),
@@ -1226,7 +1457,7 @@ h1, h2, h3, h4 {
 .skip-link:focus {
   left: var(--gutter);
   top: 8px;
-  background: var(--bg);
+  background: var(--bg-elevated);
   padding: 4px 8px;
   border: 1px solid var(--rule);
   z-index: 10;
@@ -1266,10 +1497,21 @@ h1, h2, h3, h4 {
     --link: #2563eb; /* links stay the site's blue: in a PDF they're clickable */
     --hairline: #d4d4d4;
     --rule: var(--hairline); /* full strength on paper */
+    --rule-row: var(--rule); /* one weight of rule on paper */
+    /* The printed resume predates the oxblood accent and the serif and
+       keeps its own look: labels and the wordmark's ".dev" in grey. */
+    --accent: var(--fg-faint);
   }
 
+  /* Plain white paper: no sheet, no grid, painted by the body alone as it
+     always was (a background on <html> too shifts the PDF's edges). */
+  html { background: none; }
+  body { background: var(--bg); }
+  /* Static Inter where /resume loads it (Base.astro's printFont): a
+     variable font would go into the PDF as unnamed Type 3 glyphs. */
+  :root { --font-sans: var(--font-inter-print, var(--font-inter)); }
   body { font-size: 10pt; line-height: 1.45; }
-  .site-header, .site-footer, .skip-link, .pdf-button, .intro-map, body::before { display: none; }
+  .site-header, .site-footer, .skip-link, .pdf-button, .intro-map, .contents, body::before { display: none; }
   .wrap { max-width: none; padding: 0; }
   .intro-card { margin-inline: 0; padding-inline: 0; } /* no gutter to reach into on paper */
   a { text-decoration: none; }
@@ -1290,7 +1532,15 @@ h1, h2, h3, h4 {
   }
   .pdf-masthead .wordmark { font-size: 8.5pt; }
 
-  .resume-head h1 { font-size: 22pt; margin-bottom: 4px; }
+  /* The name and section heads in the site's serif, as on screen. */
+  .resume-head h1 {
+    font-family: var(--font-display);
+    font-size: 22pt;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+    margin-bottom: 4px;
+  }
   .resume-actions { margin-top: 8px; }
   .links { gap: 4px 12px; flex-wrap: nowrap; }
   .links a { font-size: 8pt; color: var(--link); white-space: nowrap; }
@@ -1309,7 +1559,18 @@ h1, h2, h3, h4 {
 
   .resume-section { margin-top: 0; }
   .resume-section + .resume-section { margin-top: 5mm; }
-  .resume-section > h2.label { padding-bottom: 3px; border-bottom: 1px solid var(--rule); break-after: avoid; }
+  .resume-section > h2.label {
+    font-family: var(--font-display);
+    font-size: 12pt;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--fg-heading);
+    line-height: 1.2;
+    padding-bottom: 3px;
+    border-bottom: 1px solid var(--rule);
+    break-after: avoid;
+  }
   .resume-entry { padding: 6px 0; break-inside: avoid; }
   .resume-section > h2 + .resume-entry { padding-top: 5px; } /* matches .skills below */
   .resume-entry:last-child { padding-bottom: 0; }

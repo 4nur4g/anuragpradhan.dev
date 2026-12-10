@@ -1,28 +1,43 @@
-// What the public pages work out from the API's lists: the homepage's years,
+// What the public pages work out from the API's lists: the homepage's months,
 // a post's related posts, its table of contents, and the feed's full text.
 // Plain functions over plain data, so they're tested without the API
 // (reader.test.ts).
 import type { Heading, Post, Tag } from "./api";
 
 // UTC, as everywhere else: a post dated 2026-10-01 is midnight UTC.
-const day = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const monthName = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
 
-/** "Nov 27": the year is the heading above it. */
-export const formatDay = (iso: string) => day.format(new Date(iso));
+/** "08": the day of the month, two digits; the month is the heading beside it. */
+export const dayOfMonth = (iso: string) => String(new Date(iso).getUTCDate()).padStart(2, "0");
 
 /**
- * Posts (newest first) under their year, newest year first. An admin's
- * undated drafts come under year null.
+ * Posts (newest first) under their month, newest month first: the
+ * homepage's archive. A month in the current year is labelled "Dec"; any
+ * other year's, "Dec 2025". An admin's undated drafts come under "Undated".
+ * key is unique per group ("2026-12", or "undated").
  */
-export function byYear<P extends { published_at: string | null }>(posts: P[]): { year: number | null; posts: P[] }[] {
-  const years: { year: number | null; posts: P[] }[] = [];
+export function byMonth<P extends { published_at: string | null }>(
+  posts: P[],
+  now = new Date(),
+): { key: string; label: string; posts: P[] }[] {
+  const thisYear = now.getUTCFullYear();
+  const months: { key: string; label: string; posts: P[] }[] = [];
   for (const p of posts) {
-    const year = p.published_at ? new Date(p.published_at).getUTCFullYear() : null;
-    const last = years.at(-1);
-    if (last?.year === year) last.posts.push(p);
-    else years.push({ year, posts: [p] });
+    const d = p.published_at ? new Date(p.published_at) : null;
+    const key = d ? `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}` : "undated";
+    const last = months.at(-1);
+    if (last?.key === key) {
+      last.posts.push(p);
+      continue;
+    }
+    const label = !d
+      ? "Undated"
+      : d.getUTCFullYear() === thisYear
+        ? monthName.format(d)
+        : `${monthName.format(d)} ${d.getUTCFullYear()}`;
+    months.push({ key, label, posts: [p] });
   }
-  return years;
+  return months;
 }
 
 /**

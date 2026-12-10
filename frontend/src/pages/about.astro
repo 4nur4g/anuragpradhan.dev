@@ -19,12 +19,12 @@ const highlights = [
     <header class="intro-card">
       <canvas class="intro-map" aria-hidden="true"></canvas>
       <h1>About</h1>
-      <p>
+      <p data-previews>
         I'm a software engineer at <a href="https://clueso.io">Clueso</a>. I work wherever the
         problem is: Python and Go services, React, a Chrome extension, and the infrastructure under
         all of it.
       </p>
-      <p class="subdued">
+      <p class="subdued" data-previews>
         Before software, I spent two years preparing for India's civil services, and I'm still a
         generalist. This site is where I write down the problems that were harder than they looked.
       </p>
@@ -54,7 +54,7 @@ const highlights = [
       <div class="section-head">
         <h2 class="label">Journey</h2>
       </div>
-      <p class="journey-intro">{journey.intro}</p>
+      <p class="journey-intro" data-previews>{journey.intro}</p>
       <ol class="timeline">
         {entries.map((e) => (
           <li class="timeline-entry" data-draft={e.draft ? "" : undefined}>
@@ -62,7 +62,7 @@ const highlights = [
             <div>
               <p class="label">{e.kind}</p>
               <h3>{e.title}</h3>
-              {e.text.map((t) => <p>{t}</p>)}
+              {e.text.map((t) => <p data-previews>{t}</p>)}
               {e.links && (
                 <ul class="links">
                   {e.links.map((l) => <li><a class="entry-link" href={l.href}><span class="screen-only">{l.label}</span></a></li>)}

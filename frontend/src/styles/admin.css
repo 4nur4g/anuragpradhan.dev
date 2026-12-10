@@ -56,7 +56,7 @@
   justify-content: center;
   gap: 6px;
   border: 1px solid var(--rule);
-  background: var(--bg);
+  background: var(--bg-elevated);
   color: var(--fg);
   font-family: var(--font-mono);
   font-size: 12px;
@@ -102,7 +102,7 @@
   font: inherit;
   font-size: 15px;
   color: var(--fg);
-  background: var(--bg);
+  background: var(--bg-elevated);
   border: 1px solid var(--hairline);
   padding: 8px 10px;
   border-radius: 0;
@@ -243,11 +243,14 @@
    background, a rule edge to edge, the controls in the column, and the
    column's edges (body::before) running through it to their marks
    (global.css). */
+/* Like the site header: the sheet over the column, the mat either side. */
 .editor-bar {
   position: sticky;
   top: 0;
   z-index: 5;
-  background: var(--bg);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+          backdrop-filter: blur(6px);
   border-bottom: 1px solid var(--rule);
   font-family: var(--font-mono);
   font-size: 12px;
@@ -255,6 +258,7 @@
   transition: opacity 0.3s;
 }
 .editor-bar .wrap {
+  background: var(--bg-elevated);
   display: flex;
   align-items: center;
   gap: 16px;
@@ -302,9 +306,9 @@
   background: none;
   color: var(--fg-heading);
   font-family: var(--font-display);
-  font-size: 40px;
-  font-weight: 600;
-  line-height: 1.15;
+  font-size: 44px;
+  font-weight: 500;
+  line-height: 1.1;
   letter-spacing: -0.01em;
 }
 .editor-title:focus { outline: none; }
@@ -359,9 +363,9 @@
 }
 .editor-preview-title {
   font-family: var(--font-display);
-  font-size: 40px;
-  font-weight: 600;
-  line-height: 1.15;
+  font-size: 44px;
+  font-weight: 500;
+  line-height: 1.1;
   margin: 0 0 32px;
   color: var(--fg-heading);
 }
@@ -504,7 +508,7 @@ body:has(.resume-editor)::before { display: none; }
     height: calc(100vh - 96px);
   }
 }
-.resume-preview { width: 100%; min-height: 70vh; border: 1px solid var(--rule); background: var(--bg); }
+.resume-preview { width: 100%; min-height: 70vh; border: 1px solid var(--rule); background: var(--bg-elevated); }
 @media (max-width: 1099px) { .resume-preview { display: none; } }
 
 .resume-json textarea { font-family: var(--font-mono); font-size: 13px; line-height: 1.5; }
@@ -523,7 +527,7 @@ body:has(.resume-editor)::before { display: none; }
   gap: 4px 16px;
   padding: 10px 0;
   margin-bottom: 8px;
-  background: var(--bg);
+  background: var(--bg-elevated);
   border-bottom: 1px solid var(--rule);
   font-family: var(--font-mono);
   font-size: 12px;
@@ -567,7 +571,7 @@ body:has(.resume-editor)::before { display: none; }
   font: inherit;
   font-size: 15px;
   color: var(--fg);
-  background: var(--bg);
+  background: var(--bg-elevated);
   border: 1px solid var(--hairline);
   border-radius: 0;
   padding: 7px 10px;
@@ -629,7 +633,7 @@ body:has(.resume-editor)::before { display: none; }
   top: 50%;
   transform: translateY(-50%);
   padding-left: 12px;
-  background: var(--bg);
+  background: var(--bg-elevated);
   opacity: 0;
   transition: opacity 0.15s;
 }
@@ -755,7 +759,7 @@ body:has(.resume-editor)::before { display: none; }
   font: inherit;
   font-size: 14px;
   color: var(--fg);
-  background: var(--bg);
+  background: var(--bg-elevated);
   border: 1px solid var(--hairline);
   border-radius: 0;
   padding: 6px 8px;
@@ -823,7 +827,7 @@ body:has(.resume-editor)::before { display: none; }
   position: sticky;
   left: 0;
   z-index: 1;
-  background: var(--bg);
+  background: var(--bg-elevated);
   text-align: left;
   font-weight: 400;
   min-width: 170px;

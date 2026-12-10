@@ -88,7 +88,7 @@ const postLd = post && {
         {post.description && <p class="standfirst">{post.description}</p>}
         {/* Long posts only: a list of sections helps there, and is clutter on a short one. */}
         {contents.length > 0 && (
-          <details class="contents" data-no-preview>
+          <details class="contents">
             <summary class="label">Contents</summary>
             <ol>
               {contents.map((h) => (
@@ -102,68 +102,71 @@ const postLd = post && {
       {/* Rendered and sanitised by the Go API (raw HTML in markdown is dropped). */}
       <div class="prose" set:html={post.content_html} />
 
-      {series && (
-        <nav class="series-box" aria-label="Series" data-no-preview>
-          <p class="series-box-head">
-            <span class="label">Part {series.part} of {series.of}</span>
-            <a href={`/series/${series.slug}`}>{series.title}</a>
-          </p>
-          {(series.prev || series.next) && (
-            <div class="series-box-nav">
-              {series.prev && (
-                <a class="series-box-prev" href={`/blog/${series.prev.slug}`}>
-                  <span class="label">← Part {series.part - 1}</span>
-                  <span class="post-nav-title">{series.prev.title}</span>
-                </a>
-              )}
-              {series.next && (
-                <a class="series-box-next" href={`/blog/${series.next.slug}`}>
-                  <span class="label">Part {series.part + 1} →</span>
-                  <span class="post-nav-title">{series.next.title}</span>
-                </a>
-              )}
-            </div>
-          )}
-        </nav>
-      )}
-
-      {relatedPosts.length > 0 && (
-        <section class="related" aria-labelledby="related" data-no-preview>
-          <div class="section-head"><h2 class="label" id="related">Related</h2></div>
-          <PostList posts={relatedPosts} />
-        </section>
-      )}
-
-      {(older || newer) && (
-        <nav class="post-nav" aria-label="More posts">
-          {older ? (
-            <a class="post-nav-older" href={`/blog/${older.slug}`}>
-              <span class="label">← Older</span>
-              <span class="post-nav-title">{older.title}</span>
-            </a>
-          ) : null}
-          {newer && (
-            <a class="post-nav-newer" href={`/blog/${newer.slug}`}>
-              <span class="label">Newer →</span>
-              <span class="post-nav-title">{newer.title}</span>
-            </a>
-          )}
-        </nav>
-      )}
-
-      <footer class="article-foot">
-        <a href="/">← home</a>
-        {post.tags.length > 0 && (
-          <span class="tags">
-            <span class="visually-hidden">Tags: </span>
-            {/* A tag off the list (from before it) has no page, so it isn't a link. */}
-            {post.tags.map((t, i) => <>
-              {i > 0 && <span aria-hidden="true"> · </span>}
-              {tags.some((x) => x.slug === t) ? <a href={`/tags/${t}`}>{tagLabel(tags, t)}</a> : t}
-            </>)}
-          </span>
+      {/* One zone under one rule: the way on from the end of the post. */}
+      <div class="article-end">
+        {series && (
+          <nav class="series-box" aria-label="Series">
+            <p class="series-box-head">
+              <span class="label">Part {series.part} of {series.of}</span>
+              <a href={`/series/${series.slug}`}>{series.title}</a>
+            </p>
+            {(series.prev || series.next) && (
+              <div class="series-box-nav">
+                {series.prev && (
+                  <a class="series-box-prev" href={`/blog/${series.prev.slug}`}>
+                    <span class="label">← Part {series.part - 1}</span>
+                    <span class="post-nav-title">{series.prev.title}</span>
+                  </a>
+                )}
+                {series.next && (
+                  <a class="series-box-next" href={`/blog/${series.next.slug}`}>
+                    <span class="label">Part {series.part + 1} →</span>
+                    <span class="post-nav-title">{series.next.title}</span>
+                  </a>
+                )}
+              </div>
+            )}
+          </nav>
         )}
-      </footer>
+
+        {relatedPosts.length > 0 && (
+          <section class="related" aria-labelledby="related">
+            <div class="section-head"><h2 class="label" id="related">Related</h2></div>
+            <PostList posts={relatedPosts} />
+          </section>
+        )}
+
+        {(older || newer) && (
+          <nav class="post-nav" aria-label="More posts">
+            {older ? (
+              <a class="post-nav-older" href={`/blog/${older.slug}`}>
+                <span class="label">← Older</span>
+                <span class="post-nav-title">{older.title}</span>
+              </a>
+            ) : null}
+            {newer && (
+              <a class="post-nav-newer" href={`/blog/${newer.slug}`}>
+                <span class="label">Newer →</span>
+                <span class="post-nav-title">{newer.title}</span>
+              </a>
+            )}
+          </nav>
+        )}
+
+        <footer class="article-foot">
+          <a href="/">← home</a>
+          {post.tags.length > 0 && (
+            <span class="tags">
+              <span class="visually-hidden">Tags: </span>
+              {/* A tag off the list (from before it) has no page, so it isn't a link. */}
+              {post.tags.map((t, i) => <>
+                {i > 0 && <span aria-hidden="true"> · </span>}
+                {tags.some((x) => x.slug === t) ? <a href={`/tags/${t}`}>{tagLabel(tags, t)}</a> : t}
+              </>)}
+            </span>
+          )}
+        </footer>
+      </div>
     </article>
   </Base>
 ) : (

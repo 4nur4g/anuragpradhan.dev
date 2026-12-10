@@ -3,7 +3,7 @@ import ContactIcon from "../components/ContactIcon.astro";
 import PostList from "../components/PostList.astro";
 import Base from "../layouts/Base.astro";
 import { getHome, getResume, listAll, listPosts, listTags, type AdminPost, type Post } from "../lib/api";
-import { byYear, tagsByCount } from "../lib/reader";
+import { byMonth, tagsByCount } from "../lib/reader";
 import { SITE_URL } from "astro:env/server";
 
 // An admin also sees drafts and scheduled posts, each with an edit link.
@@ -23,7 +23,7 @@ const [posts, links, home, tags] = await Promise.all([
   getHome(),
   listTags(),
 ]);
-const years = byYear<Post | AdminPost>(posts);
+const months = byMonth<Post | AdminPost>(posts);
 // With nothing curated above it, the list sits right under the intro with no
 // visible heading, as it always has.
 const curated = home.start_here.length > 0 || home.series.length > 0;
@@ -70,16 +70,16 @@ const person = {
   </section>
 
   {home.start_here.length > 0 && (
-    <section class="section wrap" aria-labelledby="start-here">
+    <section class="section wrap start-here" aria-labelledby="start-here">
       <div class="section-head"><h2 class="label" id="start-here">Start here</h2></div>
       <ol class="post-list">
         {home.start_here.map((p, i) => (
           <li>
             <a class="post-item" href={`/blog/${p.slug}`}>
-              <span class="aside">{String(i + 1).padStart(2, "0")}</span>
+              <span class="aside" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
               <span>
                 <span class="title">{p.title}</span>
-                {p.description && <span class="excerpt one-line">{p.description}</span>}
+                {p.description && <span class="excerpt clamp">{p.description}</span>}
               </span>
             </a>
           </li>
@@ -94,15 +94,16 @@ const person = {
         <h2 class="label" id="series">Series</h2>
         <a href="/series">all series →</a>
       </div>
-      <ul class="post-list">
+      {/* Cards, not rows: a series is a collection to browse, not one more
+          post. Its length is a count in words, so a long series takes no
+          more room than a short one. */}
+      <ul class="series-cards">
         {home.series.map((s) => (
           <li>
-            <a class="post-item" href={`/series/${s.slug}`}>
-              <span class="aside">{s.count} {s.count === 1 ? "post" : "posts"}</span>
-              <span>
-                <span class="title">{s.title}</span>
-                {s.description && <span class="excerpt one-line">{s.description}</span>}
-              </span>
+            <a class="series-card" href={`/series/${s.slug}`}>
+              <h3 class="series-card-title">{s.title}</h3>
+              {s.description && <p class="series-card-text">{s.description}</p>}
+              <span class="series-card-count">{s.count} {s.count === 1 ? "part" : "parts"}</span>
             </a>
           </li>
         ))}
@@ -110,11 +111,13 @@ const person = {
     </section>
   )}
 
-  <section class:list={["section wrap", { "section-flush": !curated }]} aria-labelledby="writing">
+  {/* A quiet archive: every post under its month (with the year when it
+      isn't this one), the day beside each title. */}
+  <section class:list={["section wrap archive", { "section-flush": !curated }]} aria-labelledby="writing">
     <div class:list={["section-head", { "visually-hidden": !curated }]}><h2 class="label" id="writing">All writing</h2></div>
-    {posts.length > 0 ? years.map(({ year, posts }) => (
-      <div class="year">
-        <h3 class="label">{year ?? "Undated"}</h3>
+    {posts.length > 0 ? months.map(({ key, label, posts }) => (
+      <div class="month" data-month={key}>
+        <h3 class="label">{label}</h3>
         <PostList posts={posts} admin={admin} compact />
       </div>
     )) : <p class="empty">Nothing published yet.</p>}

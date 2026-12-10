@@ -76,11 +76,63 @@ export default defineConfig({
       subsets: ["latin"],
       fallbacks: ["ui-sans-serif", "system-ui", "sans-serif"],
     },
+    // Fontsource, not Google: it serves each weight as its own static file
+    // (~23 KB), where Google sends one ~58 KB variable file for both. Only
+    // 500 is preloaded (Base.astro); 600 sets the prose's h2 and h3, which
+    // sit below the title, so it loads with the page.
     {
-      provider: fontProviders.google(),
-      name: "Funnel Display",
-      cssVariable: "--font-funnel",
+      provider: fontProviders.fontsource(),
+      name: "Newsreader",
+      cssVariable: "--font-newsreader",
       weights: [500, 600],
+      styles: ["normal"],
+      subsets: ["latin"],
+      fallbacks: ["Georgia", "ui-serif", "serif"],
+    },
+    // The standfirst's italic: one face, not preloaded, so only pages with a
+    // standfirst (posts, series, tags) download it.
+    {
+      provider: fontProviders.fontsource(),
+      name: "Newsreader",
+      cssVariable: "--font-newsreader-italic",
+      weights: [400],
+      styles: ["italic"],
+      subsets: ["latin"],
+      fallbacks: ["Georgia", "ui-serif", "serif"],
+    },
+    // Geist Mono (Vercel, OFL) for every monospaced line: dates, labels,
+    // the wordmark, code. One face on every system, where the stack it
+    // replaces was SF Mono, Consolas or Liberation Mono by platform. Our own
+    // subset of the official release, ~8 KB a weight, since the Fontsource
+    // and Google files leave out the arrows the mono links use (see the
+    // README beside the files). 400 and 500 (the wordmark) are preloaded,
+    // since every page's header and labels use them; 700 is the syntax
+    // highlighter's bold, fetched only by code that has it.
+    {
+      provider: fontProviders.local(),
+      name: "Geist Mono",
+      cssVariable: "--font-geist-mono",
+      fallbacks: ["ui-monospace", "SFMono-Regular", "Menlo", "Monaco", "Consolas", "Liberation Mono", "Courier New", "monospace"],
+      options: {
+        variants: [
+          { weight: 400, style: "normal", src: ["./src/assets/fonts/geist-mono/GeistMono-400.woff2"] },
+          { weight: 500, style: "normal", src: ["./src/assets/fonts/geist-mono/GeistMono-500.woff2"] },
+          { weight: 700, style: "normal", src: ["./src/assets/fonts/geist-mono/GeistMono-700.woff2"] },
+        ],
+      },
+    },
+    // Inter again, as static per-weight files, for the printed resume only
+    // (global.css, @media print). Chrome's PDF writer can't subset a
+    // variable font, so the variable Inter above goes into resume.pdf as
+    // unnamed Type 3 glyph drawings; static files embed as named TrueType
+    // fonts, which PDF readers and resume parsers handle better. Loaded on
+    // /resume alone (Base.astro's printFont), so screens never fetch it.
+    {
+      provider: fontProviders.fontsource(),
+      name: "Inter",
+      cssVariable: "--font-inter-print",
+      weights: [400, 500, 600],
+      styles: ["normal"],
       subsets: ["latin"],
       fallbacks: ["ui-sans-serif", "system-ui", "sans-serif"],
     },

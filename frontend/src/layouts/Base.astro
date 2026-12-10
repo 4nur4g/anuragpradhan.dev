@@ -25,6 +25,10 @@ interface Props {
   /** Keep this response out of every cache: it's missing something that
    *  will be back shortly (see the homepage's contact links). */
   uncached?: boolean;
+  /** The printed resume's body face (static Inter, global.css @media
+   *  print). Declared, not downloaded, on screen; preloaded when the PDF
+   *  printer asks, so it's there before the page is printed. */
+  printFont?: boolean;
 }
 
 const SITE_NAME = "Anurag Pradhan";
@@ -37,8 +41,11 @@ const {
   adminStyles,
   bare,
   uncached,
+  printFont,
 } = Astro.props;
 const admin = Astro.locals.admin;
+// The resume printer's request (src/lib/print.ts).
+const printing = Astro.locals.printVersion !== undefined;
 
 const fullTitle = title ? `${title} — ${SITE_NAME}` : SITE_NAME;
 const canonical = new URL(Astro.url.pathname, SITE_URL).href;
@@ -65,7 +72,7 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
     <link rel="alternate" type="application/rss+xml" title={SITE_NAME} href="/rss.xml" />
     <meta name="color-scheme" content="light dark" />
     {/* Browser chrome on phones; the theme script below keeps it in step with the toggle. */}
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#f4f2ec" />
 
     <meta property="og:site_name" content={SITE_NAME} />
     <meta property="og:title" content={title ?? SITE_NAME} />
@@ -84,7 +91,17 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
     {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, "\\u003c")} />}
 
     <Font cssVariable="--font-inter" preload />
-    <Font cssVariable="--font-funnel" preload />
+    {/* Newsreader 500 sets every title; 600 (prose h2/h3) loads on use. */}
+    {/* The printer gets 600 up front too: the resume's name and section heads. */}
+    <Font cssVariable="--font-newsreader" preload={printing ? true : [{ weight: 500 }]} />
+    {/* Mono 400 and 500 set the header and the labels on every page; 700
+        (code's bold) loads on use. */}
+    <Font cssVariable="--font-geist-mono" preload={[{ weight: 400 }, { weight: 500 }]} />
+    {/* The standfirst's italic: fetched only by pages that use it. */}
+    <Font cssVariable="--font-newsreader-italic" />
+    {/* Preloaded for the printer only: on screen, @media print rules don't
+        fetch their fonts, so they'd still be loading at print time. */}
+    {printFont && <Font cssVariable="--font-inter-print" preload={printing} />}
 
     {/* Theme before first paint, and again after every client-side swap (the
         swap replaces <html>'s attributes, which would drop .dark). */}
@@ -97,7 +114,7 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
           try { theme = localStorage.getItem("theme"); } catch {}
           if (!theme) theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
           document.documentElement.classList.toggle("dark", theme === "dark");
-          document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#141415" : "#ffffff");
+          document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#0f1012" : "#f4f2ec");
         };
         apply();
         document.addEventListener("astro:after-swap", apply);
@@ -197,7 +214,7 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
           if (!(e.target instanceof Element) || !e.target.closest(".theme-toggle")) return;
           const dark = document.documentElement.classList.toggle("dark");
           try { localStorage.setItem("theme", dark ? "dark" : "light"); } catch {}
-          document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#141415" : "#ffffff");
+          document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0f1012" : "#f4f2ec");
           label();
         });
 
@@ -229,20 +246,58 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
           });
         };
 
-        // Link previews: hover a link in the text and, after a beat, a small
-        // card shows where it goes. Pages on this site are read from the page
+        // Contents of a long post: one list, which global.css shows as a
+        // collapsible box at the top of the post, or from 1180px as a rail
+        // on the mat beside the sheet. For the rail it's opened, and the
+        // section being read gets aria-current: its heading is the last one
+        // above a line 30% down the window. An observer, not a scroll
+        // handler, so scrolling does no layout reads. Its band runs from far
+        // above the page down to that line, so "intersecting" means "above
+        // the line", and a jump past a heading still changes its state.
+        const wide = matchMedia("(min-width: 1180px)");
+        let spy;
+        const contents = () => {
+          spy?.disconnect();
+          const box = document.querySelector("details.contents");
+          if (!box) return;
+          box.open = wide.matches;
+          const links = [...box.querySelectorAll('a[href^="#"]')];
+          const heads = links.map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1))));
+          const above = new Set();
+          spy = new IntersectionObserver((entries) => {
+            for (const e of entries) e.isIntersecting ? above.add(e.target) : above.delete(e.target);
+            let cur = -1;
+            heads.forEach((h, i) => { if (above.has(h)) cur = i; });
+            links.forEach((a, i) => {
+              if (i === cur) a.setAttribute("aria-current", "true");
+              else a.removeAttribute("aria-current");
+            });
+          }, { rootMargin: "1000000px 0px -70% 0px" });
+          heads.forEach((h) => h && spy.observe(h));
+        };
+        wide.addEventListener("change", () => {
+          const box = document.querySelector("details.contents");
+          if (box) box.open = wide.matches;
+        });
+
+        // Link previews: hover a link in running text and, after a beat, a
+        // small card shows where it goes. Pages on this site are read from the page
         // itself (usually already prefetched by the hover); other sites go
         // through /link-preview. Mouse only: there's no hover on touch, and the
         // card adds nothing a screen reader doesn't already get from the link.
         const previews = () => {
           if (!matchMedia("(hover: hover) and (pointer: fine)").matches) return;
-          const SKIP = ".post-list, .post-nav, .links, .resume-actions, .article-foot, .anchor, .footnotes, [data-no-preview]";
+          // Running text only: a post's prose and the About page's
+          // paragraphs (data-previews). Cards, lists, nav, headers and
+          // footers already say where they go.
+          const TEXT = ".prose, [data-previews]";
+          const SKIP = ".anchor, .footnotes, [data-no-preview]";
           const cache = new Map();
           let card, timer, current;
 
           const target = (el) => {
             const a = el instanceof Element ? el.closest("main a[href]") : null;
-            if (!a || a.closest(SKIP) || a.hasAttribute("download")) return null;
+            if (!a || !a.closest(TEXT) || a.closest(SKIP) || a.hasAttribute("download")) return null;
             const url = new URL(a.href, location.href);
             if (!/^https?:$/.test(url.protocol)) return null;
             if (url.origin === location.origin && url.pathname === location.pathname) return null; // #fragments
@@ -349,7 +404,7 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
 
         // Run now for the first page, and after every client-side swap.
         // Each step is idempotent, so a page that triggers both is fine.
-        const refresh = () => { label(); syncNav(); addCopyButtons(); };
+        const refresh = () => { label(); syncNav(); addCopyButtons(); contents(); };
         document.addEventListener("astro:after-swap", refresh);
         document.addEventListener("astro:page-load", refresh);
         refresh();

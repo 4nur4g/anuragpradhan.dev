@@ -1,3 +1,5 @@
+> **History.** Funnel Display, named below, is boat.dev's display face; this site used it too until December 2026, when Newsreader replaced it. Nothing here is loaded by the site.
+
 # boat.dev — design analysis
 
 Notes taken from the live site on 2026-09-29, by reading the served HTML and its compiled

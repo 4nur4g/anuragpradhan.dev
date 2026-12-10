@@ -2,6 +2,8 @@ package og
 
 import (
 	"bytes"
+	"image"
+	"image/color"
 	"image/png"
 	"strings"
 	"testing"
@@ -27,7 +29,7 @@ func TestRenderSizeAndDeterminism(t *testing.T) {
 }
 
 func TestWrap(t *testing.T) {
-	f, err := newFace(funnelTTF, 64, -0.02)
+	f, err := newFace(newsreaderTTF, 64, titleTracking)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +91,7 @@ func TestFitTitleOwnEllipsis(t *testing.T) {
 func TestTitleClearsMark(t *testing.T) {
 	const clearance = 40
 	for _, fit := range titleFits {
-		f, err := newFace(funnelTTF, fit.size, -0.02)
+		f, err := newFace(newsreaderTTF, fit.size, titleTracking)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -109,5 +111,61 @@ func TestFooterChangesCard(t *testing.T) {
 	}
 	if blank, err := Render(Card{Title: "Hello", Footer: " "}); err != nil || !bytes.Equal(a, blank) {
 		t.Errorf("blank footer: err %v, or drawn differently from none", err)
+	}
+}
+
+// Real titles, from the shortest to the longest on the site, all fit whole:
+// none is ellipsized, and none drops below 80px.
+func TestRealTitlesFitWhole(t *testing.T) {
+	for _, title := range []string{
+		"Hello, world",
+		"Anurag Pradhan",
+		"Migrating 379,000 documents to a new format",
+		`"It's extremely slow": the backend was 2% of it`,
+		"Building an AI agent that streams, and stops when you ask",
+		"Why an AI agent editing your document isn't like a colleague editing it",
+	} {
+		f, lines, err := fitTitle(title)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("%vpx × %d: %q", f.size, len(lines), lines)
+		if strings.Join(lines, " ") != title || f.size < 80 {
+			t.Errorf("%q set at %vpx as %q, want it whole at 80px or more", title, f.size, lines)
+		}
+	}
+}
+
+// The paper: mat in the corners, sheet inside, the accent's corner marks
+// on the sheet's corners, and no dot touching the sheet's edge.
+func TestPaper(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, Width, Height))
+	drawPaper(img)
+	at := func(x, y int) color.RGBA { return img.RGBAAt(x, y) }
+	if got := at(Width/2, Height/2); got != sheet {
+		t.Errorf("middle = %v, want the sheet %v", got, sheet)
+	}
+	if got := at(inset, Height/2); got != rule {
+		t.Errorf("left edge = %v, want the rule %v", got, rule)
+	}
+	for _, c := range []image.Point{{inset, inset}, {Width - inset - 1, Height - inset - 1}} {
+		if got := at(c.X, c.Y); got != accent {
+			t.Errorf("corner %v = %v, want the accent", c, got)
+		}
+	}
+	// Just outside the sheet's edge, away from the corners, is plain mat.
+	for x := inset + markArm + 1; x < Width-inset-markArm-1; x++ {
+		for _, y := range []int{inset - 1, Height - inset} {
+			if got := at(x, y); got != mat {
+				t.Fatalf("(%d,%d) next to the edge = %v, want plain mat", x, y, got)
+			}
+		}
+	}
+	for y := inset + markArm + 1; y < Height-inset-markArm-1; y++ {
+		for _, x := range []int{inset - 1, Width - inset} {
+			if got := at(x, y); got != mat {
+				t.Fatalf("(%d,%d) next to the edge = %v, want plain mat", x, y, got)
+			}
+		}
 	}
 }

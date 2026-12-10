@@ -1,27 +1,43 @@
 // node --test src/lib/reader.test.ts (pnpm test)
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { byYear, feedHTML, formatDay, related, showContents, tagLabel, tagsByCount } from "./reader.ts";
+import { byMonth, dayOfMonth, feedHTML, related, showContents, tagLabel, tagsByCount } from "./reader.ts";
 
 const post = (slug: string, published_at: string, tags: string[] = []) => ({ slug, published_at, tags });
 
-test("posts group under their UTC year, in order", () => {
+test("posts group under their UTC month, the year shown only when it isn't this one", () => {
   const posts = [
-    post("c", "2026-01-01T00:00:00Z"),
+    post("e", "2026-12-08T00:00:00Z"),
+    post("d", "2026-12-02T00:00:00Z"),
+    post("c", "2026-11-30T23:00:00Z"),
     post("b", "2025-12-31T00:00:00Z"),
-    post("a", "2025-03-02T00:00:00Z"),
+    post("a", "2025-12-01T00:00:00Z"),
     post("z", "2024-07-01T00:00:00Z"),
   ];
+  const now = new Date("2026-12-10T00:00:00Z");
   assert.deepEqual(
-    byYear(posts).map((y) => [y.year, y.posts.map((p) => p.slug)]),
-    [[2026, ["c"]], [2025, ["b", "a"]], [2024, ["z"]]],
+    byMonth(posts, now).map((m) => [m.key, m.label, m.posts.map((p) => p.slug)]),
+    [
+      ["2026-12", "Dec", ["e", "d"]],
+      ["2026-11", "Nov", ["c"]],
+      ["2025-12", "Dec 2025", ["b", "a"]],
+      ["2024-07", "Jul 2024", ["z"]],
+    ],
   );
-  assert.deepEqual(byYear([]), []);
+  // The same December, a year on, gains its year.
+  assert.equal(byMonth(posts, new Date("2027-01-02T00:00:00Z"))[0].label, "Dec 2026");
+  assert.deepEqual(byMonth([]), []);
 });
 
-test("short dates leave the year to the heading, in UTC", () => {
-  assert.equal(formatDay("2026-11-27T00:00:00Z"), "Nov 27");
-  assert.equal(formatDay("2026-10-01T00:00:00Z"), "Oct 1");
+test("an admin's undated drafts get a month of their own", () => {
+  const got = byMonth([{ published_at: null }, { published_at: null }, { published_at: "2026-05-01T00:00:00Z" }], new Date("2026-06-01T00:00:00Z"));
+  assert.deepEqual(got.map((m) => [m.key, m.label, m.posts.length]), [["undated", "Undated", 2], ["2026-05", "May", 1]]);
+});
+
+test("the day of the month is two digits, in UTC", () => {
+  assert.equal(dayOfMonth("2026-11-27T00:00:00Z"), "27");
+  assert.equal(dayOfMonth("2026-10-01T00:00:00Z"), "01");
+  assert.equal(dayOfMonth("2026-10-01T23:30:00Z"), "01");
 });
 
 test("related posts share the most tags, newest first among equals", () => {

@@ -1,13 +1,13 @@
 ---
 import StatusTag from "./admin/StatusTag.astro";
 import { formatDate, isoDate, visibility, type AdminPost, type Post } from "../lib/api";
-import { formatDay } from "../lib/reader";
+import { dayOfMonth } from "../lib/reader";
 
 interface Props {
   posts: (Post | AdminPost)[];
   /** Admin mode: drafts and scheduled posts are labelled, and every row gets an edit link. */
   admin?: boolean;
-  /** Short date ("Nov 27", under a year heading) and the title alone, no excerpt. */
+  /** The day of the month ("08", under a month heading) and the title alone, no excerpt. */
   compact?: boolean;
 }
 
@@ -19,7 +19,7 @@ const { posts, admin = false, compact = false } = Astro.props;
     const item = (
       <a class="post-item" href={`/blog/${post.slug}`}>
         {post.published_at
-          ? <time datetime={isoDate(post.published_at)}>{compact ? formatDay(post.published_at) : formatDate(post.published_at)}</time>
+          ? <time datetime={isoDate(post.published_at)}>{compact ? dayOfMonth(post.published_at) : formatDate(post.published_at)}</time>
           : <time>undated</time>}
         <span>
           <span class="title">{post.title}</span>

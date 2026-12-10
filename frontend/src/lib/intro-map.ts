@@ -3,7 +3,7 @@
 // into contour lines by marching squares. Every fifth line is an index
 // contour, a shade darker, as on a survey map. It changes slowly.
 //
-// Cheap: a 240×150 canvas, 30fps, and it stops when the card is off screen
+// Cheap: a 300×190 canvas (200×126 on phones), 30fps, and it stops when the card is off screen
 // or the tab is hidden. Reduced motion gets one still frame.
 
 const CELL = 6; // grid spacing in CSS px

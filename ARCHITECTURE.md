@@ -47,7 +47,7 @@ Checked 2026-10-05. Pin these in `go.mod` / `package.json` and bump deliberately
 | `go.yaml.in/yaml/v3` | v3.0.5 | frontmatter (the maintained successor to `gopkg.in/yaml.v3`) |
 | `github.com/yuin/goldmark` | v1.8.6 | markdown → HTML |
 | `github.com/alecthomas/chroma/v2` | v2.27.0 | syntax highlighting |
-| `golang.org/x/image` | v0.46.0 | publisher only — draws OpenGraph cards (fonts embedded in `internal/og/fonts`, OFL), reads WebP sizes |
+| `golang.org/x/image` | v0.46.0 | publisher only — draws OpenGraph cards (Newsreader SemiBold opsz 72, Inter and Geist Mono embedded from `internal/og/fonts`, all OFL), reads WebP sizes |
 | `github.com/air-verse/air` | v1.67.4 | **dev only** — live reload |
 
 ### Dependencies — deliberately few
