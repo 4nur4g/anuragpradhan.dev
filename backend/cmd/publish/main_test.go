@@ -2,15 +2,21 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	stdimage "image"
 	"image/png"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"anuragpradhan.dev/backend/internal/publishing"
+	"anuragpradhan.dev/backend/internal/storage"
+	"anuragpradhan.dev/backend/internal/store"
 )
 
 func writePost(t *testing.T, dir, body string, images map[string]string) string {
@@ -177,4 +183,191 @@ func TestPurgeOnlyRefusesStagingAndPosts(t *testing.T) {
 	if err := runPurgeOnly("production", true, nil); err != nil {
 		t.Errorf("dry run: %v", err)
 	}
+}
+
+// memBucket and memStore stand in for R2 and Postgres, as in the other
+// packages' tests.
+type memBucket struct{ objects map[string][]byte }
+
+func (b *memBucket) Put(_ context.Context, key, _ string, body []byte) error {
+	b.objects[key] = body
+	return nil
+}
+
+func (b *memBucket) Get(_ context.Context, key string) ([]byte, error) {
+	v, ok := b.objects[key]
+	if !ok {
+		return nil, storage.ErrNotFound
+	}
+	return v, nil
+}
+
+func (b *memBucket) Exists(_ context.Context, key string) (bool, error) {
+	_, ok := b.objects[key]
+	return ok, nil
+}
+
+type memStore struct{ posts map[string]store.Post }
+
+func (s *memStore) GetAny(_ context.Context, slug string) (store.Post, error) {
+	p, ok := s.posts[slug]
+	if !ok {
+		return store.Post{}, store.ErrNotFound
+	}
+	return p, nil
+}
+
+func (s *memStore) Save(_ context.Context, p store.Post, _ int) (int, error) {
+	p.Revision = s.posts[p.Slug].Revision + 1
+	s.posts[p.Slug] = p
+	return p.Revision, nil
+}
+
+// gitRepo makes dir a git repository and returns a helper that runs git in
+// it, skipping the test when git isn't installed.
+func gitRepo(t *testing.T, dir string) func(args ...string) string {
+	t.Helper()
+	git := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"}, args...)...)
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Skipf("git %v: %v %s", args, err, out)
+		}
+		return string(out)
+	}
+	git("init", "-q")
+	return git
+}
+
+// seedPosts saves a published post with an image and a draft without one,
+// as the browser editor would.
+func seedPosts(t *testing.T) (*publishing.Publisher, *memBucket) {
+	t.Helper()
+	ctx := context.Background()
+	b := &memBucket{objects: map[string][]byte{}}
+	pub := &publishing.Publisher{Bucket: b, Store: &memStore{posts: map[string]store.Post{}}}
+
+	var png1 bytes.Buffer
+	png.Encode(&png1, stdimage.NewRGBA(stdimage.Rect(0, 0, 3, 2)))
+	ref, err := pub.UploadImage(ctx, "live-post", "diagram.png", png1.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	day := time.Date(2026, 10, 6, 0, 0, 0, 0, time.UTC)
+	live := publishing.Draft{Body: []byte("Intro.\n\n![d](" + ref + ")\n")}
+	live.Meta.Slug, live.Meta.Title, live.Meta.Status, live.Meta.PublishedAt = "live-post", "Live", "published", &day
+	if _, err := pub.Save(ctx, live, 0, "web"); err != nil {
+		t.Fatal(err)
+	}
+	draft := publishing.Draft{Body: []byte("Not done yet.\n")}
+	draft.Meta.Slug, draft.Meta.Title, draft.Meta.Status = "a-draft", "Draft", "draft"
+	if _, err := pub.Save(ctx, draft, 0, "mcp"); err != nil {
+		t.Fatal(err)
+	}
+	return pub, b
+}
+
+func TestPullAllWritesEveryPostAndIsRepeatable(t *testing.T) {
+	ctx := context.Background()
+	pub, _ := seedPosts(t)
+	dir := t.TempDir()
+	git := gitRepo(t, dir)
+	out := filepath.Join(dir, "posts")
+
+	var log bytes.Buffer
+	if err := pullAll(ctx, pub, []string{"live-post", "a-draft"}, out, false, &log); err != nil {
+		t.Fatalf("first run: %v\n%s", err, log.String())
+	}
+	if !strings.Contains(log.String(), "2 of 2 post(s) pulled") || strings.Count(log.String(), "pulled    ") != 2 {
+		t.Errorf("output:\n%s", log.String())
+	}
+	live, err := os.ReadFile(filepath.Join(out, "live-post.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(live), "](./images/diagram.png)") || !strings.Contains(string(live), "revision: 1") {
+		t.Errorf("live-post.md:\n%s", live)
+	}
+	if _, err := os.Stat(filepath.Join(out, "images", "diagram.png")); err != nil {
+		t.Errorf("image not written: %v", err)
+	}
+	if d, err := os.ReadFile(filepath.Join(out, "a-draft.md")); err != nil || !strings.Contains(string(d), "status: draft") {
+		t.Errorf("draft not pulled: %v\n%s", err, d)
+	}
+
+	git("add", "posts")
+	git("commit", "-qm", "backup")
+	log.Reset()
+	if err := pullAll(ctx, pub, []string{"a-draft", "live-post"}, out, false, &log); err != nil {
+		t.Fatalf("second run: %v\n%s", err, log.String())
+	}
+	if st := git("status", "--porcelain"); st != "" {
+		t.Errorf("an unchanged pull changed files:\n%s", st)
+	}
+}
+
+func TestPullAllKeepsUncommittedEditsAndCarriesOn(t *testing.T) {
+	ctx := context.Background()
+	pub, b := seedPosts(t)
+	dir := t.TempDir()
+	git := gitRepo(t, dir)
+	out := filepath.Join(dir, "posts")
+	if err := pullAll(ctx, pub, []string{"live-post", "a-draft"}, out, false, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "posts")
+	git("commit", "-qm", "backup")
+
+	// Local edits git doesn't have, and a newer stored version of both posts.
+	dirty := filepath.Join(out, "a-draft.md")
+	os.WriteFile(dirty, []byte("local edits"), 0o644)
+	for _, slug := range []string{"a-draft", "live-post"} {
+		got, err := pub.Pull(ctx, slug)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := publishing.Draft{Meta: got.Meta, Body: append(got.Body, "More.\n"...)}
+		if _, err := pub.Save(ctx, d, got.Meta.Revision, "web"); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var log bytes.Buffer
+	err := pullAll(ctx, pub, []string{"a-draft", "live-post"}, out, false, &log)
+	if err == nil || !strings.Contains(err.Error(), "a-draft") {
+		t.Fatalf("want an error naming a-draft, got %v", err)
+	}
+	if got, _ := os.ReadFile(dirty); string(got) != "local edits" {
+		t.Errorf("uncommitted edits were overwritten:\n%s", got)
+	}
+	if live, _ := os.ReadFile(filepath.Join(out, "live-post.md")); !strings.Contains(string(live), "More.") {
+		t.Error("the post after the refused one wasn't pulled")
+	}
+	if !strings.Contains(log.String(), "FAILED    a-draft") || !strings.Contains(log.String(), "1 of 2 post(s) pulled") {
+		t.Errorf("output:\n%s", log.String())
+	}
+
+	if err := pullAll(ctx, pub, []string{"a-draft"}, out, true, io.Discard); err != nil {
+		t.Fatalf("--force: %v", err)
+	}
+	if got, _ := os.ReadFile(dirty); !strings.Contains(string(got), "More.") {
+		t.Errorf("--force didn't replace the file:\n%s", got)
+	}
+
+	// A post that can't be read fails alone too.
+	delete(b.objects, mustGetAny(t, pub, "live-post").R2Key)
+	if err := pullAll(ctx, pub, []string{"a-draft", "live-post"}, out, false, io.Discard); !errors.Is(err, storage.ErrNotFound) {
+		t.Errorf("missing body: %v, want storage.ErrNotFound", err)
+	}
+}
+
+func mustGetAny(t *testing.T, pub *publishing.Publisher, slug string) store.Post {
+	t.Helper()
+	p, err := pub.Store.GetAny(context.Background(), slug)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
 }

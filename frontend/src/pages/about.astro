@@ -4,6 +4,13 @@ import { journey } from "../lib/journey";
 
 // Draft entries are visible while editing (`pnpm dev`) and nowhere else.
 const entries = journey.entries.filter((e) => import.meta.env.DEV || !e.draft);
+
+// Three things worth knowing first, each with the post that tells it.
+const highlights = [
+  { text: "Moved about 379,000 guides to a patch-based format in one night", href: "/blog/migrating-every-guide" },
+  { text: "Built the real-time layer: Redis Streams into a Go WebSocket service", href: "/blog/building-a-streaming-layer" },
+  { text: "Cut opening a new project from about 90 seconds to seconds", href: "/blog/opening-the-editor-before-the-project-is-ready" },
+];
 ---
 
 <Base title="About" description="About Anurag Pradhan: what I work on, and how I got here.">
@@ -21,7 +28,7 @@ const entries = journey.entries.filter((e) => import.meta.env.DEV || !e.draft);
         Before software, I spent two years preparing for India's civil services, and I'm still a
         generalist. This site is where I write down the problems that were harder than they looked.
       </p>
-      {/* The resume is for recruiters; it's one click away, not in the nav. */}
+      {/* The resume is in the nav too; here it sits beside its PDF. */}
       <div class="resume-actions intro-card-foot">
         <a class="entry-link" href="/resume"><span class="screen-only">resume</span></a>
         <a
@@ -33,6 +40,15 @@ const entries = journey.entries.filter((e) => import.meta.env.DEV || !e.draft);
         >resume.pdf</a>
       </div>
     </header>
+
+    <section class="section">
+      <div class="section-head">
+        <h2 class="label">Highlights</h2>
+      </div>
+      <ul class="highlights">
+        {highlights.map((h) => <li><a href={h.href}>{h.text}</a></li>)}
+      </ul>
+    </section>
 
     <section class="section">
       <div class="section-head">

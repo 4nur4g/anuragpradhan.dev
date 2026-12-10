@@ -110,7 +110,8 @@ and single orphaned words. Keyboard focus shows a 1.5px ring in `--link` with a 
 scrolls under it (the column's edges run through it), and `scroll-padding-top` keeps `#heading`
 links from landing underneath. Wordmark `anuragpradhan.dev` in mono at left
 (the `.dev` in `--fg-faint`, hidden below 360px so everything fits on a 320px phone); `about`
-(→ `/about`) and the theme toggle at right. The resume isn't in the nav; `/about` links to it. There's no separate post index: the homepage lists
+(→ `/about`), `resume` (→ `/resume`) and the theme toggle at right; the current page's link
+carries `aria-current="page"` and reads in `--fg`. `/about` also links the resume, beside its PDF. There's no separate post index: the homepage lists
 every post right under the intro, its first row on the intro's bottom rule, with no visible heading (a visually hidden "Writing" h2 keeps
 the outline). The toggle is a 16px half-filled circle in the nav's colour, with
 no box, in a 40px hit area; it turns over (180°, 320ms) when the theme flips, and stays still
@@ -133,7 +134,8 @@ one still frame under reduced motion; hidden in print.
 **Hero** — the homepage's intro card: h1 name, one line of bio (the longer version is on `/about`), and along the bottom,
 a row of contact icons (`src/components/ContactIcon.astro`): Tabler's outline email, GitHub,
 LinkedIn and X marks at 16px with a 1px stroke, in `--fg-muted`, named for screen readers by
-`aria-label`. `/resume` keeps the same links as mono words, because the PDF needs the URLs
+`aria-label`. Each sits in a 40×40 tap target made of padding, with negative margins so the icons
+stay 18px apart and the row looks the same. `/resume` keeps the same links as mono words, because the PDF needs the URLs
 written out. No arrows in a row of links: four arrows read
 as bullets. A faint `→` is kept for a *standalone* link (`→ resume`, `→ github`), where only the
 word is underlined, never the arrow.
@@ -187,7 +189,8 @@ under 600px.
 
 **Article foot** — hairline top rule, "← home" left in 12px mono, the post's tags right. Wraps on narrow screens.
 
-**Footer** — hairline top, 12px mono, copyright left, `rss` and `source` right. Stacks on mobile.
+**Footer** — hairline top, 12px mono, copyright left, `rss` and `github` right. Stacks on mobile.
+The links are 40px-tall tap targets (padding, cancelled by negative margins, so nothing moves).
 
 ## 5. Pages
 
@@ -195,7 +198,7 @@ under 600px.
 |---|---|
 | `/` | Hero (name, one-line bio, links) + a list of every published post (no visible heading), newest first. |
 | `/blog/[slug]` | Full article: eyebrow, title, meta row, prose body, article foot. |
-| `/about` | Intro card: h1 "About", two paragraphs of bio (second in `--fg-muted`), then `→ resume` and the PDF button along the bottom. Below it a "Journey" section: a muted intro line, then a timeline rendered from `src/lib/journey.ts`, newest first: roles, projects, education and milestones, each a short paragraph in the reader's voice rather than resume bullets. Same grid as the post list (104px `when` column, then a kind label, title, text, optional `→` links), with a rule above the first entry and between entries, none after the last. `/journey`, its old address, redirects here. An entry marked `draft: true` shows (dimmed) only in `pnpm dev`. |
+| `/about` | Intro card: h1 "About", two paragraphs of bio (second in `--fg-muted`), then `→ resume` and the PDF button along the bottom. Below it a "Highlights" section: three one-line achievements as a plain bulleted list (faint markers), each linking to the post that tells it. Then a "Journey" section: a muted intro line, then a timeline rendered from `src/lib/journey.ts`, newest first: roles, projects, education and milestones, each a short paragraph in the reader's voice rather than resume bullets. Same grid as the post list (104px `when` column, then a kind label, title, text, optional `→` links), with a rule above the first entry and between entries, none after the last. `/journey`, its old address, redirects here. An entry marked `draft: true` shows (dimmed) only in `pnpm dev`. |
 | `/resume` | Web resume rendered from `src/lib/resume.ts`: education, experience, projects, skills, in one column. Its print styles give a light, one-page A4 layout: header across the top, experience left, everything else right. `pnpm resume:pdf` prints that to `public/resume.pdf` (committed), which the "resume.pdf" button downloads. A role marked `draft: true` in `resume.ts` shows only in `pnpm dev`, never in a build or the PDF. |
 | `/rss.xml`, `/sitemap.xml`, `/robots.txt` | Generated, not designed. |
 

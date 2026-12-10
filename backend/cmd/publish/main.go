@@ -6,13 +6,15 @@
 //	go run ./cmd/publish --env production --purge-only
 //
 //	go run ./cmd/publish --env production --pull my-post
+//	go run ./cmd/publish --env production --pull-all
 //	go run ./cmd/publish --env production --redraw-cards
 //
 // Each file is an independent upsert: posts not named are never touched,
 // and nothing is ever deleted. A post last saved in the browser is only
 // overwritten by a file pulled after that save (or with --force). A production publish then purges Cloudflare's
 // cached pages, so the change shows at once; --purge-only does just that,
-// for after a deploy. --redraw-cards redraws every post's share card, for
+// for after a deploy. --pull-all writes every post, drafts included, into
+// --out: the git backup (infra/mac-mini/backup-posts.sh). --redraw-cards redraws every post's share card, for
 // after internal/og changes.
 package main
 
@@ -22,10 +24,12 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"anuragpradhan.dev/backend/internal/config"
@@ -51,11 +55,13 @@ func main() {
 	purgeOnly := flag.Bool("purge-only", false, "only purge Cloudflare's cached pages (production; run after a deploy)")
 	force := flag.Bool("force", false, "overwrite posts edited in the browser since this file was pulled")
 	pull := flag.String("pull", "", "write the stored version of this `slug` back to a file")
-	outDir := flag.String("out", "../posts", "directory --pull writes into")
+	pullAll := flag.Bool("pull-all", false, "write every stored post, drafts included, back to files (the git backup)")
+	outDir := flag.String("out", "../posts", "directory --pull and --pull-all write into")
 	redraw := flag.Bool("redraw-cards", false, "redraw every post's share card (after changing internal/og)")
 	flag.Usage = func() {
 		fmt.Fprintln(os.Stderr, "usage: publish [--env staging|production] [--dry-run] [--force] post.md [post.md ...]")
 		fmt.Fprintln(os.Stderr, "       publish --env production --pull my-post")
+		fmt.Fprintln(os.Stderr, "       publish --env production --pull-all [--out ../posts]")
 		fmt.Fprintln(os.Stderr, "       publish --env production --purge-only")
 		fmt.Fprintln(os.Stderr, "       publish --env production [--dry-run] --redraw-cards")
 		flag.PrintDefaults()
@@ -64,11 +70,13 @@ func main() {
 
 	var err error
 	switch {
-	case *pull != "":
-		if *dryRun || *purgeOnly || flag.NArg() > 0 {
-			err = errors.New("--pull takes a slug and no post files, --dry-run or --purge-only")
+	case *pull != "" && *pullAll:
+		err = errors.New("use --pull or --pull-all, not both")
+	case *pull != "" || *pullAll:
+		if *dryRun || *purgeOnly || *redraw || flag.NArg() > 0 {
+			err = errors.New("--pull and --pull-all take no post files, --dry-run, --purge-only or --redraw-cards")
 		} else {
-			err = runPull(*env, *pull, *outDir, *force)
+			err = runPull(*env, *pull, *pullAll, *outDir, *force)
 		}
 	case *redraw:
 		if *purgeOnly || *force || flag.NArg() > 0 {
@@ -341,13 +349,9 @@ func load(path string) (post, error) {
 	return post{path: path, draft: d}, nil
 }
 
-// runPull writes a post's current version back to outDir/<slug>.md, with its
-// images in outDir/images/, so a post edited in the browser can be committed
-// to git. Image names drop their content hash, so republishing the file
-// uploads nothing new; a name already taken by a different file keeps it.
-// A different post file already there is kept unless force: it may hold
-// edits that were never published.
-func runPull(env, slug, outDir string, force bool) error {
+// runPull writes the stored version of one post (slug), or of every post
+// (all), back to files in outDir. See pullOne and pullAll.
+func runPull(env, slug string, all bool, outDir string, force bool) error {
 	files, ok := envFiles[env]
 	if !ok {
 		return fmt.Errorf("unknown --env %q (want staging or production)", env)
@@ -370,17 +374,68 @@ func runPull(env, slug, outDir string, force bool) error {
 	}
 
 	pub := publishing.Publisher{Bucket: storage.New(cfg.R2), Store: db}
-	got, err := pub.Pull(ctx, slug)
-	if errors.Is(err, store.ErrNotFound) {
-		return fmt.Errorf("no post with slug %q in %s", slug, env)
+	if !all {
+		line, err := pullOne(ctx, &pub, slug, outDir, force)
+		if errors.Is(err, store.ErrNotFound) {
+			return fmt.Errorf("no post with slug %q in %s", slug, env)
+		}
+		if err != nil {
+			return err
+		}
+		fmt.Println(line)
+		return nil
 	}
+
+	posts, err := db.ListAll(ctx)
 	if err != nil {
 		return err
+	}
+	slugs := make([]string, len(posts))
+	for i, p := range posts {
+		slugs[i] = p.Slug
+	}
+	return pullAll(ctx, &pub, slugs, outDir, force, os.Stdout)
+}
+
+// pullAll pulls every slug into outDir, printing a line per post and a
+// count. One post failing doesn't stop the rest; the error names every
+// post that failed. Posts are pulled in slug order, so a rerun meets the
+// same image-name choices and an unchanged post writes identical bytes.
+func pullAll(ctx context.Context, pub *publishing.Publisher, slugs []string, outDir string, force bool, w io.Writer) error {
+	slugs = slices.Clone(slugs)
+	slices.Sort(slugs)
+	var failed []error
+	for _, slug := range slugs {
+		line, err := pullOne(ctx, pub, slug, outDir, force)
+		if err != nil {
+			failed = append(failed, fmt.Errorf("%s: %w", slug, err))
+			fmt.Fprintf(w, "FAILED    %-40s %v\n", slug, err)
+			continue
+		}
+		fmt.Fprintln(w, line)
+	}
+	fmt.Fprintf(w, "%d of %d post(s) pulled → %s\n", len(slugs)-len(failed), len(slugs), outDir)
+	if len(failed) > 0 {
+		return fmt.Errorf("%d post(s) not pulled: %w", len(failed), errors.Join(failed...))
+	}
+	return nil
+}
+
+// pullOne writes a post's current version back to outDir/<slug>.md, with
+// its images in outDir/images/, so a post edited in the browser can be
+// committed to git. Image names drop their content hash, so republishing
+// the file uploads nothing new; a name already taken by a different file
+// keeps it. A different post file already there is kept unless force: it
+// may hold edits that were never published. It returns the line to print.
+func pullOne(ctx context.Context, pub *publishing.Publisher, slug, outDir string, force bool) (string, error) {
+	got, err := pub.Pull(ctx, slug)
+	if err != nil {
+		return "", err
 	}
 
 	file := filepath.Join(outDir, slug+".md")
 	if err := checkOverwrite(file, force); err != nil {
-		return err
+		return "", err
 	}
 
 	body := got.Body
@@ -388,19 +443,21 @@ func runPull(env, slug, outDir string, force bool) error {
 	for _, img := range got.Images {
 		name, err := localName(imgDir, img)
 		if err != nil {
-			return err
+			return "", err
 		}
 		body = publishing.RewriteImages(body, img.Dest, "./images/"+name)
 	}
 	out, err := frontmatter.Format(got.Meta, body)
 	if err != nil {
-		return err
+		return "", err
+	}
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		return "", err
 	}
 	if err := os.WriteFile(file, out, 0o644); err != nil {
-		return err
+		return "", err
 	}
-	fmt.Printf("pulled    %-40s revision %d, %d image(s) → %s\n", slug, got.Meta.Revision, len(got.Images), file)
-	return nil
+	return fmt.Sprintf("pulled    %-40s revision %d, %d image(s) → %s", slug, got.Meta.Revision, len(got.Images), file), nil
 }
 
 // checkOverwrite refuses to replace a post file that isn't committed as is:

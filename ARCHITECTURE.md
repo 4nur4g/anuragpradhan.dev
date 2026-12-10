@@ -93,8 +93,9 @@ anuragpradhan/
 │   │                  resume (checks and publishes the resume; resume_gen.go is generated)
 │   └── migrations/    0001_init.up.sql, …
 ├── schema/            JSON Schemas for types both sides share; the Go and TS types are generated
-├── posts/             markdown sources, committed to git
-├── infra/             alchemy.run.ts — every cloud resource, as code; README is the runbook
+├── posts/             markdown files; the backup/posts branch has every post (§4)
+├── infra/             alchemy.run.ts — every cloud resource, as code; README is the runbook;
+│                      mac-mini/ installs browserd and runs the weekly post backup
 ├── ARCHITECTURE.md    this file
 └── pnpm-workspace.yaml   frontend + infra share one lockfile; backend is a Go module
 ```
@@ -272,9 +273,11 @@ So: no manual running, and the only config is the embed directive above.
 A post is written in one of two places, and both save through the same code
 (`backend/internal/publishing`):
 
-- **in the browser**, in the editor at `/admin` (§5, Admin). After the first browser edit the
-  stored copy (R2 and Postgres) is the newest version of a post, and the file in git is a backup
-  that may be behind; `publish --pull <slug>` brings it up to date.
+- **in the browser**, in the editor at `/admin` (§5, Admin), or **through MCP** (§5, MCP server).
+  The stored copy (R2 and Postgres) is the source of truth, and git is a backup: a weekly job on
+  the Mac Mini (`infra/mac-mini/backup-posts.sh`) runs `publish --pull-all` and commits every
+  post, drafts included, to the `backup/posts` branch. `publish --pull <slug>` brings one post
+  into a checkout by hand.
 - **as a file**, with the publisher CLI. Posts are markdown files with YAML frontmatter, committed
   to git:
 
@@ -320,6 +323,10 @@ first (or pass `--force`).
 `diagram.3f2a9c1d.png?w=…&h=…` back into `./images/diagram.png`. Republishing the pulled file then
 hashes to the same keys, so nothing is uploaded twice. If `posts/images/diagram.png` already
 belongs to another post, the pulled image keeps its hashed name instead.
+
+`--pull-all` does the same for every post, drafts included, in slug order, and carries on past a
+post that fails (exiting non-zero at the end). An unchanged post is written byte for byte the
+same, so a rerun leaves git with nothing to commit.
 
 ### Share cards
 
@@ -790,9 +797,12 @@ never cached.
 A post dated in the future goes live at midnight `SITE_TIMEZONE` with no publish to purge the
 edge, so it can take up to the edge TTL (an hour) to appear on `/`, in the feed and the sitemap.
 
-**Backups:** enable Railway's Postgres backups. Post bodies and their earlier versions live in R2
-(and in git, as of the last pull), so the database holds metadata, but for posts written in the
-browser it's the only record of their titles, dates and tags until they're pulled.
+**Backups:** enable Railway's Postgres backups. Post bodies and their earlier versions live in R2,
+and every post's current version, frontmatter (title, dates, tags, status) and images is
+committed weekly to the `backup/posts` branch by `infra/mac-mini/backup-posts.sh` (README,
+"Backing up posts to git"). So a post edited since the last weekly run has its newest title,
+dates and tags only in the database. Restoring is an ordinary publish of the files on that
+branch.
 
 ## 9. Deliberate non-goals
 

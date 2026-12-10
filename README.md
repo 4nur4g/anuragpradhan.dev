@@ -75,16 +75,44 @@ token plus `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` and `SESSION_SECRET` (see
 [`ARCHITECTURE.md`](./ARCHITECTURE.md#6-environments)). For production, see
 [`infra/README.md`](./infra/README.md#the-editor).
 
-**Keeping git in step.** Once a post has been edited in the browser, the copy in R2 is the newest
-one. Bring it back into `posts/` to commit it:
+**Backing up posts to git.** Posts are written in the browser editor and through MCP, so the
+stored copy (R2 and Postgres) is the source of truth, and git is the backup. Once a week a job on
+the Mac Mini runs [`infra/mac-mini/backup-posts.sh`](./infra/mac-mini/backup-posts.sh): it pulls
+every post, drafts included, with its images into `posts/`, and commits and pushes them to the
+`backup/posts` branch (merging `main` in first, so the branch keeps the current code). It works in
+a clone of its own, never in your checkout. It says nothing when no post changed, one line when it
+pushed a backup, and `Post backup FAILED: <step>` with the step's output when something broke. Every
+run is logged to `~/Library/Logs/anuragpradhan-backup.log`. Setup: [`infra/MAC-MINI.md`](./infra/MAC-MINI.md#backing-up-posts).
+
+To run it by hand, on a machine with the GitHub CLI signed in and the production credentials:
+
+```sh
+pnpm posts:backup
+```
+
+The same pull works in any checkout, without committing anything:
 
 ```sh
 cd backend
-go run ./cmd/publish --env production --pull my-post   # writes ../posts/my-post.md and its images
+go run ./cmd/publish --env production --pull my-post   # one post → ../posts/my-post.md and its images
+go run ./cmd/publish --env production --pull-all       # every post, drafts included
 ```
 
-It won't replace a `posts/my-post.md` that has changes git doesn't have, since those may be
-unpublished edits. Commit or move them first, or pass `--force`.
+Neither replaces a file in `posts/` that has changes git doesn't have, since those may be
+unpublished edits. Commit or move them first, or pass `--force`. An unchanged post comes out byte
+for byte the same, so rerunning changes nothing in git.
+
+To restore, check out the backup and publish its files with the CLI, as any post file is published:
+
+```sh
+git fetch origin && git switch backup/posts
+cd backend
+go run ./cmd/publish --env production --dry-run ../posts/my-post.md   # check first
+go run ./cmd/publish --env production ../posts/my-post.md             # or ../posts/*.md for all
+```
+
+A post saved in the browser or through MCP after the backup is refused unless you pass `--force`,
+so a restore never silently drops newer edits.
 
 ## Write with Claude (MCP)
 

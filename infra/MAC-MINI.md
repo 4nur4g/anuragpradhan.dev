@@ -111,3 +111,33 @@ Chrome uses a couple of hundred MB while open and closes when idle.
 
 `sudo infra/mac-mini/uninstall.sh` stops and removes both daemons. To remove the
 tunnel and Access application too, set `BROWSER_TUNNEL=off` and deploy.
+
+## Backing up posts
+
+The Mac Mini also backs up every post to git once a week:
+`infra/mac-mini/backup-posts.sh` (`pnpm posts:backup`), run by a Hermes cron
+job. It pulls every post with `publish --pull-all` and pushes them to the
+`backup/posts` branch. It's unrelated to browserd and needs no sudo.
+
+It works only in its own clone, by default
+`~/Library/Application Support/anuragpradhan-backup/repo` (`BACKUP_REPO`),
+which it makes on the first run and marks as its own; it refuses any
+directory it didn't make, so it can't reset the checkout you work in. It needs:
+
+- **The GitHub CLI, signed in** (`gh auth login`). Scheduled jobs have no SSH
+  agent, so it fetches and pushes over HTTPS through `gh auth git-credential`.
+- **Go**, to run the publisher (`/opt/homebrew/bin`, `/usr/local/go/bin` and
+  `~/go/bin` are on its PATH).
+- **The production credentials**, `backend/.env.r2.production` (written by a
+  prod deploy), from `BACKUP_ENV_FILE`, by default the one in
+  `~/Desktop/anuragpradhan`. A background job reading a file under
+  `~/Desktop` can stall on a macOS privacy prompt nobody sees, so the script
+  gives up after 30 seconds. If that happens, copy the file somewhere else
+  (`install -m 600 ~/Desktop/anuragpradhan/backend/.env.r2.production
+  ~/Library/Application\ Support/anuragpradhan-backup/env`) and point
+  `BACKUP_ENV_FILE` at the copy; copy it again after a deploy that rotates them.
+
+Its stdout is what the scheduler sends you: nothing when no post changed,
+`Backed up posts: <n> files changed, pushed <sha> to backup/posts`, or
+`Post backup FAILED: <step>` with the last 20 lines of that step. Every run is
+logged to `~/Library/Logs/anuragpradhan-backup.log`.

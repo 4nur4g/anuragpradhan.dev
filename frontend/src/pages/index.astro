@@ -31,17 +31,17 @@ const person = {
 ---
 
 <Base jsonLd={person} uncached={!links}>
-  {/* DRAFT COPY — edit freely. The longer version lives on /about. Classes
-      are an h-card (indieweb.org/h-card), so readers and tools can tell who
-      the site is. */}
+  {/* The longer version lives on /about. Classes are an h-card
+      (indieweb.org/h-card), so readers and tools can tell who the site is. */}
   <section class="hero wrap">
     {/* The intro: name and one line, contact links along the bottom. */}
     <div class="intro-card h-card">
       <canvas class="intro-map" aria-hidden="true"></canvas>
       <h1 class="p-name">Anurag Pradhan</h1>
       <p class="p-note">
-        Software engineer at <a class="p-org" href="https://clueso.io">Clueso</a>. This is where I
-        write down the problems that were harder than they looked.
+        I build real-time editors and the AI agents that work inside them, currently
+        at <a class="p-org" href="https://clueso.io">Clueso</a>. This is where I write down the
+        problems that were harder than they looked.
       </p>
 
       {/* Same contact links as /resume, as icons: they're the resume's links.

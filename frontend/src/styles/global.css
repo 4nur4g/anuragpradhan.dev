@@ -316,11 +316,12 @@ h1, h2, h3, h4 {
   text-decoration-color: var(--hairline);
 }
 .links a:hover { color: var(--fg); text-decoration-color: currentColor; }
-/* The homepage's row of icon-only links. Padding makes 28px tap targets; the
-   negative margins keep the icons on the text's left edge and the card's
-   spacing as it was. */
-.contact-icons { gap: 4px 6px; margin-left: -6px; }
-.contact-icons a { display: block; padding: 6px; margin-block: -6px; transition: color 120ms ease; }
+/* The homepage's row of icon-only links. Padding makes 40px tap targets
+   around the 16px icons; the negative margins keep the icons 18px apart, on
+   the text's left edge, and the card's spacing as it was. Neighbouring
+   targets overlap by 6px, split evenly between them. */
+.contact-icons { gap: 4px 0; margin-left: -9px; }
+.contact-icons a { display: block; padding: 12px; margin: -12px -3px; transition: color 120ms ease; }
 .contact-icon { display: block; }
 
 /* inline-block stops the underline running under the arrow. Only standalone
@@ -837,6 +838,14 @@ h1, h2, h3, h4 {
 .about { padding-top: 56px; }
 
 
+.highlights {
+  margin: 14px 0 0;
+  padding-left: 18px;
+  max-width: 62ch;
+}
+.highlights li { margin: 6px 0 0; padding-left: 2px; }
+.highlights li::marker { color: var(--fg-faint); }
+
 .journey-intro {
   margin: 14px 0 0;
   max-width: 62ch;
@@ -973,7 +982,15 @@ h1, h2, h3, h4 {
 }
 
 .footer-links { display: flex; gap: 16px; }
-.site-footer a { color: var(--fg-muted); text-decoration: none; }
+/* Padding makes 40px-tall tap targets that meet across the gap; the negative
+   margins keep the footer looking as it did. */
+.site-footer a {
+  display: inline-block;
+  padding: 11px 8px;
+  margin: -11px -8px;
+  color: var(--fg-muted);
+  text-decoration: none;
+}
 .site-footer a:hover { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
 
 /* --------------------------------------------------------------- responsive */

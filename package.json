@@ -11,6 +11,7 @@
     "infra:deploy:staging": "pnpm --filter anuragpradhan-infra deploy:staging",
     "infra:plan:prod": "pnpm --filter anuragpradhan-infra plan:prod",
     "infra:deploy:prod": "pnpm --filter anuragpradhan-infra deploy:prod",
-    "infra:purge:prod": "pnpm --filter anuragpradhan-infra purge:prod"
+    "infra:purge:prod": "pnpm --filter anuragpradhan-infra purge:prod",
+    "posts:backup": "bash infra/mac-mini/backup-posts.sh"
   }
 }

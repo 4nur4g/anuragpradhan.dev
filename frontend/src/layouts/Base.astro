@@ -30,7 +30,7 @@ interface Props {
 const SITE_NAME = "Anurag Pradhan";
 const {
   title,
-  description = "Software engineer at Clueso. Notes on the problems that were harder than they looked.",
+  description = "Anurag Pradhan builds real-time editors and the AI agents that work inside them. Notes on the problems that were harder than they looked.",
   article,
   image,
   jsonLd,
@@ -127,6 +127,7 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
         <a class="wordmark" href="/">anuragpradhan<span class="slash">.dev</span></a>
         <nav class="site-nav" aria-label="Main">
           <a href="/about" aria-current={current("/about")}>about</a>
+          <a href="/resume" aria-current={current("/resume")}>resume</a>
           <button class="theme-toggle" type="button" aria-label="Switch colour theme">
             {/* Half-filled circle: one icon for both directions. */}
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
@@ -163,7 +164,7 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
         <span>© {new Date().getUTCFullYear()} Anurag Pradhan</span>
         <span class="footer-links">
           <a href="/rss.xml" data-astro-reload>rss</a>
-          <a href="https://github.com/4nur4g">source</a>
+          <a href="https://github.com/4nur4g">github</a>
         </span>
       </div>
     </footer>}
