@@ -1,6 +1,6 @@
 // The contents of a long post (pages/blog/[slug].astro): one list, which
 // global.css shows as a collapsible box at the top of the post, or from
-// 1180px as a rail on the mat beside the sheet. For the rail it's opened,
+// 1180px as a rail in the margin beside the text. For the rail it's opened,
 // and the section being read gets aria-current: its heading is the last one
 // above a line 30% down the window. An observer, not a scroll handler, so
 // scrolling does no layout reads. Its band runs from far above the page down

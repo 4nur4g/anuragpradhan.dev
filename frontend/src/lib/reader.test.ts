@@ -1,7 +1,7 @@
 // node --test src/lib/reader.test.ts (pnpm test)
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { byMonth, dayOfMonth, feedHTML, related, showContents, showContentsRail, tagLabel, tagsByCount } from "./reader.ts";
+import { byMonth, dayOfMonth, latestPost, splitMonths, startHereLayout, START_LEAD_ROWS, topTopics, feedHTML, related, showContents, showContentsRail, tagLabel, tagsByCount } from "./reader.ts";
 
 const post = (slug: string, published_at: string, tags: string[] = []) => ({ slug, published_at, tags });
 
@@ -32,6 +32,48 @@ test("posts group under their UTC month, the year shown only when it isn't this 
 test("an admin's undated drafts get a month of their own", () => {
   const got = byMonth([{ published_at: null }, { published_at: null }, { published_at: "2026-05-01T00:00:00Z" }], new Date("2026-06-01T00:00:00Z"));
   assert.deepEqual(got.map((m) => [m.key, m.label, m.posts.length]), [["undated", "Undated", 2], ["2026-05", "May", 1]]);
+});
+
+test("the wide homepage splits the months into two even columns, never a month in two", () => {
+  const m = (...n: number[]) => n.map((posts, i) => ({ key: String(i), posts: Array(posts).fill(0) }));
+  const keys = ([a, b]: [{ key: string }[], { key: string }[]]) => [a.map((x) => x.key).join(""), b.map((x) => x.key).join("")];
+  // The site in December 2026: ten months, 36 posts. Weights 5 8 8 2 | 12 2 2 3 2 2.
+  assert.deepEqual(keys(splitMonths(m(4, 7, 7, 1, 11, 1, 1, 2, 1, 1))), ["0123", "456789"]);
+  // A tie goes to the first column.
+  assert.deepEqual(keys(splitMonths(m(1, 1))), ["0", "1"]);
+  assert.deepEqual(keys(splitMonths(m(2, 1, 1))), ["0", "12"]);
+  // One big month first: it stands alone rather than pull the next one up.
+  assert.deepEqual(keys(splitMonths(m(9, 1, 1, 1))), ["0", "123"]);
+  assert.deepEqual(keys(splitMonths(m(3))), ["0", ""]);
+  assert.deepEqual(splitMonths([]), [[], []]);
+});
+
+test("the latest post is the newest a reader can see", () => {
+  const now = new Date("2026-12-10T00:00:00Z");
+  const p = (slug: string, published_at: string | null, status?: string) => ({ slug, published_at, status });
+  // A reader's list: the first.
+  assert.equal(latestPost([p("b", "2026-12-08T00:00:00Z"), p("a", "2026-12-01T00:00:00Z")], now)?.slug, "b");
+  // An admin's list: past an undated draft, a dated draft and a scheduled post.
+  const admin = [
+    p("undated", null, "draft"),
+    p("scheduled", "2026-12-20T00:00:00Z", "published"),
+    p("dated-draft", "2026-12-09T00:00:00Z", "draft"),
+    p("live", "2026-12-08T00:00:00Z", "published"),
+  ];
+  assert.equal(latestPost(admin, now)?.slug, "live");
+  assert.equal(latestPost([p("x", null, "draft")], now), undefined);
+  assert.equal(latestPost([], now), undefined);
+});
+
+test("topics are the tags with posts, most used first, capped", () => {
+  const t = (slug: string, count: number) => ({ slug, label: slug.toUpperCase(), description: "", count });
+  const tags = [t("b", 3), t("a", 3), t("empty", 0), t("c", 9), t("d", 1)];
+  assert.deepEqual(topTopics(tags, 3), { shown: [t("c", 9), t("a", 3), t("b", 3)], more: true });
+  assert.deepEqual(topTopics(tags).shown.map((x) => x.slug), ["c", "a", "b", "d"]);
+  assert.equal(topTopics(tags).more, false);
+  // Exactly n: nothing left out.
+  assert.equal(topTopics(tags, 4).more, false);
+  assert.deepEqual(topTopics([]), { shown: [], more: false });
 });
 
 test("the day of the month is two digits, in UTC", () => {
@@ -129,4 +171,33 @@ test("feed HTML keeps only the light drawing of a diagram", () => {
     const out = feedHTML(fig(cap) + "\n<p>after</p>", "https://a.dev/blog/p");
     assert.equal(out, `<figure class="diagram"><div class="diagram-scroll"><div class="diagram-light">${svg("L")}</div></div>${cap}</figure>\n<p>after</p>`);
   }
+});
+
+test("Start here takes a lead and list when its columns end within half a row", () => {
+  const kinds = (leadRows: number) =>
+    [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => {
+      const l = startHereLayout(n, leadRows);
+      return `${n}:${l.kind}/${l.rows}`;
+    });
+  // With the real lead (4 rows): 3 go across, 4 and 5 take the lead (a
+  // third of a row left, and none), 6 and up two columns, 9 across.
+  assert.equal(START_LEAD_ROWS, 4);
+  assert.deepEqual(kinds(4), [
+    "1:columns/1",
+    "2:columns/1",
+    "3:across/1",
+    "4:lead/3",
+    "5:lead/4",
+    "6:columns/3",
+    "7:columns/4",
+    "8:columns/4",
+    "9:across/3",
+  ]);
+  // A shorter lead suits fewer picks: 3 take it (half a row left at the
+  // foot), and 5 don't (the list a row and a half taller).
+  assert.deepEqual(startHereLayout(3, 3), { kind: "lead", rows: 2 });
+  assert.deepEqual(startHereLayout(5, 2.5), { kind: "columns", rows: 3 });
+  // The list half a row taller than the lead still takes it; more doesn't.
+  assert.deepEqual(startHereLayout(6, 4.5), { kind: "lead", rows: 5 });
+  assert.deepEqual(startHereLayout(6, 4.4).kind, "columns");
 });

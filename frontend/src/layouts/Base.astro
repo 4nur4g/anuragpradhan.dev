@@ -22,9 +22,9 @@ interface Props {
   adminStyles?: boolean;
   /** Just the page: no header, admin bar or footer (the editor). */
   bare?: boolean;
-  /** A full-width workspace (the post and resume editors): paper edge to
-   *  edge, without the reading column's mat, edges or corner marks. */
-  workspace?: boolean;
+  /** The homepage: from 1180px its column widens to the home measure
+   *  (global.css, body.wide), for browsing rather than reading. */
+  wide?: boolean;
   /** Keep this response out of every cache: it's missing something that
    *  will be back shortly (see the homepage's contact links). */
   uncached?: boolean;
@@ -43,7 +43,7 @@ const {
   jsonLd,
   adminStyles,
   bare,
-  workspace,
+  wide,
   uncached,
   printFont,
 } = Astro.props;
@@ -76,7 +76,7 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
     <link rel="alternate" type="application/rss+xml" title={SITE_NAME} href="/rss.xml" />
     <meta name="color-scheme" content="light dark" />
     {/* Browser chrome on phones; the theme script below keeps it in step with the toggle. */}
-    <meta name="theme-color" content="#f4f2ec" />
+    <meta name="theme-color" content="#fffefb" />
 
     <meta property="og:site_name" content={SITE_NAME} />
     <meta property="og:title" content={title ?? SITE_NAME} />
@@ -118,7 +118,7 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
           try { theme = localStorage.getItem("theme"); } catch {}
           if (!theme) theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
           document.documentElement.classList.toggle("dark", theme === "dark");
-          document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#0f1012" : "#f4f2ec");
+          document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#17181b" : "#fffefb");
         };
         apply();
         document.addEventListener("astro:after-swap", apply);
@@ -140,7 +140,7 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
       ></script>
     )}
   </head>
-  <body class:list={{ workspace }}>
+  <body class:list={{ wide }}>
     <a class="skip-link" href="#content">Skip to content</a>
 
     {!bare && <header class="site-header" transition:persist>
@@ -221,7 +221,7 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
         const switchTheme = () => {
           const dark = document.documentElement.classList.toggle("dark");
           try { localStorage.setItem("theme", dark ? "dark" : "light"); } catch {}
-          document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0f1012" : "#f4f2ec");
+          document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#17181b" : "#fffefb");
           label();
         };
         document.addEventListener("click", (e) => {
@@ -414,21 +414,17 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
       })();
     </script>
 
-    {/* The contents rail (lib/contents-rail.ts) and the corner marks that
-        give way to a nearer one (lib/marks.ts): bundled, so they run once,
+    {/* The contents rail (lib/contents-rail.ts): bundled, so it runs once,
         and rebound for each page ClientRouter brings in. Bound straight away
         too, in case astro:page-load has already fired (see DESIGN.md §8);
         binding again unbinds first. */}
     <script>
       import { bindContents } from "../lib/contents-rail";
-      import { bindMarks } from "../lib/marks";
 
       let unbind: (() => void) | undefined;
       const bind = () => {
         unbind?.();
-        const rail = bindContents();
-        const marks = bindMarks();
-        unbind = () => { rail(); marks(); };
+        unbind = bindContents();
       };
       document.addEventListener("astro:page-load", bind);
       bind();

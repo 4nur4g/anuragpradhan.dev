@@ -41,6 +41,67 @@ export function byMonth<P extends { published_at: string | null }>(
 }
 
 /**
+ * The archive's months in two columns for a wide homepage, read down the
+ * first and then the second, so newest-first still reads in order. A month
+ * is never split. The break goes where the taller column is shortest, a
+ * month weighing its posts plus one for its own padding and label; on a
+ * tie the first column takes the extra. With one month the second column
+ * is empty.
+ */
+export function splitMonths<M extends { posts: unknown[] }>(months: M[]): [M[], M[]] {
+  const weight = (m: M) => m.posts.length + 1;
+  const total = months.reduce((n, m) => n + weight(m), 0);
+  let best = months.length;
+  let tallest = total;
+  let left = 0;
+  for (let k = 1; k <= months.length; k++) {
+    left += weight(months[k - 1]);
+    const t = Math.max(left, total - left);
+    if (t < tallest) [best, tallest] = [k, t];
+  }
+  return [months.slice(0, best), months.slice(best)];
+}
+
+/**
+ * How Start here's picks are laid out on the wide homepage (from 1180px):
+ * - lead: the first pick set large in the left column, the rest stacked in
+ *   the right as titles; rows is the list's length.
+ * - columns: two columns sharing their rows, filled down the first; rows
+ *   is the first column's length.
+ * - across: three columns sharing their rows, filled across; rows is how
+ *   many rows that takes.
+ */
+export type StartHereLayout = { kind: "lead" | "columns" | "across"; rows: number };
+
+/**
+ * About how many of the list's rows (a title each, 63px) the lead is tall
+ * with the site's real picks: its 32px title, its whole summary, and its
+ * date and reading time come to 253px. Measured from 1180 to 1920px, where
+ * the column is a fixed 1120px.
+ */
+export const START_LEAD_ROWS = 4;
+
+/**
+ * The lead and list whenever its columns end within half a row of each
+ * other; otherwise whichever of two or three columns ends closer, two on a
+ * tie. Gaps are in list rows: a list taller than the lead ends that much
+ * lower; beside a taller lead the list's rows share out the difference
+ * (the grid stretches them), so only a share of it is left at the foot.
+ * Two columns leave a row when the count is odd, three when it isn't a
+ * multiple of three. So with the real lead: 3 picks go across, 4 and 5
+ * take the lead, 6 and 7 two columns.
+ */
+export function startHereLayout(n: number, leadRows = START_LEAD_ROWS): StartHereLayout {
+  const list = n - 1;
+  if (n >= 3) {
+    const leadGap = list >= leadRows ? list - leadRows : (leadRows - list) / list;
+    if (leadGap <= 0.5) return { kind: "lead", rows: list };
+  }
+  if (n % 2 === 1 && n % 3 === 0) return { kind: "across", rows: n / 3 };
+  return { kind: "columns", rows: Math.ceil(n / 2) };
+}
+
+/**
  * Up to n posts to read next: those sharing the most tags with post, newest
  * first among equals, then the newest of the rest. Leaves out post itself and
  * anything in exclude (its series, which has its own box). posts is the
@@ -67,6 +128,30 @@ export function tagsByCount(tags: Tag[]): Tag[] {
   return [...tags].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 }
 
+/**
+ * The newest post a reader can see, for the wide homepage's Latest panel:
+ * the first of posts (newest first) that's published and dated no later
+ * than now. An admin's list also holds drafts and scheduled posts, which
+ * are skipped.
+ */
+export function latestPost<P extends { published_at: string | null; status?: string }>(
+  posts: P[],
+  now = new Date(),
+): P | undefined {
+  return posts.find(
+    (p) => p.status !== "draft" && p.published_at !== null && new Date(p.published_at).getTime() <= now.getTime(),
+  );
+}
+
+/**
+ * The wide homepage's Topics: the tags with posts, most used first, at most
+ * n of them; more says whether any were left out.
+ */
+export function topTopics(tags: Tag[], n = 8): { shown: Tag[]; more: boolean } {
+  const live = tagsByCount(tags).filter((t) => t.count > 0);
+  return { shown: live.slice(0, n), more: live.length > n };
+}
+
 /** A slug's label from the tag list, or the slug itself if it isn't on it. */
 export function tagLabel(tags: Pick<Tag, "slug" | "label">[], slug: string): string {
   return tags.find((t) => t.slug === slug)?.label || slug;
@@ -74,7 +159,7 @@ export function tagLabel(tags: Pick<Tag, "slug" | "label">[], slug: string): str
 
 /**
  * A post's contents come in two places, with two costs. From 1180px they're
- * a rail in the empty margin right of the sheet, which costs the reader
+ * a rail in the empty margin right of the text, which costs the reader
  * nothing, so any post with a few sections to skim gets one. Below that
  * they're a box at the top of the article, which pushes the article down,
  * so only a long post with enough sections earns it.
@@ -90,7 +175,7 @@ export function showContents(post: Contents): boolean {
   return (post.words ?? 0) >= CONTENTS_MIN_WORDS && (post.headings?.length ?? 0) >= CONTENTS_MIN_HEADINGS;
 }
 
-/** The rail beside the sheet, from 1180px. Every post with a box has a rail. */
+/** The rail beside the text, from 1180px. Every post with a box has a rail. */
 export function showContentsRail(post: Contents): boolean {
   return showContents(post) || (post.headings?.length ?? 0) >= CONTENTS_RAIL_MIN_HEADINGS;
 }

@@ -136,28 +136,43 @@ func TestRealTitlesFitWhole(t *testing.T) {
 	}
 }
 
-// The paper: mat in the corners, sheet inside, the accent's corner marks
-// on the sheet's corners, and nothing else on the mat.
+// The paper: one colour to the card's edges and corners, and the two rules
+// across its top and foot, ruleWeight thick, in the hairline; not down the
+// sides.
 func TestPaper(t *testing.T) {
 	img := image.NewRGBA(image.Rect(0, 0, Width, Height))
 	drawPaper(img)
 	at := func(x, y int) color.RGBA { return img.RGBAAt(x, y) }
-	if got := at(Width/2, Height/2); got != sheet {
-		t.Errorf("middle = %v, want the sheet %v", got, sheet)
+	for _, p := range []image.Point{{Width / 2, Height / 2}, {0, 0}, {Width - 1, Height - 1}, {inset, Height / 2}, {Width - inset - 1, Height / 2}} {
+		if got := at(p.X, p.Y); got != paper {
+			t.Errorf("%v = %v, want the paper %v: no mat, no edges", p, got, paper)
+		}
 	}
-	if got := at(inset, Height/2); got != rule {
-		t.Errorf("left edge = %v, want the rule %v", got, rule)
-	}
-	for _, c := range []image.Point{{inset, inset}, {Width - inset - 1, Height - inset - 1}} {
-		if got := at(c.X, c.Y); got != accent {
-			t.Errorf("corner %v = %v, want the accent", c, got)
+	for _, r := range ruleRows {
+		for _, x := range []int{inset, Width / 2, Width - inset - 1} {
+			thick := 0
+			for y := r.Min.Y - 3; y < r.Max.Y+3; y++ {
+				if at(x, y) == hairline {
+					thick++
+				}
+			}
+			if thick != ruleWeight {
+				t.Errorf("rule %v at x %d: %dpx of the hairline, want %d", r, x, thick, ruleWeight)
+			}
+		}
+		// The rule stops at its ends: paper beyond them.
+		for _, x := range []int{inset - 1, Width - inset} {
+			if got := at(x, r.Min.Y); got != paper {
+				t.Errorf("past the rule's end at x %d = %v, want the paper", x, got)
+			}
 		}
 	}
 }
 
-// The mat is one colour: every pixel outside the sheet, bar the corner
-// marks' arms, is --bg, on a whole rendered card.
-func TestPlainMat(t *testing.T) {
+// One paper, no marks: on a whole rendered card, every pixel outside the
+// text's box is the paper or a rule's hairline. The accent appears only in
+// the favicon's tile, inside that box.
+func TestNoMarks(t *testing.T) {
 	b, err := Render(Card{Title: "Hello, world", Footer: "Oct 6, 2026 · 4 min read"})
 	if err != nil {
 		t.Fatal(err)
@@ -166,23 +181,27 @@ func TestPlainMat(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sheetRect := image.Rect(inset, inset, Width-inset, Height-inset)
-	nearMark := func(x, y int) bool {
-		for _, c := range []image.Point{sheetRect.Min, {sheetRect.Max.X - 1, sheetRect.Min.Y}, {sheetRect.Min.X, sheetRect.Max.Y - 1}, sheetRect.Max.Sub(image.Pt(1, 1))} {
-			if abs(x-c.X) <= markArm && abs(y-c.Y) <= markArm {
-				return true
-			}
-		}
-		return false
-	}
-	want := color.RGBAModel.Convert(mat)
+	// The mark, the title and the footer, with room for glyphs that
+	// overhang their advance.
+	content := image.Rect(margin-8, margin-8, Width-margin+8, Height-margin+24)
+	onRule := func(p image.Point) bool { return p.In(ruleRows[0]) || p.In(ruleRows[1]) }
+	paperC, hairC, accentC := color.RGBAModel.Convert(paper), color.RGBAModel.Convert(hairline), color.RGBAModel.Convert(accent)
 	for y := 0; y < Height; y++ {
 		for x := 0; x < Width; x++ {
-			if image.Pt(x, y).In(sheetRect) || nearMark(x, y) {
+			p := image.Pt(x, y)
+			got := color.RGBAModel.Convert(img.At(x, y))
+			if !p.In(content) && got == accentC {
+				t.Fatalf("(%d,%d) is the accent: a mark outside the text", x, y)
+			}
+			if p.In(content) {
 				continue
 			}
-			if got := color.RGBAModel.Convert(img.At(x, y)); got != want {
-				t.Fatalf("mat at (%d,%d) = %v, want %v", x, y, got, want)
+			want := paperC
+			if onRule(p) {
+				want = hairC
+			}
+			if got != want {
+				t.Fatalf("(%d,%d) = %v, want %v", x, y, got, want)
 			}
 		}
 	}

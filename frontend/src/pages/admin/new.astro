@@ -14,6 +14,6 @@ if (Astro.request.method === "POST") {
 const curation = await editorCuration();
 ---
 
-<Base title="New post" bare workspace>
+<Base title="New post" bare>
   <Editor values={values} isNew error={error} curation={curation} />
 </Base>

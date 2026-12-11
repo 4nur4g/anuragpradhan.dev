@@ -3,11 +3,11 @@
 // description and domain printed underneath, so the card carries only what
 // reads at that size and isn't already in that text: the site's mark, the
 // title set large, and for posts a footer with the date and reading time.
-// It's drawn like the site's light theme: a sheet on a plain mat, edged
-// with a hairline and oxblood corner marks. The large title and footer keep
-// it from reading as an empty white card, and the mat's border sets it off a
-// white chat background. Pure Go, so the publisher needs no browser or
-// native library.
+// It's drawn like the site's light theme: one paper, ruled in the hairline
+// across its top and foot like the site's header and footer, and nothing
+// else round the text. The large title and footer keep it from reading as
+// an empty white card, and the rules frame it on a white chat background.
+// Pure Go, so the publisher needs no browser or native library.
 package og
 
 import (
@@ -17,7 +17,6 @@ import (
 	"image/color"
 	"image/draw"
 	"image/png"
-	"math"
 	"strings"
 	"unicode/utf8"
 
@@ -59,36 +58,27 @@ const (
 	footerSize = 36
 	footerGap  = 84 // footer baseline to the title's last baseline
 
-	// The sheet sits this far in from every edge, leaving a band of plain
-	// mat.
+	// The rules run this far in from the card's top and foot, and end this
+	// far in from its sides.
 	inset = 36
-	// Corner marks: the site's 1px hairline and 8px arm (global.css), at
-	// twice the size, since chat apps show the card at about half. Not
-	// thinner: shrunk to 400px wide, a 1px arm fades to a pale pink, while
-	// 2px still lands as a near-full accent line.
-	markArm    = 16
-	markWeight = 2
+	// The rules' weight: the site's 1px rule at twice the size, since chat
+	// apps show the card at about half, where 2px of the hairline comes out
+	// at 1.44:1 on the paper, about the site's own rule (1.41:1). Shrunk
+	// to 400px wide it's still 1.27:1, where 1px faded to 1.09:1; 3px read
+	// heavier than the site's rule at half size (1.53:1).
+	ruleWeight = 2
 )
 
 // The site's light-theme tokens (global.css, :root).
 var (
-	mat      = rgb(0xf4, 0xf2, 0xec) // --bg
-	sheet    = rgb(0xff, 0xfe, 0xfb) // --bg-elevated
-	heading  = rgb(0x11, 0x11, 0x11) // --fg-heading: 18.7:1 on the sheet
-	muted    = rgb(0x5f, 0x5c, 0x56) // --fg-muted, the footer: 6.6:1 on the sheet
+	paper    = rgb(0xff, 0xfe, 0xfb) // --bg
+	heading  = rgb(0x11, 0x11, 0x11) // --fg-heading: 18.7:1 on the paper
+	muted    = rgb(0x5f, 0x5c, 0x56) // --fg-muted, the footer: 6.6:1 on the paper
 	hairline = rgb(0xd6, 0xd1, 0xc4) // --hairline
-	accent   = rgb(0x9f, 0x12, 0x39) // --accent and --corner; the sheet on it is 8.0:1
-
-	rule = mix(hairline, sheet, 0.85) // --rule: the hairline at 85%
+	accent   = rgb(0x9f, 0x12, 0x39) // --accent: the paper on it is 8.0:1
 )
 
 func rgb(r, g, b uint8) color.RGBA { return color.RGBA{r, g, b, 0xff} }
-
-// mix is CSS's color-mix(in srgb, a p, b).
-func mix(a, b color.RGBA, p float64) color.RGBA {
-	m := func(x, y uint8) uint8 { return uint8(math.Round(p*float64(x) + (1-p)*float64(y))) }
-	return rgb(m(a.R, b.R), m(a.G, b.G), m(a.B, b.B))
-}
 
 // titleTracking tightens titles a little, as the site's headings are
 // (-0.01em); the display cut is already spaced for these sizes.
@@ -187,28 +177,20 @@ func fitTitle(s string) (face, []string, error) {
 	return f, lines, nil
 }
 
-// drawPaper draws the ground: the plain mat, and on it the sheet with its
-// hairline edge and a corner mark at each corner.
+// ruleRows are the card's two rules: across its top and its foot, inset
+// from every edge, in the hairline (the site's --rule is the hairline at
+// 85%; at full strength it holds up better shrunk, as in print).
+var ruleRows = [2]image.Rectangle{
+	image.Rect(inset, inset, Width-inset, inset+ruleWeight),
+	image.Rect(inset, Height-inset-ruleWeight, Width-inset, Height-inset),
+}
+
+// drawPaper draws the ground: one paper and its two rules. Nothing else is
+// drawn on it: no marks, no edges down the sides, no mat.
 func drawPaper(dst *image.RGBA) {
-	fill(dst, dst.Bounds(), mat)
-	r := image.Rect(inset, inset, Width-inset, Height-inset)
-	fill(dst, r, rule)
-	fill(dst, r.Inset(1), sheet)
-	// A cross on each corner of the edge, markWeight thick and centred on
-	// the edge's line (an even weight's extra pixel falls inside the
-	// sheet), reaching markArm beyond that line each way.
-	in := func(c, toward int) (lo, hi int) {
-		lo = c - (markWeight-1)/2
-		if markWeight%2 == 0 && toward < c {
-			lo--
-		}
-		return lo, lo + markWeight
-	}
-	for _, c := range []image.Point{r.Min, {r.Max.X - 1, r.Min.Y}, {r.Min.X, r.Max.Y - 1}, r.Max.Sub(image.Pt(1, 1))} {
-		x0, x1 := in(c.X, Width/2)
-		y0, y1 := in(c.Y, Height/2)
-		fill(dst, image.Rect(c.X-markArm, y0, c.X+markArm+1, y1), accent)
-		fill(dst, image.Rect(x0, c.Y-markArm, x1, c.Y+markArm+1), accent)
+	fill(dst, dst.Bounds(), paper)
+	for _, r := range ruleRows {
+		fill(dst, r, hairline)
 	}
 }
 
@@ -216,7 +198,7 @@ func fill(dst draw.Image, r image.Rectangle, c color.Color) {
 	draw.Draw(dst, r, image.NewUniform(c), image.Point{}, draw.Src)
 }
 
-// drawMark draws the favicon: "a." in semibold mono, sheet-coloured on an
+// drawMark draws the favicon: "a." in semibold mono, paper-coloured on an
 // oxblood tile, its top left corner at x, y.
 func drawMark(dst draw.Image, x, y int) error {
 	f, err := newFace(geistMonoTTF, markSize*17/32, 0) // the favicon's 17px on 32
@@ -225,7 +207,7 @@ func drawMark(dst draw.Image, x, y int) error {
 	}
 	fill(dst, image.Rect(x, y, x+markSize, y+markSize), accent)
 	w := measure(f, "a.")
-	drawText(dst, f, "a.", x+(markSize-w)/2, y+markSize*22/32, sheet)
+	drawText(dst, f, "a.", x+(markSize-w)/2, y+markSize*22/32, paper)
 	return nil
 }
 

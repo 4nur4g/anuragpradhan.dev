@@ -702,7 +702,11 @@ Readers meet them on the homepage (Start here, then the series, then every post 
 "Browse by tag"), on `/series`, `/series/<slug>`, `/tags` and `/tags/<slug>`, and on a post page
 (the series line above the title, the series box and related posts at the end, tags as links).
 Every section hides itself when it has nothing, so with nothing curated the homepage is the
-intro and the list. Related posts are worked out by the site (`frontend/src/lib/reader.ts`):
+intro and the list. From 1180px the homepage alone is wider, in full-width rows: the intro
+beside a Latest panel (the newest post and the most used topics, `latestPost` and `topTopics`
+in `reader.ts`), Start here as a lead and a list or in columns (`startHereLayout`, by how many
+picks there are), the series three across, and the months in two
+columns (`splitMonths`); every other page keeps the 640px reading column. Related posts are worked out by the site (`frontend/src/lib/reader.ts`):
 the three sharing the most tags, newest first among equals, leaving out the post's own series.
 The feed carries each post's full HTML (`content:encoded`, with absolute links) and tag labels.
 See `frontend/design/DESIGN.md`.

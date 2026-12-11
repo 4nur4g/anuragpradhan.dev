@@ -56,7 +56,7 @@
   justify-content: center;
   gap: 6px;
   border: 1px solid var(--rule);
-  background: var(--bg-elevated);
+  background: var(--bg);
   color: var(--fg);
   font-family: var(--font-mono);
   font-size: 12px;
@@ -128,8 +128,9 @@
   font-weight: 400;
   line-height: 20px;
   color: var(--fg);
-  background-color: var(--bg-elevated);
-  border: 1px solid var(--hairline);
+  background-color: var(--bg);
+  /* --control, not a hairline: a field is found by its border (3:1). */
+  border: 1px solid var(--control);
   border-radius: 0;
   transition: border-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
 }
@@ -150,7 +151,7 @@
   text-overflow: ellipsis;
   cursor: pointer;
 }
-:is(.field, .picker, .rf) :where(select) :is(option, optgroup) { color: var(--fg); background-color: var(--bg-elevated); }
+:is(.field, .picker, .rf) :where(select) :is(option, optgroup) { color: var(--fg); background-color: var(--bg); }
 :is(.field, .picker, .rf) :where(select) option:disabled { color: var(--fg-faint); }
 /* A transparent outline stays for forced-colours mode, where box-shadow
    isn't drawn. */
@@ -199,7 +200,7 @@
 .panel {
   margin: 0;
   border: 1px solid var(--hairline);
-  background: var(--bg-elevated);
+  background: var(--bg);
   color: var(--fg);
   padding: 20px;
   box-sizing: border-box;
@@ -240,7 +241,7 @@
   align-items: baseline;
   gap: 16px;
   padding: 9px 14px;
-  background: var(--bg-elevated);
+  background: var(--bg);
   border: 1px solid var(--hairline);
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.08);
   font-family: var(--font-mono);
@@ -300,15 +301,6 @@
    reading column, with a quiet bar above and the rest in panels. */
 .editor { min-height: 100vh; }
 
-/* ------------------------------------------------------------ workspaces */
-/* The editors are full-width workspaces (Base's `workspace` prop puts the
-   class on <body>): paper edge to edge, so none of the reading column's
-   furniture (the mat, the column's edges, their corner marks) shows
-   behind panes that are wider than the column. */
-html:has(> body.workspace) { background: var(--bg-elevated); }
-body.workspace { background: var(--bg-elevated); }
-body.workspace::before { display: none; }
-
 /* The editor's header, built as the site's: sticky, a rule edge to edge,
    the controls in the column; on paper, nearly opaque, so the writing
    scrolls away faintly under it. */
@@ -316,7 +308,7 @@ body.workspace::before { display: none; }
   position: sticky;
   top: 0;
   z-index: 5;
-  background: color-mix(in srgb, var(--bg-elevated) 88%, transparent);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
   -webkit-backdrop-filter: blur(6px);
           backdrop-filter: blur(6px);
   border-bottom: 1px solid var(--rule);
@@ -436,8 +428,7 @@ body.workspace::before { display: none; }
   margin: 0 0 32px;
   color: var(--fg-heading);
 }
-/* Writing and preview side by side, divided by one rule down the middle,
-   which meets the bar's with a mark. */
+/* Writing and preview side by side, divided by one rule down the middle. */
 @media (min-width: 1101px) {
   .editor.previewing .editor-bar .wrap { max-width: none; }
   .editor.previewing .editor-main { display: grid; grid-template-columns: 1fr 1fr; padding-top: 0; }
@@ -445,30 +436,8 @@ body.workspace::before { display: none; }
   .editor.previewing .editor-preview { width: 100%; max-width: var(--measure); padding: 48px 40px 0; margin: 0; }
   .editor.previewing .editor-page { justify-self: end; }
   .editor.previewing .editor-preview { justify-self: start; border-left: 1px solid var(--rule); padding-bottom: 40vh; }
-  /* Full height, so the rule runs down the page as the edges do. */
+  /* Full height, so the rule runs the page's whole height. */
   .editor.previewing .editor-main { min-height: calc(100vh - 57px); }
-  /* Its mark where it meets the bar's rule, drawn by the bar (which would
-     cover one drawn from below). The rule runs on both sides and the
-     divider only down from it, so the mark is a T pointing down: 8px along
-     the rule each way, 8px down the divider, 1px hairlines on the lines'
-     own pixels. Only when no message sits
-     between the two. */
-  .editor.previewing:not(:has(.editor-messages > :not([hidden]))) .editor-bar::after {
-    --arm: 8px;
-    --ink: linear-gradient(var(--corner), var(--corner));
-    content: "";
-    position: absolute;
-    bottom: calc(-1 * var(--arm) - 1px);
-    /* The divider is the preview's left border, at half the (even) width. */
-    left: calc(50% - var(--arm));
-    width: calc(2 * var(--arm) + 1px);
-    height: calc(2 * var(--arm) + 1px);
-    pointer-events: none;
-    background:
-      var(--ink) left var(--arm) top var(--arm) / 1px calc(var(--arm) + 1px),
-      var(--ink) left 0 top var(--arm) / 100% 1px;
-    background-repeat: no-repeat;
-  }
 }
 @media (max-width: 1100px) {
   .editor.previewing .editor-page { display: none; }
@@ -528,45 +497,12 @@ body.workspace::before { display: none; }
 .admin-table td { padding: 10px 8px 10px 0; border-top: 1px solid var(--rule); vertical-align: baseline; }
 .admin-table td:last-child { text-align: right; padding-right: 0; }
 .admin-table .mono { font-family: var(--font-mono); font-size: 12px; color: var(--fg-muted); white-space: nowrap; }
-/* Where the column's edges are drawn, each row's rule reaches out to meet
-   them, with the marks every such rule has (global.css). */
+/* From 721px each row's rule reaches out to the column's edges, as the
+   column's other rules do (global.css). */
 @media screen and (min-width: 721px) {
   .admin-table { width: calc(100% + 2 * var(--gutter)); margin-inline: calc(-1 * var(--gutter)); }
   .admin-table :is(th, td):first-child { padding-left: var(--gutter); }
   .admin-table :is(th, td):last-child { padding-right: var(--gutter); }
-  .admin-table td:first-child,
-  .admin-table td:last-child { position: relative; }
-  /* Drawn as global.css draws every mark: 1px arms on the lines' pixels. */
-  .admin-table td:first-child::before,
-  .admin-table td:last-child::after {
-    --arm: 8px;
-    --ink: linear-gradient(var(--corner), var(--corner));
-    content: "";
-    position: absolute;
-    z-index: 4;
-    top: calc(-1 * var(--arm) - 1px);
-    width: calc(2 * var(--arm) + 1px);
-    height: calc(2 * var(--arm) + 1px);
-    pointer-events: none;
-    transition: opacity var(--dur-exit) var(--ease-out);
-  }
-  /* A row's marks give way to a nearer rule's (lib/marks.ts). */
-  .admin-table tr.mark-yields td:first-child::before,
-  .admin-table tr.mark-yields td:last-child::after { opacity: 0; }
-  .admin-table td:first-child::before {
-    left: calc(-1 * var(--arm));
-    background:
-      var(--ink) left var(--arm) top 0 / 1px 100%,
-      var(--ink) left var(--arm) top var(--arm) / calc(var(--arm) + 1px) 1px;
-    background-repeat: no-repeat;
-  }
-  .admin-table td:last-child::after {
-    right: calc(-1 * var(--arm));
-    background:
-      var(--ink) right var(--arm) top 0 / 1px 100%,
-      var(--ink) right var(--arm) top var(--arm) / calc(var(--arm) + 1px) 1px;
-    background-repeat: no-repeat;
-  }
 }
 
 /* --------------------------------------------------------- resume editor */
@@ -588,7 +524,7 @@ body.workspace::before { display: none; }
     height: calc(100vh - 96px);
   }
 }
-.resume-preview { width: 100%; min-height: 70vh; border: 1px solid var(--rule); background: var(--bg-elevated); }
+.resume-preview { width: 100%; min-height: 70vh; border: 1px solid var(--rule); background: var(--bg); }
 @media (max-width: 1099px) { .resume-preview { display: none; } }
 
 .resume-json textarea { font-family: var(--font-mono); font-size: 13px; line-height: 1.5; }
@@ -607,7 +543,7 @@ body.workspace::before { display: none; }
   gap: 4px 16px;
   padding: 10px 0;
   margin-bottom: 8px;
-  background: var(--bg-elevated);
+  background: var(--bg);
   border-bottom: 1px solid var(--rule);
   font-family: var(--font-mono);
   font-size: 12px;
@@ -700,7 +636,7 @@ body.workspace::before { display: none; }
   top: 50%;
   transform: translateY(-50%);
   padding-left: 12px;
-  background: var(--bg-elevated);
+  background: var(--bg);
   opacity: 0;
   transition: opacity var(--dur-exit) var(--ease-out);
 }
@@ -900,7 +836,7 @@ body.workspace::before { display: none; }
   position: sticky;
   left: 0;
   z-index: 1;
-  background: var(--bg-elevated);
+  background: var(--bg);
   text-align: left;
   font-weight: 400;
   min-width: 170px;
