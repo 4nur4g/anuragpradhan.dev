@@ -65,13 +65,18 @@
   text-decoration: none;
 }
 .button:hover { border-color: var(--fg-faint); text-decoration: none; color: var(--fg); }
+/* Pressed: it gives a pixel, and its border darkens, for as long as it's
+   held. */
+.button, .move { transition: transform var(--dur-press) var(--ease-out), border-color var(--dur-press) var(--ease-out), opacity var(--dur-press) var(--ease-out); }
+.button:active:not(:disabled, [aria-busy="true"]),
+.move:active:not(:disabled) { transform: translateY(1px); border-color: var(--fg-muted); }
 .button.primary { background: var(--fg-heading); color: var(--bg); border-color: var(--fg-heading); }
 .button.primary:hover { opacity: 0.85; color: var(--bg); }
 .button:disabled { opacity: 0.5; cursor: not-allowed; }
 /* Working: says so in its label (publishing…), and pulses. */
 .button[aria-busy="true"] { opacity: 1; cursor: progress; animation: busy 1.2s ease-in-out infinite; }
 @keyframes busy { 50% { opacity: 0.6; } }
-@media (prefers-reduced-motion: reduce) { .button[aria-busy="true"] { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .button[aria-busy="true"] { animation: none; } } /* and global.css's switch */
 
 .hint { font-size: 12px; color: var(--fg-faint); }
 .hint .over { color: var(--warn); }
@@ -93,25 +98,77 @@
 .status-tag[data-status="diagrams-failed"] { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
 .status-tag[data-status="scheduled"] { color: var(--link); border-color: color-mix(in srgb, var(--link) 40%, transparent); }
 
+/* -------------------------------------------------------------- controls */
+/* Every text box, text area and select in admin is drawn once, here: the
+   fields (components/admin/Field.astro), the post pickers and the resume
+   form. Same face, size and box; single-line controls are all
+   --control-h tall, and a button beside one in a row is too.
+   Focus is a darker border and a soft ring, not the accent outline, which
+   read as an error. Red is kept for a real error, shown once the browser
+   has judged the value (:user-invalid: after it's been edited or a submit
+   failed), never on focus. */
+:root {
+  --control-h: 36px;
+  /* The select's chevron, in --fg-faint (an SVG can't read a variable). */
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236b6760' stroke-width='1.25'/%3E%3C/svg%3E");
+  --focus-ring: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.dark {
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238b8990' stroke-width='1.25'/%3E%3C/svg%3E");
+  --focus-ring: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+:is(.field, .picker, .rf) :where(input:not([type="checkbox"], [type="radio"], [type="file"], [type="hidden"], [type="range"]), select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 7px 10px;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--fg);
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--hairline);
+  border-radius: 0;
+  transition: border-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
+}
+:is(.field, .picker, .rf) :where(input:not([type="checkbox"], [type="radio"], [type="file"], [type="hidden"], [type="range"]), select:not([size]), select[size="1"]) {
+  height: var(--control-h);
+}
+:is(.field, .picker, .rf) :where(textarea) { resize: vertical; }
+/* A dropdown: the native arrow, which sat on the box's edge, replaced by a
+   drawn chevron with room kept for it. A list box (size > 1) keeps its own. */
+:is(.field, .picker, .rf) :where(select:not([size]), select[size="1"]) {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 32px;
+  background-image: var(--chevron);
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 10px 6px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+:is(.field, .picker, .rf) :where(select) :is(option, optgroup) { color: var(--fg); background-color: var(--bg-elevated); }
+:is(.field, .picker, .rf) :where(select) option:disabled { color: var(--fg-faint); }
+/* A transparent outline stays for forced-colours mode, where box-shadow
+   isn't drawn. */
+:is(.field, .picker, .rf) :where(input, select, textarea):focus {
+  outline: 1px solid transparent;
+  outline-offset: 0;
+  border-color: var(--fg-muted);
+  box-shadow: 0 0 0 1px var(--fg-muted), 0 0 0 4px var(--focus-ring);
+}
+:is(.field, .picker, .rf) :where(input, select, textarea):user-invalid { border-color: var(--danger); }
+:is(.field, .picker, .rf) :where(input, select, textarea):user-invalid:focus {
+  box-shadow: 0 0 0 1px var(--danger), 0 0 0 4px color-mix(in srgb, var(--danger) 18%, transparent);
+}
+
 /* ----------------------------------------------------------------- field */
 /* components/admin/Field.astro */
 .field { display: grid; gap: 6px; }
-.field input,
-.field select,
-.field textarea {
-  font: inherit;
-  font-size: 15px;
-  color: var(--fg);
-  background: var(--bg-elevated);
-  border: 1px solid var(--hairline);
-  padding: 8px 10px;
-  border-radius: 0;
-  width: 100%;
-  box-sizing: border-box;
-  resize: vertical;
-}
-.field :is(input, select, textarea):focus { outline: 2px solid var(--link); outline-offset: -1px; }
-.field input:read-only { color: var(--fg-muted); background: var(--surface); }
+.field input:read-only { color: var(--fg-muted); background-color: var(--surface); }
 
 /* ---------------------------------------------------------------- notice */
 /* components/admin/Notice.astro; also made by the editor's script. */
@@ -128,6 +185,9 @@
   gap: 8px 16px;
 }
 .notice > :first-child { margin-right: auto; }
+/* Enters as a toast does, when the page arrives with it or a script shows
+   it (display none to shown restarts the animation). */
+.notice { animation: toast-in var(--dur-2) var(--ease-out); }
 .notice[data-kind="error"] { color: var(--danger); background: none; border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
 .notice[data-kind="ok"] { color: var(--ok); background: none; border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
 .notice .button { color: var(--fg); }
@@ -187,7 +247,7 @@
   font-size: 12px;
   line-height: 1.5;
   color: var(--fg-muted);
-  animation: toast-in 0.2s ease-out;
+  animation: toast-in var(--dur-2) var(--ease-out);
 }
 .toast p { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; }
 .toast strong { font-weight: 400; color: var(--fg); }
@@ -200,9 +260,10 @@
 /* 24px to hit, though it shows as one character (WCAG 2.5.8). */
 .toast button.quiet { color: var(--fg-faint); min-width: 24px; min-height: 24px; margin: -6px -8px -6px -4px; }
 .toast button.quiet:hover { color: var(--fg); }
-.toast.leaving { opacity: 0; transform: translateY(6px); transition: opacity 0.2s, transform 0.2s; }
-@keyframes toast-in { from { opacity: 0; transform: translateY(6px); } }
-@media (prefers-reduced-motion: reduce) { .toast { animation: none; } .toast.leaving { transition: none; } }
+/* In: fades up 4px in 220ms. Out: back down, quicker (150ms; lib/toast.ts
+   removes it after the same --dur-exit). */
+.toast.leaving { opacity: 0; transform: translateY(4px); transition: opacity var(--dur-exit) var(--ease-in), transform var(--dur-exit) var(--ease-in); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(4px); } }
 
 /* ------------------------------------------------------------- admin bar */
 .admin-bar {
@@ -239,26 +300,32 @@
    reading column, with a quiet bar above and the rest in panels. */
 .editor { min-height: 100vh; }
 
-/* The editor's header, built as the site's: sticky on the page's own
-   background, a rule edge to edge, the controls in the column, and the
-   column's edges (body::before) running through it to their marks
-   (global.css). */
-/* Like the site header: the sheet over the column, the mat either side. */
+/* ------------------------------------------------------------ workspaces */
+/* The editors are full-width workspaces (Base's `workspace` prop puts the
+   class on <body>): paper edge to edge, so none of the reading column's
+   furniture (the mat, the column's edges, their corner marks) shows
+   behind panes that are wider than the column. */
+html:has(> body.workspace) { background: var(--bg-elevated); }
+body.workspace { background: var(--bg-elevated); }
+body.workspace::before { display: none; }
+
+/* The editor's header, built as the site's: sticky, a rule edge to edge,
+   the controls in the column; on paper, nearly opaque, so the writing
+   scrolls away faintly under it. */
 .editor-bar {
   position: sticky;
   top: 0;
   z-index: 5;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  background: color-mix(in srgb, var(--bg-elevated) 88%, transparent);
   -webkit-backdrop-filter: blur(6px);
           backdrop-filter: blur(6px);
   border-bottom: 1px solid var(--rule);
   font-family: var(--font-mono);
   font-size: 12px;
   color: var(--fg-faint);
-  transition: opacity 0.3s;
+  transition: opacity var(--dur-move) var(--ease-out);
 }
 .editor-bar .wrap {
-  background: var(--bg-elevated);
   display: flex;
   align-items: center;
   gap: 16px;
@@ -291,7 +358,7 @@
 }
 .editor-messages:has(> :not([hidden])) { padding-top: 16px; }
 
-/* The column inside the site's rails (body::before), as on a post page. */
+/* The writing in the reading column's width, as on a post page. */
 .editor-main { padding-top: 48px; }
 .editor-page,
 .editor-preview { max-width: var(--measure); margin: 0 auto; padding: 0 var(--gutter); box-sizing: border-box; }
@@ -369,11 +436,9 @@
   margin: 0 0 32px;
   color: var(--fg-heading);
 }
-/* Two columns don't fit the one set of rails: they give way to one rule
-   down the middle, which meets the bar's as the edges do, with a mark. */
+/* Writing and preview side by side, divided by one rule down the middle,
+   which meets the bar's with a mark. */
 @media (min-width: 1101px) {
-  body:has(.editor.previewing)::before,
-  .editor.previewing .editor-bar::after { display: none; }
   .editor.previewing .editor-bar .wrap { max-width: none; }
   .editor.previewing .editor-main { display: grid; grid-template-columns: 1fr 1fr; padding-top: 0; }
   .editor.previewing .editor-page,
@@ -382,16 +447,26 @@
   .editor.previewing .editor-preview { justify-self: start; border-left: 1px solid var(--rule); padding-bottom: 40vh; }
   /* Full height, so the rule runs down the page as the edges do. */
   .editor.previewing .editor-main { min-height: calc(100vh - 57px); }
-  /* Its mark where it meets the bar's rule, drawn by the bar as the
-     edges' are (the bar would cover one drawn from below). Only when no
-     message sits between the two. */
+  /* Its mark where it meets the bar's rule, drawn by the bar (which would
+     cover one drawn from below). The rule runs on both sides and the
+     divider only down from it, so the mark is a T pointing down: 8px along
+     the rule each way, 8px down the divider, 1px hairlines on the lines'
+     own pixels. Only when no message sits
+     between the two. */
   .editor.previewing:not(:has(.editor-messages > :not([hidden]))) .editor-bar::after {
-    display: block;
+    --arm: 8px;
+    --ink: linear-gradient(var(--corner), var(--corner));
+    content: "";
+    position: absolute;
+    bottom: calc(-1 * var(--arm) - 1px);
+    /* The divider is the preview's left border, at half the (even) width. */
+    left: calc(50% - var(--arm));
     width: calc(2 * var(--arm) + 1px);
-    margin-left: 0.5px;
+    height: calc(2 * var(--arm) + 1px);
+    pointer-events: none;
     background:
-      var(--ink) center / var(--weight) 100%,
-      var(--ink) center / 100% var(--weight);
+      var(--ink) left var(--arm) top var(--arm) / 1px calc(var(--arm) + 1px),
+      var(--ink) left 0 top var(--arm) / 100% 1px;
     background-repeat: no-repeat;
   }
 }
@@ -461,36 +536,41 @@
   .admin-table :is(th, td):last-child { padding-right: var(--gutter); }
   .admin-table td:first-child,
   .admin-table td:last-child { position: relative; }
+  /* Drawn as global.css draws every mark: 1px arms on the lines' pixels. */
   .admin-table td:first-child::before,
   .admin-table td:last-child::after {
-    --arm: 5px;
-    --weight: 1.5px;
+    --arm: 8px;
     --ink: linear-gradient(var(--corner), var(--corner));
     content: "";
     position: absolute;
+    z-index: 4;
     top: calc(-1 * var(--arm) - 1px);
-    width: var(--arm);
+    width: calc(2 * var(--arm) + 1px);
     height: calc(2 * var(--arm) + 1px);
     pointer-events: none;
-    background-repeat: no-repeat;
+    transition: opacity var(--dur-exit) var(--ease-out);
   }
+  /* A row's marks give way to a nearer rule's (lib/marks.ts). */
+  .admin-table tr.mark-yields td:first-child::before,
+  .admin-table tr.mark-yields td:last-child::after { opacity: 0; }
   .admin-table td:first-child::before {
-    left: 0;
-    background: var(--ink) left top / var(--weight) 100%, var(--ink) left center / 100% var(--weight);
+    left: calc(-1 * var(--arm));
+    background:
+      var(--ink) left var(--arm) top 0 / 1px 100%,
+      var(--ink) left var(--arm) top var(--arm) / calc(var(--arm) + 1px) 1px;
     background-repeat: no-repeat;
   }
   .admin-table td:last-child::after {
-    right: 0;
-    background: var(--ink) right top / var(--weight) 100%, var(--ink) right center / 100% var(--weight);
+    right: calc(-1 * var(--arm));
+    background:
+      var(--ink) right var(--arm) top 0 / 1px 100%,
+      var(--ink) right var(--arm) top var(--arm) / calc(var(--arm) + 1px) 1px;
     background-repeat: no-repeat;
   }
 }
 
 /* --------------------------------------------------------- resume editor */
 /* pages/admin/resume: the form beside a live preview of the draft. */
-/* Wider than the reading column, so the site's column rails would cut
-   through it. */
-body:has(.resume-editor)::before { display: none; }
 .resume-editor .editor-bar .wrap { max-width: 1400px; }
 .resume-editor-main {
   display: grid;
@@ -567,20 +647,7 @@ body:has(.resume-editor)::before { display: none; }
   color: var(--fg-faint);
 }
 .rf-optional { text-transform: none; letter-spacing: 0; opacity: 0.7; }
-.rf :is(input[type="text"], textarea, select) {
-  font: inherit;
-  font-size: 15px;
-  color: var(--fg);
-  background: var(--bg-elevated);
-  border: 1px solid var(--hairline);
-  border-radius: 0;
-  padding: 7px 10px;
-  width: 100%;
-  box-sizing: border-box;
-  min-width: 0;
-}
 .rf textarea { resize: none; overflow: hidden; line-height: 1.55; display: block; }
-.rf :is(input, textarea, select):focus { outline: 2px solid var(--link); outline-offset: -1px; }
 .rf ::placeholder { color: var(--fg-faint); opacity: 0.7; }
 .rf [aria-invalid="true"] { border-color: var(--danger); }
 .rf-error { font-size: 12px; color: var(--danger); }
@@ -595,7 +662,7 @@ body:has(.resume-editor)::before { display: none; }
 .rf-list { border-top: 1px solid var(--rule); }
 .rf-item { border-bottom: 1px solid var(--rule); }
 .rf-item-head { display: flex; align-items: center; gap: 8px; min-height: 44px; }
-.rf-handle { width: 14px; flex: none; color: var(--fg-faint); cursor: grab; user-select: none; text-align: center; opacity: 0; transition: opacity 0.15s; }
+.rf-handle { width: 14px; flex: none; color: var(--fg-faint); cursor: grab; user-select: none; text-align: center; opacity: 0; transition: opacity var(--dur-exit) var(--ease-out); }
 .rf-item:hover > .rf-item-head > .rf-handle,
 .rf-item:focus-within > .rf-item-head > .rf-handle { opacity: 1; }
 @media (hover: none) { .rf-handle { opacity: 1; } }
@@ -614,7 +681,7 @@ body:has(.resume-editor)::before { display: none; }
   text-align: left;
   cursor: pointer;
 }
-.rf-chevron { flex: none; width: 10px; color: var(--fg-faint); transition: transform 0.15s; }
+.rf-chevron { flex: none; width: 10px; color: var(--fg-faint); transition: transform var(--dur-exit) var(--ease-out); }
 .rf-item.open > .rf-item-head .rf-chevron { transform: rotate(90deg); }
 .rf-title { font-size: 15px; font-weight: 600; color: var(--fg-heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rf-toggle .status-tag { margin: 0; flex: none; }
@@ -635,7 +702,7 @@ body:has(.resume-editor)::before { display: none; }
   padding-left: 12px;
   background: var(--bg-elevated);
   opacity: 0;
-  transition: opacity 0.15s;
+  transition: opacity var(--dur-exit) var(--ease-out);
 }
 .rf-list[data-style="cards"] > .rf-item:hover > .rf-item-head > .rf-actions,
 .rf-list[data-style="cards"] > .rf-item > .rf-item-head:focus-within > .rf-actions { opacity: 1; }
@@ -685,7 +752,7 @@ body:has(.resume-editor)::before { display: none; }
 .rf-layout-part { display: grid; gap: 6px; }
 .rf-chip { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 10px; border: 1px solid var(--rule); min-height: 36px; }
 .rf-chip-name { flex: 1; min-width: 0; }
-.rf .rf-chip select { width: auto; font-size: 13px; padding: 3px 6px; color: var(--fg-muted); }
+.rf .rf-chip select { width: auto; height: 28px; font-size: 13px; padding: 3px 26px 3px 8px; background-position: right 8px center; color: var(--fg-muted); }
 
 .resume-versions { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-family: var(--font-mono); font-size: 12px; }
 .resume-versions li { display: flex; justify-content: space-between; gap: 16px; }
@@ -752,20 +819,9 @@ body:has(.resume-editor)::before { display: none; }
 
 /* Choosing a post to add (components/admin/PostPicker.astro). */
 .picker { display: grid; gap: 6px; margin-top: 24px; justify-items: start; }
-.picker select,
-.picker-filter {
-  width: 100%;
-  box-sizing: border-box;
-  font: inherit;
-  font-size: 14px;
-  color: var(--fg);
-  background: var(--bg-elevated);
-  border: 1px solid var(--hairline);
-  border-radius: 0;
-  padding: 6px 8px;
-}
-.picker-filter { font-size: 15px; padding: 8px 10px; }
-.picker :is(select, input):focus { outline: 2px solid var(--link); outline-offset: -1px; }
+/* The list box: rows, not one line. */
+.picker select[size] { padding: 4px; font-size: 14px; }
+.picker .button { min-height: var(--control-h); }
 .picker optgroup { font-family: var(--font-mono); font-size: 11px; font-weight: 400; color: var(--fg-faint); }
 .picker option { font-family: var(--font-sans); font-size: 14px; color: var(--fg); padding: 3px 4px; }
 .picker option:disabled { color: var(--fg-faint); }
@@ -788,15 +844,32 @@ body:has(.resume-editor)::before { display: none; }
   list-style: none;
 }
 .tag-list summary::-webkit-details-marker { display: none; }
-.tag-list summary::before { content: "›"; width: 10px; color: var(--fg-faint); transition: transform 0.15s; }
+.tag-list summary::before { content: "›"; width: 10px; color: var(--fg-faint); transition: transform var(--dur-exit) var(--ease-out); }
 .tag-list details[open] > summary::before { transform: rotate(90deg); }
 .tag-name { font-size: 15px; font-weight: 500; color: var(--fg-heading); }
 .tag-slug { font-family: var(--font-mono); font-size: 12px; color: var(--fg-faint); }
 .tag-count { margin-left: auto; font-family: var(--font-mono); font-size: 12px; color: var(--fg-muted); white-space: nowrap; }
 .tag-count[data-warn="true"] { color: var(--warn); }
 .tag-list details > :not(summary) { margin: 0 0 16px 22px; }
+/* A tag opens and closes by its height, where the browser can (global.css
+   turns on interpolate-size). */
+@supports (interpolate-size: allow-keywords) {
+  .tag-list details::details-content {
+    block-size: 0;
+    overflow-y: clip;
+    transition:
+      block-size var(--dur-exit) var(--ease-in),
+      content-visibility var(--dur-exit) allow-discrete;
+  }
+  .tag-list details[open]::details-content {
+    block-size: auto;
+    transition-duration: var(--dur-2);
+    transition-timing-function: var(--ease-out);
+  }
+}
 .tag-form, .tag-merge { display: grid; gap: 12px; }
 .tag-merge { grid-template-columns: 1fr auto; align-items: end; padding-top: 16px; border-top: 1px solid var(--rule); }
+.tag-merge .button { height: var(--control-h); }
 .tag-actions { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
 @media (max-width: 480px) { .tag-list details > :not(summary) { margin-left: 0; } }
 
@@ -863,7 +936,8 @@ fieldset.field > legend { padding: 0; margin-bottom: 6px; }
 .chip input:checked + span { background: var(--fg-heading); border-color: var(--fg-heading); color: var(--bg); }
 .chip input:focus-visible + span { outline: 1.5px solid var(--link); outline-offset: 2px; }
 .chip.unlisted span { border-style: dashed; }
-.editor-series-row { display: flex; gap: 8px; }
+.editor-series-row { display: flex; align-items: stretch; gap: 8px; }
+.editor-series-row .button { height: var(--control-h); }
 .editor-series-row select { flex: 1; min-width: 0; }
 .field .editor-series-row input[type="number"] { width: 76px; flex: none; }
 .status-tag.in-start-here { margin-left: 0; color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }

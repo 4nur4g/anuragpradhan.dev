@@ -9,7 +9,7 @@ CSS wins and this document should be corrected. The mockups are kept as the orig
 landing page. Content first, chrome quiet, nothing decorative that isn't also useful, with two
 deliberate exceptions that give the site its identity: **one accent colour** (oxblood), used
 for the site's own voice (links, labels, the wordmark, corner marks), and the page as a
-**drafting sheet on a dotted mat**: a solid reading column laid on a faint 20px dot grid. Both are
+**drafting sheet on a mat**: a solid reading column laid on a plain, slightly deeper paper. Both are
 fixed; don't add a second accent or a second decoration.
 
 ---
@@ -21,14 +21,13 @@ palette. No component ever hardcodes a hex value.
 
 ```css
 :root {
-  --bg: #f4f2ec;           /* the mat, under the dots */
+  --bg: #f4f2ec;           /* the mat */
   --bg-elevated: #fffefb;  /* the sheet: the reading column */
   --fg: #111111;  --fg-heading: #111111;
   --fg-muted: #5f5c56;  --fg-faint: #6b6760;
   --accent: #9f1239;  --link: var(--accent);  --link-hover: #881337;
   --hairline: #d6d1c4;  --surface: #efece4;  --selection: #fecdd3;
   --rule: color-mix(in srgb, var(--hairline) 85%, transparent);
-  --grid: color-mix(in srgb, var(--fg-faint) 45%, transparent);  /* the dots */
   --corner: var(--accent);
 }
 
@@ -38,7 +37,6 @@ palette. No component ever hardcodes a hex value.
   --fg-muted: #94929a;  --fg-faint: #8b8990;
   --accent: #fb7185;  --link-hover: #fda4af;
   --hairline: #30333a;  --surface: #1d1f23;  --selection: #4c0519;
-  --grid: color-mix(in srgb, var(--fg-faint) 40%, transparent);
 }
 ```
 
@@ -161,18 +159,26 @@ and single orphaned words. Keyboard focus shows a 2px ring in `--link` (the acce
   characters a line (median) at the 16px article size, the comfortable reading range. At 720px, lines ran
   to about 89 characters.
 - **The sheet on the mat.** The body's own background is a solid stripe of `--bg-elevated`
-  exactly the column's width, over a dot grid on `--bg`: 1px-radius dots in `--grid`
-  (`--fg-faint` at 45%, 40% in dark) on a 20px pitch, placed so each column edge falls midway
-  between two columns of dots (`global.css`, `body`). No extra element or positioned layer:
-  it's three background layers. No shadow under the sheet.
+  exactly the column's width, over the plain mat, `--bg` (`global.css`, `body`). No extra
+  element or positioned layer: it's two background layers. No shadow under the sheet. The
+  sheet reads by its tone, its edges and their corner marks; nothing is drawn on the mat.
+  (The mat was first a faint 20px dot grid. It was replaced by the plain mat because the dots
+  competed with the text: beside the column, and behind the contents rail, they read as
+  texture under the words.)
   Below 640px the stripe is the whole screen, so phones see only the sheet. In print it's plain
   white.
 - The column's outer edges are drawn as 1px `--rule` lines, running the
   full height of the page (`body::before`) and crossing the header and footer rules, so the
   column reads as a sheet of paper with a 24px margin inside. Zone rules (below) reach out 24px to
   meet them; their content doesn't move. Where a zone rule, or the header's or footer's, meets a
-  column edge it carries a corner mark: a 1.5px tick in `--corner` (the accent) running 5px along the edge each way and 5px in along the rule, like
-  the corner protectors on a mounted print. Edges and marks are hidden below 720px, where they'd sit on the screen's edges, and in print.
+  column edge it carries a corner mark: a tick in `--corner` (the accent) running 8px along the edge each way and 8px in along the rule, like
+  the corner protectors on a mounted print. Every arm is a 1px hairline in the full accent,
+  drawn on the very pixel of the line it marks, so it's centred by construction and crisp at
+  1x and 2x; the marks paint over the edges and rules, never under them. (Earlier marks were
+  3px strokes, which read as blots; a translucent accent was tried to lighten them and turned
+  pink on the cream, so the weight came down instead and the length went up.) From 721px the body is an even
+  number of pixels wide (`round(down, 100%, 2px)`), so the centred column, its edges and its
+  marks start on a whole pixel at any window width. Edges and marks are hidden below 720px, where they'd sit on the screen's edges, and in print.
 - **One meaning per rule.** Each kind of line says one thing, on every public page:
 
   | Rule | Means | Where |
@@ -182,6 +188,46 @@ and single orphaned words. Keyboard focus shows a 2px ring in `--link` (the acce
   | Text-width, `--rule-row` (`--hairline` at 70%), no marks | the next row of a list | Start here, Related, series and tag page lists, the indexes, archive months (never straight under a section label), About's timeline entries, the resume's entries |
   | Box, `--rule` | a thing you click or fill in | series cards, form controls, buttons |
   | Nothing | — | between a page's title block and its body (the Contents box included) |
+
+- **A mark copies its junction.** It shows exactly how the lines meet there: a **plus** where
+  a rule crosses a column edge (arms out onto the mat as well as into the sheet, and up and
+  down the edge), a **T pointing in** where a rule stops at the edge, a **T pointing down**
+  where a divider starts at a rule and runs down only. Every junction, from 721px:
+
+  | Junction | Pages | Mark |
+  |---|---|---|
+  | Header's bottom rule × both column edges | every public page | plus |
+  | Admin bar's bottom rule × both column edges | every page, for the admin | plus |
+  | Footer's top rule × both column edges | every public page | plus |
+  | Intro card's bottom rule × both edges | home, About | T in |
+  | Section rules (`.section ~ .section`) × both edges | home (Series, All writing), About | T in |
+  | The end-of-post rule (`.article-end`) × both edges | posts | T in |
+  | Older/newer and foot rules outside an end zone × both edges | series, tag and index pages | T in |
+  | Prose `hr`, the footnotes' `hr` × both edges | posts | T in |
+  | Admin post table, each row's rule × both edges | /admin | T in |
+  | Editor bar's rule × the split between writing and preview | post editor, preview on, ≥1101px | T down |
+
+  The post and resume editors are full-width workspaces (Base's `workspace` prop): paper edge
+  to edge, no mat, no column edges, so their bar's rule has no marks except the split's. The
+  admin pages inside the column (tags, series, Start here) have no rule that reaches an edge.
+  Text-width row rules never meet an edge and carry no marks.
+- **One mark where two would tangle.** Two marked rules closer than 24px read as one knotted
+  double mark, so only one keeps its marks: a page-wide plus over a zone rule's T, and the
+  sticky header's plus over everything (`lib/marks.ts`, its choice tested; the others fade out
+  in 150ms). In a static layout no two marked rules come that close: every zone has room
+  above and below its rule (checked on every public page, all 35 posts and the admin pages at
+  721, 900, 1180 and 1440px). The near pairs all come from the sticky header, as rules scroll
+  up under it:
+
+  | Near pair | When | Keeps its marks |
+  |---|---|---|
+  | Header's plus × the end-of-post rule's T | at the end of a post, scrolled to the bottom, when the window's height rests the end zone's rule just under the header (11px at 944px tall on a 1440px window) | header |
+  | Header's plus × any zone rule's T (intro card, sections, `hr`, older/newer and foot) | while it scrolls under the header | header |
+  | Header's plus × the admin bar's plus | while the admin bar scrolls under the header | header |
+  | Header's plus × an admin table row's T | while the row scrolls under the header | header |
+
+  The footer's plus can't reach the header's (the page ends first), and the editor split's
+  T is the only mark in its workspace.
 
   Inside a zone, space separates the parts, not more rules. Prose keeps its own figures: code
   blocks, tables and blockquotes are drawn as before. The admin pages keep their tables' rules.
@@ -200,8 +246,7 @@ and single orphaned words. Keyboard focus shows a 2px ring in `--link` (the acce
 ## 4. Components
 
 **Header** — 56px tall, hairline bottom border, sticky: over the column it's the solid sheet, so
-text scrolls away under it; either side it's the mat at 88% with a 6px blur, so the dots
-move faintly behind it (the column's edges run through it), and `scroll-padding-top` keeps `#heading`
+text scrolls away under it; either side it's the mat at 88% with a 6px blur (the column's edges run through it), and `scroll-padding-top` keeps `#heading`
 links from landing underneath. Wordmark `anuragpradhan.dev` in mono at left
 (the `.dev` in `--accent`, hidden below 360px so everything fits on a 320px phone); `about`
 (→ `/about`), `resume` (→ `/resume`) and the theme toggle at right; the current page's link
@@ -274,14 +319,26 @@ change colour. Below 600px the grid collapses to a single stacked column.
 **Article** — date · reading time in 13px mono, in the accent, *above* the title (there's no genre label).
 A post in a series has a second mono line under it, "Part 2 of 4 · <series>", linking to the
 series. Then the h1, and the description as a **standfirst**: Newsreader italic, 20px (19px on
-phones), 1.45, `--fg-muted`. A long post (1,200+ words and 4+ sections) then has **Contents**: a `<details>`,
+phones), 1.45, `--fg-muted`. Then **Contents**, in one of two places by width. As a rail
+(from 1180px) it sits in the empty margin and costs the reader nothing, so any post with 3+
+sections (h2s and h3s) has one. As a box at the top (below 1180px) it pushes the article down,
+so only a long post earns it: 1,200+ words and 4+ sections. The list is rendered once; a post
+with the rail but not the box marks it `rail-only`, hidden below 1180px, so nothing above the
+article moves (`showContents` and `showContentsRail` in `lib/reader.ts`). The box: a `<details>`,
 closed, unruled (it's part of the title block), its summary the 12px label with `+`/`−`, opening to the h2s and h3s
 (h3s indented 18px) as 15px muted links. From **1180px** the same list, rendered once, is a
 **rail** on the mat right of the sheet: fixed, 40px clear of the sheet (640 + 2 × (40 + 200) =
 1120px, so ~30px is left to the window's edge), its top clearing the 56px sticky header by
 `--page-top`; the script opens it. 13px Inter in `--fg-faint` on a 1px hairline, h3s indented;
 the section being read (the last heading above a line 30% down the window, found by an
-IntersectionObserver) is in the accent with a 2px bar and `aria-current="true"`. No
+IntersectionObserver) is in the accent with `aria-current="true"`, and marked by one 3px bar on the track (`aria-hidden`), centred on it (a pixel either side of
+the track's own; without the script, the item's own 3px border, on the same pixels), that slides to it and takes its height: transform only, 280ms
+with a slight overshoot that settles (`--ease-magnet`; moves over 72px take the gentler
+`--ease-magnet-far`, so a long jump never visibly bounces); the text's colour crossfades in
+150ms. A click on an item smooth-scrolls to its heading (focus moves there too) and holds the
+bar on it until the scroll ends (`scrollend`, or a quiet 150ms where unsupported), so it never
+steps through the sections passed. Reduced motion: the bar jumps and the scroll is instant.
+The logic is `src/lib/contents-rail.ts`, its arithmetic tested. No
 "% read": that would need a scroll handler. Hidden in print. Headings jump to 88px from the top
 (`scroll-margin-top`), clear of the header. Then `.prose`. Tags in the article footer, next to
 "← home", are labels from the tag list linking to `/tags/<slug>`, in the foot's quiet link
@@ -365,7 +422,8 @@ Every page has a 1200×630 share card (`og:image`, `twitter:card=summary_large_i
 Chat apps show the card at about half size with the page's title, description and domain
 printed beneath it, so the card carries only what reads at that size and isn't repeated there.
 Drawn in Go (`backend/internal/og`) as the site's light theme, from its `:root` tokens (named
-in `og.go`): the mat (`--bg`) with its dots (`--grid`, 1.2px on a 20px pitch), and on it a sheet
+in `og.go`): the mat (`--bg`) with its dots (`--grid`, 1.2px on a 20px pitch; the site's
+mat has since gone plain, and the card's dots are to follow in a backend change), and on it a sheet
 (`--bg-elevated`) inset 36px, edged with a 1px `--rule`, with an oxblood corner mark on each
 corner at twice the site's size (10px arm, 3px weight), since chat apps show the card at about
 half. The mat's band keeps the card distinct on a white chat background. The favicon's `a.`
@@ -397,7 +455,7 @@ cannot produce correct per-post tags for crawlers and link unfurlers.
 - The theme toggle carries `aria-label`; the current nav item carries `aria-current="page"`.
 - Focus states use the browser default outline — do not remove it.
 - **JavaScript budget: the theme script, the small site script (toggle, nav state, copy
-  buttons, link previews, the contents rail's open state and current section), and Astro's `<ClientRouter />`.** No UI framework runtime ships to the reader;
+  buttons, link previews), the contents rail (`lib/contents-rail.ts`, bundled), the marks that give way to a nearer one (`lib/marks.ts`, bundled), and Astro's `<ClientRouter />`.** No UI framework runtime ships to the reader;
   markdown is rendered to HTML on the server. The site script runs on load and after every
   swap; each step is idempotent.
 - Target: Lighthouse 100 across the board, and a post page under 50 KB excluding webfonts.
@@ -412,7 +470,7 @@ header/footer re-paint.
   is still a real server-rendered page (direct visits, crawlers, and no-JS readers get full HTML).
 - **Prefetch on hover/focus** (`prefetch: { defaultStrategy: 'hover' }` in `astro.config`), so the
   next page is usually in memory before the click lands.
-- Transitions are a short crossfade on `<main>` only. Header and footer get `transition:persist`
+- Transitions are a short crossfade on `<main>` only (120ms; see Motion). Header and footer get `transition:persist`
   so they never re-render. Respect `prefers-reduced-motion` (no animation, instant swap).
 - **Theme must survive the swap.** The inline theme script also listens for `astro:after-swap`
   and re-applies `.dark` before paint, otherwise dark mode flashes to light on every navigation.
@@ -420,6 +478,66 @@ header/footer re-paint.
   `aria-current`, copy buttons) runs on first load and again on `astro:after-swap`, because
   `astro:page-load` did not fire on the initial load in Astro 7.3 during testing.
 - External links and the RSS link are full navigations, as they should be.
+
+## Motion
+
+Motion is for **feedback, a change of state, or navigation**, never decoration (NN/g,
+"The role of animation and motion in UX"). Durations follow NN/g's "Executing UX animations":
+100–150ms for hover and small feedback, 200–300ms for things entering or moving, exits shorter
+than entrances; and the more often a motion is seen, the shorter and subtler it is. Only
+`transform` and `opacity` animate, except colours, underlines, and a disclosure's height.
+
+**Tokens** (`global.css`, `:root`; script reads them through `lib/motion.ts`):
+
+| Token | Value | For |
+|---|---|---|
+| `--dur-press` | 100ms | a button held down |
+| `--dur-1` | 120ms | hover and small feedback: colour, underline, the copy button |
+| `--dur-exit` | 150ms | things leaving; text crossfades |
+| `--dur-2` | 220ms | things entering or opening; the theme crossfade |
+| `--dur-move` | 280ms | the contents indicator travelling |
+| `--ease-out` | `cubic-bezier(.2, 0, 0, 1)` | entrances and most transitions |
+| `--ease-in` | `cubic-bezier(.4, 0, 1, 1)` | exits |
+| `--ease-magnet` | `cubic-bezier(.34, 1.36, .64, 1)` | the indicator's settle, moves up to 72px |
+| `--ease-magnet-far` | `cubic-bezier(.34, 1.2, .64, 1)` | the indicator's settle, longer moves |
+
+**What moves:**
+
+- **Links:** on hover the underline darkens and draws in towards the text (offset 3px → 2px),
+  120ms. The nav and the wordmark, which have no underline at rest, fade one in as it rises
+  (6px → 3px).
+- **Start here rows:** the title takes the accent and a small `→` slides in 4px beside it, 150ms.
+  Archive rows change colour only.
+- **Series cards:** the border darkens and the four corner marks fade in at the card's corners,
+  150ms. No lift, no shadow.
+- **Contents rail:** one indicator slides to the section being read and settles (§4, Contents).
+- **Theme toggle:** the page crossfades between palettes in 220ms with
+  `document.startViewTransition`, element transitions held meanwhile; instant where view
+  transitions don't exist. Nothing else moves; the icon turns over without spinning.
+- **Navigation:** the 120ms crossfade of `<main>` (§8). A shared-element morph of a post's
+  title from its list row to the article heading was tried and dropped: the row's 15px
+  one-line title and the 38px heading on three or four lines wrap differently, and mid-morph
+  both showed, ghosted and stretched, at 1440 and 390. A post also appears more than once on
+  some pages (Start here and All writing), and duplicate transition names cancel the whole
+  transition.
+- **Disclosures:** the contents box (below 1180px) and admin's tag rows open by their height
+  in 220ms and close in 150ms (`interpolate-size: allow-keywords`, `::details-content`);
+  instant where unsupported.
+- **Admin:** toasts and notices enter with a 220ms fade and a 4px rise and toasts leave in
+  150ms; the editors' save status crossfades as it changes ("saving…", "saved",
+  "unpublished changes"); buttons give a pixel while pressed (100ms). A button that's working
+  pulses (it is waiting, and says so in its label).
+- **Copy button:** "copied" fades in, and out again before "copy" returns.
+
+**Rejected**, because they delay reading and pull the eye from the text: scroll-triggered
+entrances or fade-ins of content, parallax, corner marks that animate on scroll, looping or
+auto-playing motion, and staggered entrances on page load.
+
+**Reduced motion** (`prefers-reduced-motion: reduce`) is one switch at the end of
+`global.css`: every transition and animation, admin's included, runs in 0.01ms (so
+`transitionend` still fires), loops stop, scrolling is instant, and view transitions don't run.
+`::details-content` has its own rule, and script motion (the indicator's smooth scroll,
+`lib/motion.ts`) checks the query itself.
 
 ## Link previews
 

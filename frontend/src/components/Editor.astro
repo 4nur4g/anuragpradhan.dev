@@ -213,6 +213,7 @@ const { place, startHere } = curation;
 <script>
   import { MAX_POST_TAGS } from "../lib/curation";
   import { drawPreview, fillMissing } from "../lib/diagram";
+  import { swapText } from "../lib/motion";
   import type { Surface } from "../lib/markdown-editor";
   import { showPending, toast, toastNext, type Toast } from "../lib/toast";
 
@@ -305,7 +306,7 @@ const { place, startHere } = curation;
     const currentStatus = form.dataset.postStatus === "published" ? "published" : "draft";
     let saved = fingerprint(read());
     const dirty = () => fingerprint(read()) !== saved;
-    const say = (text: string) => { statusEl.textContent = text; };
+    const say = (text: string) => swapText(statusEl, text);
     const showError = (text: string | null) => {
       let el = form.querySelector<HTMLElement>("[data-editor-error]");
       if (!text) { el?.remove(); return; }

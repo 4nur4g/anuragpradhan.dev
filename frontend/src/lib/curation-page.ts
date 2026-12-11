@@ -52,6 +52,20 @@ export function bindCuration(root: ParentNode = document): () => void {
     });
   }
 
+  // ---- a tag's "merge…" waits for a tag to merge into. Without this script
+  // the select's `required` stops an empty submit instead, with the
+  // browser's own message.
+  for (const form of root.querySelectorAll<HTMLFormElement>("form.tag-merge")) {
+    const select = form.querySelector<HTMLSelectElement>("select[name=into]");
+    const button = form.querySelector<HTMLButtonElement>("button[type=submit]");
+    if (!select || !button) continue;
+    const sync = () => { button.disabled = !select.value; };
+    sync();
+    on(select, "change", sync);
+    on(select, "input", sync);
+    cleanups.push(() => { button.disabled = false; });
+  }
+
   // ---- a new tag's or series' slug follows its label until typed into.
   for (const slug of root.querySelectorAll<HTMLInputElement>("input[data-slug-from]")) {
     // The label in the same form: the page has others (each tag's own).

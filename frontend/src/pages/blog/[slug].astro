@@ -15,7 +15,7 @@ import {
   visibility,
   type PostWithContent,
 } from "../../lib/api";
-import { related, showContents, tagLabel } from "../../lib/reader";
+import { related, showContents, showContentsRail, tagLabel } from "../../lib/reader";
 
 const slug = Astro.params.slug ?? "";
 const admin = Astro.locals.admin;
@@ -39,7 +39,11 @@ if (!post) Astro.response.status = 404;
 const series = post?.series;
 const seriesSlugs = series ? ((await getSeries(series.slug))?.posts ?? []).map((p) => p.slug) : [];
 const relatedPosts = post ? related(post, posts, seriesSlugs) : [];
-const contents = post && showContents(post) ? post.headings ?? [] : [];
+// One list, rendered once: the rail from 1180px for any post with a few
+// sections, and below that the box at the top for a long post only. A post
+// with the rail but not the box marks the list rail-only.
+const contents = post && showContentsRail(post) ? post.headings ?? [] : [];
+const railOnly = !!post && contents.length > 0 && !showContents(post);
 
 // The list is newest first, so the next entry is the older post.
 const i = posts.findIndex((p) => p.slug === slug);
@@ -86,9 +90,10 @@ const postLd = post && {
         )}
         <h1>{post.title}</h1>
         {post.description && <p class="standfirst">{post.description}</p>}
-        {/* Long posts only: a list of sections helps there, and is clutter on a short one. */}
+        {/* A list of sections: as a rail it costs nothing, so any post with a
+            few gets one; as a box at the top only a long post earns it. */}
         {contents.length > 0 && (
-          <details class="contents">
+          <details class:list={["contents", { "rail-only": railOnly }]}>
             <summary class="label">Contents</summary>
             <ol>
               {contents.map((h) => (

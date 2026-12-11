@@ -1,6 +1,7 @@
 // Passing messages, for what just happened: published, updated, couldn't
 // save. They stack at the bottom of the screen and go after a few seconds
 // (errors stay longer). Admin pages only; styled in styles/admin.css.
+import { token } from "./motion";
 
 export interface Toast {
   kind?: "ok" | "warn" | "error";
@@ -68,7 +69,7 @@ export function toast({ kind = "ok", title, detail, link }: Toast): void {
   const dismiss = () => {
     clearInterval(tick);
     el.classList.add("leaving");
-    setTimeout(() => el.remove(), 200);
+    setTimeout(() => el.remove(), token("--dur-exit", 150));
   };
   const tick = setInterval(() => {
     if (!el.isConnected) return clearInterval(tick);

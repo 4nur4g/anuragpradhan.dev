@@ -22,6 +22,9 @@ interface Props {
   adminStyles?: boolean;
   /** Just the page: no header, admin bar or footer (the editor). */
   bare?: boolean;
+  /** A full-width workspace (the post and resume editors): paper edge to
+   *  edge, without the reading column's mat, edges or corner marks. */
+  workspace?: boolean;
   /** Keep this response out of every cache: it's missing something that
    *  will be back shortly (see the homepage's contact links). */
   uncached?: boolean;
@@ -40,6 +43,7 @@ const {
   jsonLd,
   adminStyles,
   bare,
+  workspace,
   uncached,
   printFont,
 } = Astro.props;
@@ -136,7 +140,7 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
       ></script>
     )}
   </head>
-  <body>
+  <body class:list={{ workspace }}>
     <a class="skip-link" href="#content">Skip to content</a>
 
     {!bare && <header class="site-header" transition:persist>
@@ -210,12 +214,28 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
             on ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
           });
         };
-        document.addEventListener("click", (e) => {
-          if (!(e.target instanceof Element) || !e.target.closest(".theme-toggle")) return;
+        // Switching the theme crossfades the whole page (global.css,
+        // .theme-switching) where view transitions exist; elsewhere, and
+        // under reduced motion, it's instant.
+        const switchTheme = () => {
           const dark = document.documentElement.classList.toggle("dark");
           try { localStorage.setItem("theme", dark ? "dark" : "light"); } catch {}
           document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0f1012" : "#f4f2ec");
           label();
+        };
+        document.addEventListener("click", (e) => {
+          if (!(e.target instanceof Element) || !e.target.closest(".theme-toggle")) return;
+          // .theme-switching also holds every element's own colour
+          // transition, so the palette changes once, not piece by piece.
+          const root = document.documentElement;
+          root.classList.add("theme-switching");
+          const done = () => root.classList.remove("theme-switching");
+          if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            switchTheme();
+            requestAnimationFrame(() => requestAnimationFrame(done));
+            return;
+          }
+          document.startViewTransition(switchTheme).finished.finally(done);
         });
 
         // A copy button in each code block's header. The header and its
@@ -231,54 +251,30 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
             btn.className = "copy";
             btn.textContent = "copy";
             btn.setAttribute("aria-label", "Copy code to clipboard");
-            let timer;
+            // "copied" fades in, and out again before "copy" returns
+            // (global.css, .copy[data-state]).
+            let timer, back;
+            const show = (text, state) => {
+              btn.textContent = text;
+              btn.dataset.state = state;
+            };
             btn.addEventListener("click", async () => {
+              clearTimeout(timer);
+              clearTimeout(back);
               try {
                 await navigator.clipboard.writeText(pre.innerText.replace(/\n$/, ""));
-                btn.textContent = "copied";
+                show("copied", "done");
               } catch {
-                btn.textContent = "failed";
+                show("failed", "done");
               }
-              clearTimeout(timer);
-              timer = setTimeout(() => { btn.textContent = "copy"; }, 1500);
+              timer = setTimeout(() => {
+                btn.dataset.state = "leaving";
+                back = setTimeout(() => show("copy", ""), 150);
+              }, 1500);
             });
             head.append(btn);
           });
         };
-
-        // Contents of a long post: one list, which global.css shows as a
-        // collapsible box at the top of the post, or from 1180px as a rail
-        // on the mat beside the sheet. For the rail it's opened, and the
-        // section being read gets aria-current: its heading is the last one
-        // above a line 30% down the window. An observer, not a scroll
-        // handler, so scrolling does no layout reads. Its band runs from far
-        // above the page down to that line, so "intersecting" means "above
-        // the line", and a jump past a heading still changes its state.
-        const wide = matchMedia("(min-width: 1180px)");
-        let spy;
-        const contents = () => {
-          spy?.disconnect();
-          const box = document.querySelector("details.contents");
-          if (!box) return;
-          box.open = wide.matches;
-          const links = [...box.querySelectorAll('a[href^="#"]')];
-          const heads = links.map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1))));
-          const above = new Set();
-          spy = new IntersectionObserver((entries) => {
-            for (const e of entries) e.isIntersecting ? above.add(e.target) : above.delete(e.target);
-            let cur = -1;
-            heads.forEach((h, i) => { if (above.has(h)) cur = i; });
-            links.forEach((a, i) => {
-              if (i === cur) a.setAttribute("aria-current", "true");
-              else a.removeAttribute("aria-current");
-            });
-          }, { rootMargin: "1000000px 0px -70% 0px" });
-          heads.forEach((h) => h && spy.observe(h));
-        };
-        wide.addEventListener("change", () => {
-          const box = document.querySelector("details.contents");
-          if (box) box.open = wide.matches;
-        });
 
         // Link previews: hover a link in running text and, after a beat, a
         // small card shows where it goes. Pages on this site are read from the page
@@ -404,11 +400,31 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
 
         // Run now for the first page, and after every client-side swap.
         // Each step is idempotent, so a page that triggers both is fine.
-        const refresh = () => { label(); syncNav(); addCopyButtons(); contents(); };
+        const refresh = () => { label(); syncNav(); addCopyButtons(); };
         document.addEventListener("astro:after-swap", refresh);
         document.addEventListener("astro:page-load", refresh);
         refresh();
       })();
+    </script>
+
+    {/* The contents rail (lib/contents-rail.ts) and the corner marks that
+        give way to a nearer one (lib/marks.ts): bundled, so they run once,
+        and rebound for each page ClientRouter brings in. Bound straight away
+        too, in case astro:page-load has already fired (see DESIGN.md §8);
+        binding again unbinds first. */}
+    <script>
+      import { bindContents } from "../lib/contents-rail";
+      import { bindMarks } from "../lib/marks";
+
+      let unbind: (() => void) | undefined;
+      const bind = () => {
+        unbind?.();
+        const rail = bindContents();
+        const marks = bindMarks();
+        unbind = () => { rail(); marks(); };
+      };
+      document.addEventListener("astro:page-load", bind);
+      bind();
     </script>
 
   </body>

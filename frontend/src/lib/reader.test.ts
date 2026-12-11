@@ -1,7 +1,7 @@
 // node --test src/lib/reader.test.ts (pnpm test)
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { byMonth, dayOfMonth, feedHTML, related, showContents, tagLabel, tagsByCount } from "./reader.ts";
+import { byMonth, dayOfMonth, feedHTML, related, showContents, showContentsRail, tagLabel, tagsByCount } from "./reader.ts";
 
 const post = (slug: string, published_at: string, tags: string[] = []) => ({ slug, published_at, tags });
 
@@ -77,12 +77,30 @@ test("tags by count, then label; labels fall back to the slug", () => {
   assert.equal(tagLabel(tags, "unlisted"), "unlisted");
 });
 
-test("contents only for long posts with enough sections", () => {
-  const h = (n: number) => Array.from({ length: n }, (_, i) => ({ level: 2 as const, id: `h${i}`, text: `H${i}` }));
+const headings = (n: number) => Array.from({ length: n }, (_, i) => ({ level: 2 as const, id: `h${i}`, text: `H${i}` }));
+
+test("the contents box only for long posts with enough sections", () => {
+  const h = headings;
   assert.equal(showContents({ words: 1200, headings: h(4) }), true);
   assert.equal(showContents({ words: 1199, headings: h(8) }), false);
   assert.equal(showContents({ words: 5000, headings: h(3) }), false);
   assert.equal(showContents({}), false);
+});
+
+test("the contents rail for any post with three sections or more", () => {
+  const h = headings;
+  // Short posts the box leaves out: the-backend-was-two-percent (511
+  // words, 4 headings), why-ai-code-tools-fail (1192 words, 8).
+  assert.equal(showContentsRail({ words: 511, headings: h(4) }), true);
+  assert.equal(showContentsRail({ words: 1192, headings: h(8) }), true);
+  assert.equal(showContentsRail({ words: 300, headings: h(3) }), true);
+  assert.equal(showContentsRail({ words: 5000, headings: h(2) }), false);
+  assert.equal(showContentsRail({ headings: h(3) }), true);
+  assert.equal(showContentsRail({}), false);
+  // Every post with a box has a rail.
+  for (const [words, n] of [[1200, 4], [3000, 12], [1199, 8], [100, 1]] as const) {
+    if (showContents({ words, headings: h(n) })) assert.equal(showContentsRail({ words, headings: h(n) }), true);
+  }
 });
 
 test("feed HTML has absolute links and images, and no anchors", () => {

@@ -2,6 +2,7 @@
 // JSON textarea with the form lib/resume-fields.ts builds from the schema,
 // saves the draft a moment after each change, reloads the preview after
 // each save, and publishes or restores in place. Bundled only into that page.
+import { swapText } from "./motion";
 import { buildForm } from "./resume-fields";
 import { toast, toastNext } from "./toast";
 
@@ -65,7 +66,7 @@ export function bind(form: HTMLFormElement): () => void {
   saved = value();
 
   const setStatus = (text: string) => {
-    statusEl.textContent = `Draft · revision ${revision} · ${text}`;
+    swapText(statusEl, `Draft · revision ${revision} · ${text}`);
   };
   const describe = () => (revision === publishedRevision ? "live" : "unpublished changes");
 

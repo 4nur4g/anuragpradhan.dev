@@ -72,12 +72,27 @@ export function tagLabel(tags: Pick<Tag, "slug" | "label">[], slug: string): str
   return tags.find((t) => t.slug === slug)?.label || slug;
 }
 
-/** Contents earn their place on a long post with enough sections to skim. */
+/**
+ * A post's contents come in two places, with two costs. From 1180px they're
+ * a rail in the empty margin right of the sheet, which costs the reader
+ * nothing, so any post with a few sections to skim gets one. Below that
+ * they're a box at the top of the article, which pushes the article down,
+ * so only a long post with enough sections earns it.
+ */
+export const CONTENTS_RAIL_MIN_HEADINGS = 3;
 export const CONTENTS_MIN_WORDS = 1200;
 export const CONTENTS_MIN_HEADINGS = 4;
 
-export function showContents(post: { words?: number; headings?: Heading[] }): boolean {
+type Contents = { words?: number; headings?: Heading[] };
+
+/** The box at the top of the article, below 1180px. */
+export function showContents(post: Contents): boolean {
   return (post.words ?? 0) >= CONTENTS_MIN_WORDS && (post.headings?.length ?? 0) >= CONTENTS_MIN_HEADINGS;
+}
+
+/** The rail beside the sheet, from 1180px. Every post with a box has a rail. */
+export function showContentsRail(post: Contents): boolean {
+  return showContents(post) || (post.headings?.length ?? 0) >= CONTENTS_RAIL_MIN_HEADINGS;
 }
 
 /**
