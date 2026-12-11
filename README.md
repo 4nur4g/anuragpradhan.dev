@@ -3,8 +3,8 @@
 A minimal personal site with a homepage and a blog, modelled on the visual language of
 [boat.dev](https://boat.dev).
 
-**Status:** built and tested locally. Not deployed yet, because that needs your Cloudflare and
-Railway logins. See [Deploy](#deploy).
+Live at [anuragpradhan.dev](https://anuragpradhan.dev). The code is MIT-licensed; the writing
+isn't. See [License](#license).
 
 ## Layout
 
@@ -79,8 +79,10 @@ token plus `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` and `SESSION_SECRET` (see
 stored copy (R2 and Postgres) is the source of truth, and git is the backup. Once a week a job on
 the Mac Mini runs [`infra/mac-mini/backup-posts.sh`](./infra/mac-mini/backup-posts.sh): it pulls
 every post, drafts included, with its images into `posts/`, and commits and pushes them to the
-`backup/posts` branch (merging `main` in first, so the branch keeps the current code). It works in
-a clone of its own, never in your checkout. It says nothing when no post changed, one line when it
+`backup/posts` branch of a **separate, private repository**, `4nur4g/anuragpradhan.dev-posts`.
+Drafts never go to this public repository: the script fetches only `main` from here, merges it in
+so the backup keeps the current code, and refuses to push anywhere but the private repo. It works
+in a clone of its own, never in your checkout. It says nothing when no post changed, one line when it
 pushed a backup, and `Post backup FAILED: <step>` with the step's output when something broke. Every
 run is logged to `~/Library/Logs/anuragpradhan-backup.log`. Setup: [`infra/MAC-MINI.md`](./infra/MAC-MINI.md#backing-up-posts).
 
@@ -102,10 +104,12 @@ Neither replaces a file in `posts/` that has changes git doesn't have, since tho
 unpublished edits. Commit or move them first, or pass `--force`. An unchanged post comes out byte
 for byte the same, so rerunning changes nothing in git.
 
-To restore, check out the backup and publish its files with the CLI, as any post file is published:
+To restore, fetch the backup from the private repository into your checkout (which has the
+production credentials) and publish its files with the CLI, as any post file is published:
 
 ```sh
-git fetch origin && git switch backup/posts
+git fetch https://github.com/4nur4g/anuragpradhan.dev-posts.git backup/posts:backup/posts
+git switch backup/posts
 cd backend
 go run ./cmd/publish --env production --dry-run ../posts/my-post.md   # check first
 go run ./cmd/publish --env production ../posts/my-post.md             # or ../posts/*.md for all
@@ -189,15 +193,11 @@ See [`infra/README.md`](./infra/README.md). In short: enable R2 in the Cloudflar
 `pnpm infra:deploy:staging`, `pnpm infra:deploy:shared` (the shared Railway project and its
 Postgres), and `pnpm infra:deploy:prod`.
 
-## Before going live
+## License
 
-- Review the **draft copy** on the homepage (`frontend/src/pages/index.astro`, hero and "Now") and
-  the resume tagline. Both are marked `DRAFT`. The resume lives in the database (seeded by
-  migration `0006`) and is edited at `/admin/resume`; a role marked `draft` is shown only to a
-  signed-in admin. Publishing prints `resume.pdf` by itself: with
-  Cloudflare in production, with a local Chrome (or `CHROME_PATH`) in development. Its shape is `schema/resume.schema.json`: after
-  changing it, run `pnpm gen:types` from the root.
-- Rewrite the **journey** in `frontend/src/lib/journey.ts` in your own words. The entries are drafts
-  written from the resume; the ones with TODOs are marked `draft: true` and show (dimmed) only in
-  `pnpm dev`.
-- Write a real first post. `posts/hello-world.md` is a placeholder draft.
+The code is under the [MIT licence](./LICENSE). The posts, their images and diagrams, and the
+resume content are © Anurag Pradhan, all rights reserved, and not covered by it, wherever they
+live: the database, R2, [`posts/`](./posts/) (including the sample post) and the private backup.
+Quoting a short passage with a link back is welcome. See
+[`CONTENT-LICENSE.md`](./CONTENT-LICENSE.md). Fonts and icons made by others keep their own
+licences: [`THIRD-PARTY-NOTICES.md`](./THIRD-PARTY-NOTICES.md).

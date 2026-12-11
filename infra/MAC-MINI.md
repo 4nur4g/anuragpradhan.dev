@@ -117,15 +117,26 @@ tunnel and Access application too, set `BROWSER_TUNNEL=off` and deploy.
 The Mac Mini also backs up every post to git once a week:
 `infra/mac-mini/backup-posts.sh` (`pnpm posts:backup`), run by a Hermes cron
 job. It pulls every post with `publish --pull-all` and pushes them to the
-`backup/posts` branch. It's unrelated to browserd and needs no sudo.
+`backup/posts` branch of the private repo
+`https://github.com/4nur4g/anuragpradhan.dev-posts`. It's unrelated to browserd
+and needs no sudo.
+
+Drafts must never reach the public code repo, so the clone has two remotes,
+which the script sets up again on every run: `code`, the public repo, fetched
+for `main` only and with a push URL git refuses, and `origin`, the private
+repo, fetched and pushed for `backup/posts` only. It merges `code/main` into
+`backup/posts`, and checks right before pushing that `origin` pushes to the
+private repo. A clone made before the move, whose `origin` was the code repo,
+is switched over on its next run with nothing to do by hand.
 
 It works only in its own clone, by default
 `~/Library/Application Support/anuragpradhan-backup/repo` (`BACKUP_REPO`),
 which it makes on the first run and marks as its own; it refuses any
 directory it didn't make, so it can't reset the checkout you work in. It needs:
 
-- **The GitHub CLI, signed in** (`gh auth login`). Scheduled jobs have no SSH
-  agent, so it fetches and pushes over HTTPS through `gh auth git-credential`.
+- **The GitHub CLI, signed in** (`gh auth login`) as an account that can read
+  and write the private repo. Scheduled jobs have no SSH agent, so it fetches
+  and pushes over HTTPS through `gh auth git-credential`.
 - **Go**, to run the publisher (`/opt/homebrew/bin`, `/usr/local/go/bin` and
   `~/go/bin` are on its PATH).
 - **The production credentials**, `backend/.env.r2.production` (written by a
@@ -141,3 +152,7 @@ Its stdout is what the scheduler sends you: nothing when no post changed,
 `Backed up posts: <n> files changed, pushed <sha> to backup/posts`, or
 `Post backup FAILED: <step>` with the last 20 lines of that step. Every run is
 logged to `~/Library/Logs/anuragpradhan-backup.log`.
+
+To try a change to the script without touching GitHub, point it at local bare
+repos: `BACKUP_CODE_URL` and `BACKUP_POSTS_URL` override the two URLs, and
+`BACKUP_REPO` and `BACKUP_ENV_FILE` the clone and the credentials.

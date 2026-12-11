@@ -93,7 +93,7 @@ anuragpradhan/
 │   │                  resume (checks and publishes the resume; resume_gen.go is generated)
 │   └── migrations/    0001_init.up.sql, …
 ├── schema/            JSON Schemas for types both sides share; the Go and TS types are generated
-├── posts/             markdown files; the backup/posts branch has every post (§4)
+├── posts/             markdown files; every post is backed up to a private repo (§4)
 ├── infra/             alchemy.run.ts — every cloud resource, as code; README is the runbook;
 │                      mac-mini/ installs browserd and runs the weekly post backup
 ├── ARCHITECTURE.md    this file
@@ -281,8 +281,10 @@ A post is written in one of two places, and both save through the same code
 - **in the browser**, in the editor at `/admin` (§5, Admin), or **through MCP** (§5, MCP server).
   The stored copy (R2 and Postgres) is the source of truth, and git is a backup: a weekly job on
   the Mac Mini (`infra/mac-mini/backup-posts.sh`) runs `publish --pull-all` and commits every
-  post, drafts included, to the `backup/posts` branch. `publish --pull <slug>` brings one post
-  into a checkout by hand.
+  post, drafts included, to the `backup/posts` branch of a separate private repo
+  (`anuragpradhan.dev-posts`). The public code repo holds only `main`: the script fetches code
+  from it and never pushes to it, so drafts never reach it. `publish --pull <slug>` brings one
+  post into a checkout by hand.
 - **as a file**, with the publisher CLI. Posts are markdown files with YAML frontmatter, committed
   to git:
 
@@ -915,8 +917,8 @@ edge, so it can take up to the edge TTL (an hour) to appear on `/`, in the feed 
 
 **Backups:** enable Railway's Postgres backups. Post bodies and their earlier versions live in R2,
 and every post's current version, frontmatter (title, dates, tags, status) and images is
-committed weekly to the `backup/posts` branch by `infra/mac-mini/backup-posts.sh` (README,
-"Backing up posts to git"). So a post edited since the last weekly run has its newest title,
+committed weekly to the `backup/posts` branch of the private `anuragpradhan.dev-posts` repo by
+`infra/mac-mini/backup-posts.sh` (README, "Backing up posts to git"). So a post edited since the last weekly run has its newest title,
 dates and tags only in the database. Restoring is an ordinary publish of the files on that
 branch.
 
