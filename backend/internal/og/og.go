@@ -3,7 +3,7 @@
 // description and domain printed underneath, so the card carries only what
 // reads at that size and isn't already in that text: the site's mark, the
 // title set large, and for posts a footer with the date and reading time.
-// It's drawn like the site's light theme: a sheet on a dotted mat, edged
+// It's drawn like the site's light theme: a sheet on a plain mat, edged
 // with a hairline and oxblood corner marks. The large title and footer keep
 // it from reading as an empty white card, and the mat's border sets it off a
 // white chat background. Pure Go, so the publisher needs no browser or
@@ -59,16 +59,15 @@ const (
 	footerSize = 36
 	footerGap  = 84 // footer baseline to the title's last baseline
 
-	// The sheet sits this far in from every edge, leaving a band of mat.
+	// The sheet sits this far in from every edge, leaving a band of plain
+	// mat.
 	inset = 36
-	// The mat's dots: one every dotPitch pixels, dotRadius across, as the
-	// site's body background has them (20px, ~1px with a soft edge).
-	dotPitch  = 20
-	dotRadius = 1.2
-	// Corner marks: the site's 5px arm and 1.5px weight (global.css), at
-	// twice the size, since chat apps show the card at about half.
-	markArm    = 10
-	markWeight = 3
+	// Corner marks: the site's 1px hairline and 8px arm (global.css), at
+	// twice the size, since chat apps show the card at about half. Not
+	// thinner: shrunk to 400px wide, a 1px arm fades to a pale pink, while
+	// 2px still lands as a near-full accent line.
+	markArm    = 16
+	markWeight = 2
 )
 
 // The site's light-theme tokens (global.css, :root).
@@ -77,12 +76,10 @@ var (
 	sheet    = rgb(0xff, 0xfe, 0xfb) // --bg-elevated
 	heading  = rgb(0x11, 0x11, 0x11) // --fg-heading: 18.7:1 on the sheet
 	muted    = rgb(0x5f, 0x5c, 0x56) // --fg-muted, the footer: 6.6:1 on the sheet
-	faint    = rgb(0x6b, 0x67, 0x60) // --fg-faint
 	hairline = rgb(0xd6, 0xd1, 0xc4) // --hairline
 	accent   = rgb(0x9f, 0x12, 0x39) // --accent and --corner; the sheet on it is 8.0:1
 
 	rule = mix(hairline, sheet, 0.85) // --rule: the hairline at 85%
-	dot  = mix(faint, mat, 0.45)      // --grid: --fg-faint at 45%
 )
 
 func rgb(r, g, b uint8) color.RGBA { return color.RGBA{r, g, b, 0xff} }
@@ -190,36 +187,28 @@ func fitTitle(s string) (face, []string, error) {
 	return f, lines, nil
 }
 
-// drawPaper draws the ground: the dotted mat, and on it the sheet with its
+// drawPaper draws the ground: the plain mat, and on it the sheet with its
 // hairline edge and a corner mark at each corner.
 func drawPaper(dst *image.RGBA) {
 	fill(dst, dst.Bounds(), mat)
-	// Each dot is drawn with an antialiased edge; only the mat's band shows
-	// them. The grid is symmetric on the card, and its rows and columns
-	// nearest the sheet sit clear of its edge (6px across, 11px down)
-	// rather than half under it.
-	off := image.Pt(10, 5)
-	for cy := off.Y; cy < Height; cy += dotPitch {
-		for cx := off.X; cx < Width; cx += dotPitch {
-			for y := cy - 2; y <= cy+2; y++ {
-				for x := cx - 2; x <= cx+2; x++ {
-					d := math.Hypot(float64(x)+0.5-float64(cx), float64(y)+0.5-float64(cy))
-					if a := math.Min(1, dotRadius+0.5-d); a > 0 {
-						dst.SetRGBA(x, y, mix(dot, mat, a))
-					}
-				}
-			}
-		}
-	}
 	r := image.Rect(inset, inset, Width-inset, Height-inset)
 	fill(dst, r, rule)
 	fill(dst, r.Inset(1), sheet)
-	// A cross on each corner of the edge, markWeight thick, reaching
-	// markArm beyond the edge's line each way.
+	// A cross on each corner of the edge, markWeight thick and centred on
+	// the edge's line (an even weight's extra pixel falls inside the
+	// sheet), reaching markArm beyond that line each way.
+	in := func(c, toward int) (lo, hi int) {
+		lo = c - (markWeight-1)/2
+		if markWeight%2 == 0 && toward < c {
+			lo--
+		}
+		return lo, lo + markWeight
+	}
 	for _, c := range []image.Point{r.Min, {r.Max.X - 1, r.Min.Y}, {r.Min.X, r.Max.Y - 1}, r.Max.Sub(image.Pt(1, 1))} {
-		h := markWeight / 2
-		fill(dst, image.Rect(c.X-markArm, c.Y-h, c.X+markArm+1, c.Y+h+1), accent)
-		fill(dst, image.Rect(c.X-h, c.Y-markArm, c.X+h+1, c.Y+markArm+1), accent)
+		x0, x1 := in(c.X, Width/2)
+		y0, y1 := in(c.Y, Height/2)
+		fill(dst, image.Rect(c.X-markArm, y0, c.X+markArm+1, y1), accent)
+		fill(dst, image.Rect(x0, c.Y-markArm, x1, c.Y+markArm+1), accent)
 	}
 }
 

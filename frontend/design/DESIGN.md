@@ -422,11 +422,13 @@ Every page has a 1200×630 share card (`og:image`, `twitter:card=summary_large_i
 Chat apps show the card at about half size with the page's title, description and domain
 printed beneath it, so the card carries only what reads at that size and isn't repeated there.
 Drawn in Go (`backend/internal/og`) as the site's light theme, from its `:root` tokens (named
-in `og.go`): the mat (`--bg`) with its dots (`--grid`, 1.2px on a 20px pitch; the site's
-mat has since gone plain, and the card's dots are to follow in a backend change), and on it a sheet
-(`--bg-elevated`) inset 36px, edged with a 1px `--rule`, with an oxblood corner mark on each
-corner at twice the site's size (10px arm, 3px weight), since chat apps show the card at about
-half. The mat's band keeps the card distinct on a white chat background. The favicon's `a.`
+in `og.go`): the plain mat (`--bg`, nothing drawn on it, as on the site; the card's 20px dot
+grid went with the site's), and on it a sheet (`--bg-elevated`) inset 36px, edged with a 1px
+`--rule`, with an oxblood cross on each corner: 2px thick, reaching 16px past the edge each way.
+That's the site's 1px, 8px-arm mark at twice the size, since chat apps show the card at about
+half. It stays at 2px rather than the site's 1px because cards are also shown smaller: shrunk
+to 400px wide, a 1px arm fades to a pale pink and the corners all but vanish, while 2px still
+reads as a near-full accent line on a white or dark chat background. The mat's band keeps the card distinct on a white chat background. The favicon's `a.`
 sits top left in Geist Mono SemiBold, sheet-coloured on an 88px `--accent` tile (8.0:1). The
 title is `--fg-heading` (18.7:1 on the sheet), in Newsreader SemiBold at the largest of 112/96/80/68px it fits (2 lines at 112 and 96, 3 below,
 then "…"), and for posts a footer with the date and reading time in Inter 36px, `--fg-muted` (6.6:1).

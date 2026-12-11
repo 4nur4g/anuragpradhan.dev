@@ -137,7 +137,7 @@ func TestRealTitlesFitWhole(t *testing.T) {
 }
 
 // The paper: mat in the corners, sheet inside, the accent's corner marks
-// on the sheet's corners, and no dot touching the sheet's edge.
+// on the sheet's corners, and nothing else on the mat.
 func TestPaper(t *testing.T) {
 	img := image.NewRGBA(image.Rect(0, 0, Width, Height))
 	drawPaper(img)
@@ -153,19 +153,44 @@ func TestPaper(t *testing.T) {
 			t.Errorf("corner %v = %v, want the accent", c, got)
 		}
 	}
-	// Just outside the sheet's edge, away from the corners, is plain mat.
-	for x := inset + markArm + 1; x < Width-inset-markArm-1; x++ {
-		for _, y := range []int{inset - 1, Height - inset} {
-			if got := at(x, y); got != mat {
-				t.Fatalf("(%d,%d) next to the edge = %v, want plain mat", x, y, got)
+}
+
+// The mat is one colour: every pixel outside the sheet, bar the corner
+// marks' arms, is --bg, on a whole rendered card.
+func TestPlainMat(t *testing.T) {
+	b, err := Render(Card{Title: "Hello, world", Footer: "Oct 6, 2026 · 4 min read"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, err := png.Decode(bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sheetRect := image.Rect(inset, inset, Width-inset, Height-inset)
+	nearMark := func(x, y int) bool {
+		for _, c := range []image.Point{sheetRect.Min, {sheetRect.Max.X - 1, sheetRect.Min.Y}, {sheetRect.Min.X, sheetRect.Max.Y - 1}, sheetRect.Max.Sub(image.Pt(1, 1))} {
+			if abs(x-c.X) <= markArm && abs(y-c.Y) <= markArm {
+				return true
+			}
+		}
+		return false
+	}
+	want := color.RGBAModel.Convert(mat)
+	for y := 0; y < Height; y++ {
+		for x := 0; x < Width; x++ {
+			if image.Pt(x, y).In(sheetRect) || nearMark(x, y) {
+				continue
+			}
+			if got := color.RGBAModel.Convert(img.At(x, y)); got != want {
+				t.Fatalf("mat at (%d,%d) = %v, want %v", x, y, got, want)
 			}
 		}
 	}
-	for y := inset + markArm + 1; y < Height-inset-markArm-1; y++ {
-		for _, x := range []int{inset - 1, Width - inset} {
-			if got := at(x, y); got != mat {
-				t.Fatalf("(%d,%d) next to the edge = %v, want plain mat", x, y, got)
-			}
-		}
+}
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
 	}
+	return n
 }
