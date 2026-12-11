@@ -315,9 +315,11 @@ h1, h2, h3, h4 {
 }
 .theme-toggle { transition: color var(--dur-1) var(--ease-out); }
 .theme-toggle:hover { color: var(--fg); }
-/* The half-filled circle turns over with the theme (no motion of its own:
-   the page's crossfade carries it). */
-.theme-toggle svg { display: block; }
+/* The half-filled circle turns over with the theme: a half turn clockwise
+   into dark, back again into light. Inside a theme crossfade it turns as
+   its own view-transition group (see navigation, below); without view
+   transitions, by this transform transition. */
+.theme-toggle svg { display: block; transition: transform 320ms var(--ease-out); }
 .dark .theme-toggle svg { transform: rotate(180deg); }
 
 /* --------------------------------------------------------------- hero */
@@ -1644,6 +1646,48 @@ h1, h2, h3, h4 {
 .theme-switching::view-transition-new(*) {
   animation-duration: var(--dur-2);
   animation-timing-function: var(--ease-out);
+}
+/* A theme switch changes the whole page, so it is captured as one picture.
+   ClientRouter names <main> (its scope attribute), and a named element is
+   captured as its own group, painted above the root's: mid-crossfade the
+   article would cover the sticky header. Unnamed, it stays in the root's
+   picture, under the header. isolation keeps <main> the stacking context
+   its name made it (the corner marks inside it count on that), so nothing
+   restacks between the snapshots and the page after. */
+.theme-switching [data-astro-transition-scope] {
+  view-transition-name: none;
+  isolation: isolate;
+}
+/* The theme icon is the one exception: its own group, so it can turn. The
+   group stays put at the new state, already turned, so both pictures turn
+   in from where the icon was, together, and crossfade like the page:
+   always on top of each other, so the icon never shows twice. Its group
+   paints above the root, but it's inside the header, over everything
+   anyway. */
+.theme-switching .theme-toggle svg { view-transition-name: theme-icon; }
+.theme-switching::view-transition-group(theme-icon) { animation: none; }
+.theme-switching::view-transition-old(theme-icon),
+.theme-switching::view-transition-new(theme-icon) {
+  mix-blend-mode: plus-lighter;
+  animation-duration: 320ms;
+  animation-timing-function: var(--ease-out);
+}
+.theme-switching::view-transition-old(theme-icon) { animation-name: theme-icon-to-light, theme-icon-out; }
+.theme-switching::view-transition-new(theme-icon) { animation-name: theme-icon-to-light, theme-icon-in; }
+.theme-switching.dark::view-transition-old(theme-icon) { animation-name: theme-icon-to-dark, theme-icon-out; }
+.theme-switching.dark::view-transition-new(theme-icon) { animation-name: theme-icon-to-dark, theme-icon-in; }
+/* Clockwise into dark, back into light, as the transition below. */
+@keyframes theme-icon-to-dark  { from { transform: rotate(-180deg); } }
+@keyframes theme-icon-to-light { from { transform: rotate(180deg); } }
+@keyframes theme-icon-out { to   { opacity: 0; } }
+@keyframes theme-icon-in  { from { opacity: 0; } }
+/* Without view transitions the icon turns by its own transform transition,
+   which the hold above would stop. .theme-crossfade marks a switch that
+   does have one, where the group turns it instead. */
+@media (prefers-reduced-motion: no-preference) {
+  .theme-switching:not(.theme-crossfade) .theme-toggle svg {
+    transition: transform 320ms var(--ease-out) !important;
+  }
 }
 
 /* Reduced motion: nothing moves or fades. One switch for the whole site

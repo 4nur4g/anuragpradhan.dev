@@ -214,9 +214,10 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
             on ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
           });
         };
-        // Switching the theme crossfades the whole page (global.css,
-        // .theme-switching) where view transitions exist; elsewhere, and
-        // under reduced motion, it's instant.
+        // Switching the theme crossfades the whole page, as one picture,
+        // and turns the icon (global.css, .theme-switching) where view
+        // transitions exist; elsewhere the colours change at once and the
+        // icon turns by a transition. Under reduced motion nothing moves.
         const switchTheme = () => {
           const dark = document.documentElement.classList.toggle("dark");
           try { localStorage.setItem("theme", dark ? "dark" : "light"); } catch {}
@@ -235,7 +236,13 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
             requestAnimationFrame(() => requestAnimationFrame(done));
             return;
           }
-          document.startViewTransition(switchTheme).finished.finally(done);
+          // .theme-crossfade: the icon turns as its own group, not by its
+          // transform transition (global.css).
+          root.classList.add("theme-crossfade");
+          document.startViewTransition(switchTheme).finished.finally(() => {
+            done();
+            root.classList.remove("theme-crossfade");
+          });
         });
 
         // A copy button in each code block's header. The header and its
