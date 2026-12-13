@@ -17,10 +17,9 @@ Clone the repository, then follow [the README's "Run it locally"](./README.md#ru
 has the commands, once; this page explains them.
 
 - **Develop** is the default. Postgres and S3Mock run in Docker; the API (with Air) and the site
-  (Astro's dev server) run on your machine. Saving CSS, or a `<style>` block, updates the open page
-  in place; saving a page in `src/pages/` reloads it. After editing a component, reload the page
-  yourself: the server already has the change, but Astro 7.3 doesn't tell the browser. Saving a
-  Go file rebuilds and restarts the API. Use it for design and code work.
+  (Astro's dev server) run on your machine. Saving CSS, or a component's `<style>` block, updates
+  the open page in place; saving markup in a page or a component reloads the page by itself.
+  Saving a Go file rebuilds and restarts the API. Use it for design and code work.
 - **Run the production build** runs the real Dockerfiles: the built site, as production serves
   it, with no dev server. Use it to check a change before you send it, especially one to the
   Dockerfiles, the build or anything that behaves differently once built. It doesn't see your
@@ -108,9 +107,14 @@ If you change `infra/`, also run `pnpm infra:typecheck`.
 
 ## Pull requests
 
-- Branch from `main`; one change per PR, with what changed and why in the description, and
+- **Fork the repository** and branch from `main` in your fork, then open the PR from there.
+  Collaborators the owner has added can push a branch to this repository directly instead.
+- One change per PR, with what changed and why in the description, and
   screenshots for anything visual.
 - **Don't include real post content.** `posts/` holds the owner's writing, © all rights reserved
   ([`CONTENT-LICENSE.md`](./CONTENT-LICENSE.md)). Use or extend `seed/` for examples and tests.
+- Every PR needs the owner's approval before it can merge (`main` is protected, and
+  [`CODEOWNERS`](./.github/CODEOWNERS) names the owner). New commits after an approval need a
+  fresh one. PRs are squash-merged.
 - Deploying needs the owner's Cloudflare and Railway accounts, so it's the owner's job: PRs are
   never deployed by their author. The runbook is [`infra/README.md`](./infra/README.md).
