@@ -17,9 +17,10 @@ Clone the repository, then follow [the README's "Run it locally"](./README.md#ru
 has the commands, once; this page explains them.
 
 - **Develop** is the default. Postgres and S3Mock run in Docker; the API (with Air) and the site
-  (Astro's dev server) run on your machine. Saving a `.astro` or CSS file updates the open page
-  without a reload; saving a Go file rebuilds and restarts the API. Use it for design and code
-  work.
+  (Astro's dev server) run on your machine. Saving CSS, or a `<style>` block, updates the open page
+  in place; saving a page in `src/pages/` reloads it. After editing a component, reload the page
+  yourself: the server already has the change, but Astro 7.3 doesn't tell the browser. Saving a
+  Go file rebuilds and restarts the API. Use it for design and code work.
 - **Run the production build** runs the real Dockerfiles: the built site, as production serves
   it, with no dev server. Use it to check a change before you send it, especially one to the
   Dockerfiles, the build or anything that behaves differently once built. It doesn't see your
@@ -73,10 +74,10 @@ What's in it and why: [`seed/README.md`](./seed/README.md).
 
 **Mermaid diagrams show as code at first.** Readers never download mermaid: a browser draws each
 diagram once, and the site serves the stored drawing, falling back to the code until there is
-one. The seed publishes from the command line, where there's no browser, so the API tries to send
-one of its own (a local Chrome, or Cloudflare's in production); in Docker there's none. To draw
-them, open the post in the editor: your browser draws and stores them, and the page shows them
-from then on.
+one. The seed publishes from the command line, where there's no browser, so the API uses one of its
+own: in Develop, a Chrome installed on your machine draws them within seconds of `pnpm seed`; the
+production build's containers have none. Either way, opening the post in the editor draws them:
+your browser does it and stores the drawing, and the page shows it from then on.
 
 ## Checks
 

@@ -59,8 +59,8 @@ link. Nine **tags**, with descriptions of different lengths (one empty), used by
 
 **Mermaid** diagrams show as code until a browser has drawn them: readers never download
 mermaid, the site serves a stored drawing. The seed publishes from the command line, so the API
-tries a browser of its own (a local Chrome; in Docker there's none). Open the post in the local
-editor and your browser draws and stores them.
+uses a browser of its own: a Chrome on your machine in Develop; in Docker there's none. Opening
+the post in the local editor draws them too: your browser draws and stores them.
 
 **The resume** isn't seeded. `/resume` and the homepage's contact links show the owner's resume,
 which migration `0006` puts in every new database; it's © Anurag Pradhan, all rights reserved
