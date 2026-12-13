@@ -19,6 +19,52 @@ links to it rather than repeating it:
 
 ## The system at a glance
 
+```mermaid
+flowchart LR
+  reader(["Reader's browser"])
+  author(["Author's browser<br/>/login, /admin"])
+  claude(["MCP clients<br/>Claude Code, claude.ai"])
+
+  subgraph cf["Cloudflare"]
+    edge["anuragpradhan.dev<br/>DNS, edge cache, rate limit"]
+    cdn["cdn.anuragpradhan.dev<br/>R2 domain, /images/ only"]
+    r2[("R2 bucket<br/>bodies, images, drawings, PDFs")]
+    cfbr["Browser Rendering<br/>(fallback)"]
+    purgeapi["Cache purge API"]
+  end
+
+  subgraph rw["Railway: shared project 'apps'"]
+    web["anuragpradhan-web<br/>Astro SSR :4321"]
+    api["anuragpradhan-api<br/>Go: API :8080 (private)<br/>MCP :8090"]
+    pg[("Postgres 18<br/>database anuragpradhan_dev")]
+  end
+
+  subgraph mini["Mac Mini at home"]
+    browserd["browserd + Chrome<br/>via Cloudflare Tunnel<br/>browser.anuragpradhan.dev"]
+    backup["weekly post backup<br/>backup-posts.sh"]
+  end
+
+  gh[("Private GitHub repo<br/>anuragpradhan.dev-posts")]
+
+  reader --> edge
+  reader -->|images| cdn
+  author --> edge
+  edge --> web
+  cdn --- r2
+  web -->|private network| api
+  claude -->|"mcp.anuragpradhan.dev<br/>(DNS only)"| api
+  api --> pg
+  api --> r2
+  api -->|"draw / print: first"| browserd
+  api -->|"then"| cfbr
+  browserd -.->|loads site pages| edge
+  cfbr -.->|loads site pages| edge
+  api --> purgeapi
+  backup -->|"publish --pull-all<br/>(TCP proxy)"| pg
+  backup --> r2
+  backup -->|git push| gh
+```
+
 Readers only ever talk to Cloudflare: pages come from `web` through the edge, images from the
 bucket's own domain. `api` has no public address except the MCP port's custom domain. The
 browsers that draw diagrams and print the resume load the site's own pages, like any reader.
@@ -140,8 +186,85 @@ needs an R2 client and a Postgres connection — exactly what `internal/storage`
 
 ## 3. Data model
 
+```mermaid
+erDiagram
+  posts {
+    bigint id PK
+    text slug UK
+    text title
+    text_array tags "tag slugs"
+    text r2_key "body in R2"
+    text og_key "share card in R2"
+    text status "draft | published"
+    timestamptz published_at
+    int revision "optimistic lock"
+    text edited_via "cli | web | mcp"
+  }
+  tags {
+    text slug PK
+    text label
+    text description
+  }
+  series {
+    bigint id PK
+    text slug UK
+    text title
+    int position "homepage order"
+    int revision
+  }
+  series_posts {
+    bigint series_id PK, FK
+    int position PK "part number"
+    bigint post_id FK, UK "one series per post"
+  }
+  start_here {
+    bigint post_id PK, FK
+    int position UK
+  }
+  list_revisions {
+    text name PK "tags | start_here"
+    int revision
+  }
+  diagram_jobs {
+    text slug PK "a post's slug"
+    text state "queued | running | done | failed"
+    int attempts
+    timestamptz locked_until "lease"
+    jsonb failures
+  }
+  resume_draft {
+    int id PK "always 1"
+    jsonb data
+    int revision
+    int published_revision
+  }
+  resume_versions {
+    int version PK
+    jsonb data
+    text pdf_key
+    text pdf_status
+  }
+  oauth_clients {
+    text client_id PK
+    text_array redirect_uris
+  }
+  oauth_secrets {
+    bytea hash PK "SHA-256 only"
+    text kind "code | access | refresh | upload"
+    text family
+    text client_id
+  }
 
-The `posts` table, as `0001`–`0004` leave it:
+  series ||--o{ series_posts : "has parts"
+  posts ||--o| series_posts : "is a part"
+  posts ||--o| start_here : "is listed"
+  tags |o..o{ posts : "by slug, no FK"
+  posts ||..o| diagram_jobs : "by slug, no FK"
+  oauth_clients |o..o{ oauth_secrets : "by client_id, no FK"
+```
+
+Solid lines are foreign keys (`ON DELETE CASCADE`); dotted ones are matched by value. The
+`posts` table, as `0001`–`0004` leave it:
 
 ```sql
 CREATE TABLE posts (
@@ -283,6 +406,34 @@ coupled. `golang-migrate` is just the migration half, used here as a **Go librar
 
 ## 4. Content flow
 
+```mermaid
+flowchart TB
+  subgraph writers["Three ways to write"]
+    editor["Editor in the browser<br/>/admin on web"]
+    mcp["MCP client<br/>tools on api :8090"]
+    cli["Publisher CLI<br/>cmd/publish, on a laptop<br/>or the Mac Mini"]
+  end
+
+  editor -->|"X-Admin-Token<br/>/admin/api"| editing["internal/editing"]
+  mcp --> editing
+  editing --> save["publishing.Publisher.Save<br/>check tags, images, revision"]
+  cli -->|"no API: own DB and R2 keys"| save
+
+  save -->|"body, images, share card<br/>content-hashed keys"| r2[("R2")]
+  save -->|"row, revision + 1"| pg[("Postgres")]
+
+  editing -->|"live post"| purge["Cloudflare purge<br/>tag html"]
+  cli -->|"production"| purge
+
+  editor -.->|"draws missing diagrams itself<br/>(mermaid.js), PUT …/diagrams"| store["Store each drawing<br/>render.CleanSVG"]
+  editing -.->|"MCP saves: queue"| jobs[("diagram_jobs")]
+  cli -.->|queue| jobs
+  jobs --> worker["drawqueue in api"]
+  worker -->|"/draw-diagrams?token=…"| browsers["Browser: Mac Mini,<br/>else Cloudflare,<br/>else local Chrome"]
+  browsers --> store
+  store -->|"diagrams/slug/hash.json"| r2
+  store -->|"live post"| purge
+```
 
 A post is written in one of three places, and all of them save through the same code,
 `publishing.Publisher.Save`:
@@ -818,6 +969,43 @@ the same change, never later.
 
 ## 6. Environments
 
+```mermaid
+flowchart LR
+  subgraph dev["Local: Develop"]
+    direction TB
+    devweb["astro dev :4321"] --> devapi["air: cmd/api :8080, MCP :8090"]
+    devapi --> devdb[("docker: Postgres :5433")]
+    devapi --> devs3[("docker: S3Mock :9090")]
+    devapi -.->|draws diagrams| chrome["local Chrome"]
+  end
+
+  subgraph build["Local: production build"]
+    direction TB
+    cweb["web container :4321"] --> capi["api container :8080, MCP :8090"]
+    capi --> cdb[("db: Postgres :5433")]
+    capi --> cs3[("r2: S3Mock :9090")]
+  end
+
+  subgraph staging["Owner only: staging bucket"]
+    direction TB
+    sapi["local API or publisher<br/>with backend/.env.r2"] --> sdb[("docker: Postgres :5433")]
+    sapi --> sr2[("R2 anuragpradhan-dev-staging")]
+  end
+
+  subgraph prod["Production"]
+    direction TB
+    pweb["Railway web"] --> papi["Railway api"]
+    papi --> ppg[("Railway Postgres")]
+    papi --> pr2[("R2 anuragpradhan-dev-production")]
+    papi -.-> pbr["Mac Mini browserd,<br/>Cloudflare Browser Rendering"]
+    papi -.-> ppurge["Cloudflare purge"]
+  end
+
+  seed["pnpm seed<br/>publish --env local"] --> devdb
+  seed --> build
+  laptop["publisher on a laptop<br/>--env production"] --> ppg
+  laptop --> pr2
+```
 
 There are three places the code runs: on a laptop, offline (two routes); on a laptop against the
 owner's staging bucket; and in production. There is no deployed staging stack: the staging bucket
