@@ -25,7 +25,7 @@ Cloudflare R2. Prerequisites: Docker, Node 24, pnpm, Go; Air (`go install
 github.com/air-verse/air@latest`) is optional. [`CONTRIBUTING.md`](./CONTRIBUTING.md) has the
 rest: which route when, moving ports that are taken, the checks, and how to send a change.
 
-**1. Develop** — the one to use for design and code work. Postgres and S3Mock run in Docker; the
+**1. Develop:** the one to use for design and code work. Postgres and S3Mock run in Docker; the
 API and the site run on your machine and reload as you edit.
 
 ```sh
@@ -38,7 +38,7 @@ pnpm --filter anuragpradhan-web dev  # site on :4321, hot reload; in a second te
 pnpm seed                            # sample content; in a third
 ```
 
-**2. Run the production build** — to check a change the way production runs it: the site, API
+**2. Run the production build:** to check a change the way production runs it: the site, API
 and MCP server built from the real Dockerfiles, in containers. There's no live reload: after an
 edit, run the first command again to rebuild. Stop the dev servers first; they use the same ports.
 
