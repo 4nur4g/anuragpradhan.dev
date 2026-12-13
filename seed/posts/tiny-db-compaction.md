@@ -35,8 +35,8 @@ sequenceDiagram
     C->>C: delete the old segments
 ```
 
-The diagram above is a mermaid block. In the stack on your laptop it shows as code until the API
-has drawn it, which needs a browser the API can find.
+The diagram above is a mermaid block. In the stack on your laptop it shows as code until a browser
+has drawn it: open this post in the editor once, and it's drawn and stored.
 
 ## When to run it
 

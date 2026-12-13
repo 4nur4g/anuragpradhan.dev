@@ -11,41 +11,29 @@ accounts, and nothing you do locally can reach the live site.
 - **Go 1.27**, for the API and the publisher, which `pnpm seed` runs.
 - Optional: **Air** for live reload of the API, `go install github.com/air-verse/air@latest`.
 
-## Quick start
+## Getting it running
 
-```sh
-git clone https://github.com/4nur4g/anuragpradhan.dev.git
-cd anuragpradhan.dev
-pnpm install
-```
+Clone the repository, then follow [the README's "Run it locally"](./README.md#run-it-locally). It
+has the commands, once; this page explains them.
 
-Then start the site in one of two ways. **Option A** is the quickest; **Option B** reloads as you
-edit. Both are offline: [S3Mock](https://github.com/adobe/S3Mock) stands in for Cloudflare R2.
+- **Develop** is the default. Postgres and S3Mock run in Docker; the API (with Air) and the site
+  (Astro's dev server) run on your machine. Saving a `.astro` or CSS file updates the open page
+  without a reload; saving a Go file rebuilds and restarts the API. Use it for design and code
+  work.
+- **Run the production build** runs the real Dockerfiles: the built site, as production serves
+  it, with no dev server. Use it to check a change before you send it, especially one to the
+  Dockerfiles, the build or anything that behaves differently once built. It doesn't see your
+  edits until you rebuild with `docker compose up --build -d`. The data lives in the `db` and
+  `r2` containers, so it survives a rebuild, and survives switching between the two routes: to
+  go back to Develop, `docker compose stop api web` and start the dev servers.
+- **The staging bucket** is the owner's: it needs the Cloudflare account.
 
-**Option A: everything in containers**, using the real Dockerfiles:
-
-```sh
-docker compose up --build -d   # site, API, MCP server, Postgres, S3Mock
-pnpm seed                      # the sample content
-```
-
-**Option B: dev servers with live reload.** Postgres and S3Mock still run in containers:
-
-```sh
-docker compose up -d db r2     # if Option A is running: docker compose stop api web
-cp backend/.env.example backend/.env
-cp frontend/.env.example frontend/.env
-(cd backend && air)                  # API on :8080, migrates on boot; or: go run ./cmd/api
-pnpm --filter anuragpradhan-web dev  # site on :4321, in a second terminal
-pnpm seed                            # in a third
-```
-
-Then open <http://localhost:4321>. To use the editor, go to <http://localhost:4321/login> and sign
-in as **`admin`** with the password **`local-admin-password`**. That login, the admin token and
-the session secret in `docker-compose.yml` and the `.env.example` files are **local-only**: they
-exist for your laptop and are used nowhere else. For a password of your own, run
-`pnpm --filter anuragpradhan-web admin:hash-password` and put what it prints in
-`frontend/.env` as `ADMIN_PASSWORD_HASH` (Option B), or in `docker-compose.yml` (Option A).
+**The editor.** Sign in at <http://localhost:4321/login> as **`admin`** with the password
+**`local-admin-password`**. That login, the admin token and the session secret in
+`docker-compose.yml` and the `.env.example` files are **local-only**: they exist for your laptop
+and are used nowhere else. For a password of your own, run
+`pnpm --filter anuragpradhan-web admin:hash-password` and put what it prints in `frontend/.env`
+as `ADMIN_PASSWORD_HASH` (Develop), or in `docker-compose.yml` (production build).
 
 ### Ports
 
@@ -57,17 +45,22 @@ exist for your laptop and are used nowhere else. For a password of your own, run
 | Postgres | **5433** (not 5432, so it doesn't clash with one you already run) | `LOCAL_DB_PORT` |
 | S3Mock | 9090 | `LOCAL_S3_PORT` |
 
-If one is taken, set the variable for both Compose and `pnpm seed`, e.g.:
+If one is taken, export the variables before the README's commands; Compose and `pnpm seed` both
+read them:
 
 ```sh
 export LOCAL_WEB_PORT=14321 LOCAL_API_PORT=18080 LOCAL_MCP_PORT=18090 LOCAL_DB_PORT=15433 LOCAL_S3_PORT=19090
-docker compose up --build -d
-pnpm seed
 ```
 
-For Option B, also change the matching ports in `backend/.env` (`DATABASE_URL`, `PORT`,
-`R2_ENDPOINT`, `MCP_PORT`, `MCP_URL`, `SITE_URL`) and `frontend/.env` (`API_URL`, `SITE_URL`), and
-start the site with `pnpm --filter anuragpradhan-web dev --port 14321`.
+For Develop, the dev servers read their ports from the `.env` files instead, so after copying the
+examples, change them to match, and give the site its port when you start it:
+
+```sh
+sed -i.bak -e 's/:5433/:15433/' -e 's/^PORT=8080/PORT=18080/' -e 's/:9090/:19090/' \
+  -e 's/^MCP_PORT=8090/MCP_PORT=18090/' -e 's/:8090/:18090/' -e 's/:4321/:14321/' backend/.env
+sed -i.bak -e 's/:8080/:18080/' -e 's/:4321/:14321/' frontend/.env
+pnpm --filter anuragpradhan-web dev --port 14321
+```
 
 ### Sample content
 
@@ -77,6 +70,13 @@ a draft and a scheduled post, months enough for the archive's two columns. It on
 the stack on your machine, and refuses otherwise. Run it as often as you like; a second run
 changes nothing. `docker compose down -v` empties the database and the bucket to start again.
 What's in it and why: [`seed/README.md`](./seed/README.md).
+
+**Mermaid diagrams show as code at first.** Readers never download mermaid: a browser draws each
+diagram once, and the site serves the stored drawing, falling back to the code until there is
+one. The seed publishes from the command line, where there's no browser, so the API tries to send
+one of its own (a local Chrome, or Cloudflare's in production); in Docker there's none. To draw
+them, open the post in the editor: your browser draws and stores them, and the page shows them
+from then on.
 
 ## Checks
 

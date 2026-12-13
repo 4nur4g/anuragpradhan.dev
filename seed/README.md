@@ -57,9 +57,10 @@ Curation: **Start here** has five posts. There are **four series**, of 4, 3, 2 a
 cards in rows of three leave the second row short, so the homepage fills it with the "all series"
 link. Nine **tags**, with descriptions of different lengths (one empty), used by 1 to 5 posts.
 
-**Mermaid** diagrams are drawn by a browser the API finds: until then, they show as code. In
-docker-compose there's no browser, so they stay code; with dev servers on a machine with Chrome
-they may be drawn.
+**Mermaid** diagrams show as code until a browser has drawn them: readers never download
+mermaid, the site serves a stored drawing. The seed publishes from the command line, so the API
+tries a browser of its own (a local Chrome; in Docker there's none). Open the post in the local
+editor and your browser draws and stores them.
 
 **The resume** isn't seeded. `/resume` and the homepage's contact links show the owner's resume,
 which migration `0006` puts in every new database; it's © Anurag Pradhan, all rights reserved

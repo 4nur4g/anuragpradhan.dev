@@ -20,40 +20,42 @@ isn't. See [License](#license).
 
 ## Run it locally
 
-Everything runs offline, with [S3Mock](https://github.com/adobe/S3Mock) standing in for Cloudflare
-R2. [`CONTRIBUTING.md`](./CONTRIBUTING.md) has the details: ports, checks, and how to send a change.
+Two routes, both offline, with [S3Mock](https://github.com/adobe/S3Mock) standing in for
+Cloudflare R2. Prerequisites: Docker, Node 24, pnpm, Go; Air (`go install
+github.com/air-verse/air@latest`) is optional. [`CONTRIBUTING.md`](./CONTRIBUTING.md) has the
+rest: which route when, moving ports that are taken, the checks, and how to send a change.
 
-Prerequisites: Docker, Node 24, pnpm, Go. Air (`go install github.com/air-verse/air@latest`) is optional.
+**1. Develop** — the one to use for design and code work. Postgres and S3Mock run in Docker; the
+API and the site run on your machine and reload as you edit.
 
 ```sh
 pnpm install
-
-# Option A: everything in containers, using the real Dockerfiles
-docker compose up --build -d         # site on :4321, API :8080, MCP :8090, Postgres :5433, S3Mock :9090
-pnpm seed                            # sample posts, tags, series and Start here
-
-# Option B: dev servers with live reload; Postgres and S3Mock in containers
-docker compose up -d db r2           # if Option A is running: docker compose stop api web
+docker compose up -d db r2           # Postgres on :5433, S3Mock on :9090
 cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
-(cd backend && air)                  # API on :8080, migrates on boot (or: go run ./cmd/api)
-pnpm --filter anuragpradhan-web dev  # site on :4321, in another terminal
-pnpm seed                            # in another
+(cd backend && air)                  # API on :8080, reloads on save (or: go run ./cmd/api)
+pnpm --filter anuragpradhan-web dev  # site on :4321, hot reload; in a second terminal
+pnpm seed                            # sample content; in a third
 ```
 
-Open <http://localhost:4321>, and <http://localhost:4321/login> for the editor: `admin` /
-`local-admin-password`. Those credentials, and every other value in `docker-compose.yml` and the
-`.env.example` files, are local-only. Compose's Postgres is on **5433**, so it doesn't clash with
-one you already run; any port that's taken can be moved (see
-[`CONTRIBUTING.md`](./CONTRIBUTING.md#ports)).
+**2. Run the production build** — to check a change the way production runs it: the site, API
+and MCP server built from the real Dockerfiles, in containers. There's no live reload: after an
+edit, run the first command again to rebuild. Stop the dev servers first; they use the same ports.
 
-`pnpm seed` publishes the made-up, MIT-licensed sample content in [`seed/`](./seed/) and refuses
-any target that isn't on your machine. Running it again changes nothing; `docker compose down -v`
-starts from nothing.
+```sh
+docker compose up --build -d         # site :4321, API :8080, MCP :8090, Postgres :5433, S3Mock :9090
+pnpm seed                            # sample content, if this database doesn't have it yet
+```
 
-**Option C, for the owner:** the dev servers against the Cloudflare staging bucket.
-`pnpm infra:deploy:staging` (it needs the Cloudflare login) writes `backend/.env.r2`; delete the
-`R2_*` lines from `backend/.env`, which would otherwise win over it.
+Either way, open <http://localhost:4321>; the editor is at `/login`, as `admin` /
+`local-admin-password`. That login and every other value in `docker-compose.yml` and the
+`.env.example` files are local-only. `pnpm seed` loads the made-up, MIT-licensed posts in
+[`seed/`](./seed/), only ever into the stack on your machine; a second run changes nothing, and
+`docker compose down -v` starts from nothing.
+
+**3. Owner only: the Cloudflare staging bucket.** Develop against real R2 instead of S3Mock:
+`pnpm infra:deploy:staging` (it needs the owner's Cloudflare login) writes `backend/.env.r2`;
+delete the `R2_*` lines from `backend/.env`, which would otherwise win over it.
 
 ## Write in the browser
 
@@ -86,7 +88,7 @@ markdown marks shown but dimmed. Above it, a quiet bar:
 Saving a published post, publishing and unpublishing purge Cloudflare's cached pages, as a
 publish does. Saving a draft doesn't: readers can't see it.
 
-Locally, both Option A and Option B have the editor on, with the username `admin` and the
+Locally, both routes have the editor on, with the username `admin` and the
 password `local-admin-password`: docker-compose sets it, and so do the `.env.example` files (the
 API's `ADMIN_API_TOKEN`, and the site's same token plus `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` and
 `SESSION_SECRET`; see [`ARCHITECTURE.md`](./ARCHITECTURE.md#6-environments)). For production, see
@@ -147,7 +149,7 @@ colors", "publish it"). Saving a post that's already live updates the site at on
 editor's **update** does. A new post starts as a draft until you ask Claude to publish it. For an
 image on your phone or laptop, Claude gives you a one-time upload link.
 
-**Locally**, with Option A or Option B (`backend/.env.example` turns the MCP server on):
+**Locally**, on either route (`backend/.env.example` turns the MCP server on):
 
 ```sh
 claude mcp add --transport http blog-local http://localhost:8090/mcp

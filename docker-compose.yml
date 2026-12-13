@@ -2,8 +2,8 @@
 # and S3Mock standing in for R2. Not used for deployment (see infra/).
 # README.md "Run it locally" and CONTRIBUTING.md are the instructions:
 #
-#   docker compose up --build   # Option A: everything in containers
-#   docker compose up -d db r2  # Option B: just the database and the bucket
+#   docker compose up -d db r2  # "Develop": just the database and the bucket
+#   docker compose up --build   # "Run the production build": everything
 #   pnpm seed                   # the sample posts, tags, series, Start here
 #   open http://localhost:4321  # the editor: /login, admin / local-admin-password
 #

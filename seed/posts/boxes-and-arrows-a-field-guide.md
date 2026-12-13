@@ -36,5 +36,5 @@ flowchart LR
     server -->|2. on a miss| db[(Database)]
 ```
 
-Locally it shows as code until the API has drawn it. [Part 2](/blog/when-a-diagram-should-be-a-table)
+Locally it shows as code until it's drawn: open the post in the editor once. [Part 2](/blog/when-a-diagram-should-be-a-table)
 is about when not to draw at all.
