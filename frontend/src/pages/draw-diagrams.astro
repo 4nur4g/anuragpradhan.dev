@@ -15,7 +15,9 @@ if (!slug || !post) return new Response("Not found", { status: 404, headers: { "
 const res = await missingDiagrams(slug, post.markdown);
 if (res.status !== 200) throw new Error(`missing diagrams for ${slug}: ${res.status} ${res.body.error ?? ""}`);
 const sources = (res.body as { missing?: string[] }).missing ?? [];
-// In a <script> element, only "</script" could end it early.
+// Inside a script element, only a closing script tag could end it early.
+// (No literal tags in this comment: Vite's dependency scanner reads .astro
+// files as HTML, frontmatter included, and would take one for a script.)
 const json = JSON.stringify(sources).replace(/</g, "\\u003c");
 ---
 
