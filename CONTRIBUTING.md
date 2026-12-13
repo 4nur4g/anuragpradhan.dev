@@ -17,10 +17,9 @@ Clone the repository, then follow [the README's "Run it locally"](./README.md#ru
 has the commands, once; this page explains them.
 
 - **Develop** is the default. Postgres and S3Mock run in Docker; the API (with Air) and the site
-  (Astro's dev server) run on your machine. Saving CSS, or a `<style>` block, updates the open page
-  in place; saving a page in `src/pages/` reloads it. After editing a component, reload the page
-  yourself: the server already has the change, but Astro 7.3 doesn't tell the browser. Saving a
-  Go file rebuilds and restarts the API. Use it for design and code work.
+  (Astro's dev server) run on your machine. Saving CSS, or a component's `<style>` block, updates
+  the open page in place; saving markup in a page or a component reloads the page by itself.
+  Saving a Go file rebuilds and restarts the API. Use it for design and code work.
 - **Run the production build** runs the real Dockerfiles: the built site, as production serves
   it, with no dev server. Use it to check a change before you send it, especially one to the
   Dockerfiles, the build or anything that behaves differently once built. It doesn't see your
