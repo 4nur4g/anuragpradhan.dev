@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="150" viewBox="0 0 760 150" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14">
+  <!-- Seed image for the sample content: drawn for this repository, MIT. -->
+  <rect width="760" height="150" fill="#faf9f6"/>
+  <defs><marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#333"/></marker></defs>
+  <g fill="none" stroke="#333" stroke-width="1.5">
+    <rect x="20" y="50" width="130" height="50" rx="6"/>
+    <rect x="210" y="50" width="130" height="50" rx="6"/>
+    <rect x="400" y="50" width="130" height="50" rx="6"/>
+    <rect x="590" y="50" width="150" height="50" rx="6"/>
+    <path d="M150 75 H205" marker-end="url(#h)"/><path d="M340 75 H395" marker-end="url(#h)"/><path d="M530 75 H585" marker-end="url(#h)"/>
+  </g>
+  <g fill="#333" text-anchor="middle">
+    <text x="85" y="80">cat access.log</text><text x="275" y="80">grep " 500 "</text><text x="465" y="80">cut -d' ' -f7</text><text x="665" y="80">sort | uniq -c</text>
+  </g>
+  <g fill="#777" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">
+    <text x="177" y="40">stdout → stdin</text><text x="367" y="40">one line at a time</text><text x="557" y="40">nothing on disk</text>
+  </g>
+</svg>

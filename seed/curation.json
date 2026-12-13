@@ -1,0 +1,46 @@
+{
+  "tags": [
+    { "slug": "databases", "label": "Databases", "description": "How data is stored, found and kept safe, from the bytes on disk up." },
+    { "slug": "storage", "label": "Storage", "description": "Files, disks and what happens when the power goes out." },
+    { "slug": "go", "label": "Go", "description": "Posts with Go in them." },
+    { "slug": "terminal", "label": "Terminal", "description": "Shells, pipes and the small programs that live in them. Mostly the commands I reach for every week, and the ones I always have to look up." },
+    { "slug": "tooling", "label": "Tooling", "description": "The tools around the code: build scripts, editors, keyboards." },
+    { "slug": "diagrams", "label": "Diagrams", "description": "Drawing pictures people actually read." },
+    { "slug": "writing", "label": "Writing", "description": "Writing about software, and writing in it: names, READMEs, posts." },
+    { "slug": "hardware", "label": "Hardware", "description": "" },
+    { "slug": "career", "label": "Career", "description": "Working with other people. Only a draft has this tag, so it has no posts on the site." }
+  ],
+  "series": [
+    {
+      "slug": "build-a-tiny-database",
+      "title": "Building a tiny database",
+      "description": "A toy key-value store, one idea at a time: an append-only log, an index, compaction, and surviving a crash.",
+      "posts": ["tiny-db-a-log-is-all-you-need", "tiny-db-indexes", "tiny-db-compaction", "tiny-db-crash-recovery-and-fsync"]
+    },
+    {
+      "slug": "terminal-habits",
+      "title": "Terminal habits",
+      "description": "Small commands that answer big questions.",
+      "posts": ["shell-pipelines-i-use-every-week", "a-small-makefile-goes-a-long-way", "reading-strace-output-without-panic"]
+    },
+    {
+      "slug": "drawing-diagrams",
+      "title": "Drawing diagrams people read",
+      "description": "Boxes, arrows, and knowing when to use a table instead.",
+      "posts": ["boxes-and-arrows-a-field-guide", "when-a-diagram-should-be-a-table"]
+    },
+    {
+      "slug": "field-notes",
+      "title": "Field notes",
+      "description": "",
+      "posts": ["field-notes-a-week-with-a-split-keyboard"]
+    }
+  ],
+  "start_here": [
+    "a-tour-of-the-sample-blog",
+    "tiny-db-a-log-is-all-you-need",
+    "write-the-readme-first",
+    "shell-pipelines-i-use-every-week",
+    "boxes-and-arrows-a-field-guide"
+  ]
+}

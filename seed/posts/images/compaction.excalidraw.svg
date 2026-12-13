@@ -1,0 +1,25 @@
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300">
+  <!-- svg-source:excalidraw -->
+  <!-- Seed drawing for the sample content, in Excalidraw's hand-drawn style: drawn for this repository, MIT. -->
+  <rect x="0" y="0" width="640" height="300" fill="#ffffff"/>
+  <g fill="none" stroke="#1e1e1e" stroke-width="2" stroke-linecap="round">
+    <path d="M32 42 C90 39, 150 41, 202 43 C204 70, 203 98, 201 122 C150 124, 90 122, 33 121 C31 95, 30 68, 32 42"/>
+    <path d="M30 172 C90 170, 150 173, 203 171 C205 200, 204 226, 202 252 C150 254, 92 251, 31 252 C29 225, 31 198, 30 172"/>
+    <path d="M412 104 C470 102, 540 105, 601 103 C603 132, 602 160, 600 190 C540 192, 470 189, 413 191 C410 160, 411 131, 412 104"/>
+    <path d="M206 84 C280 92, 340 120, 404 138"/>
+    <path d="M392 128 L405 139 L389 144"/>
+    <path d="M206 212 C280 204, 340 178, 404 160"/>
+    <path d="M388 154 L405 159 L393 170"/>
+  </g>
+  <g stroke="#e8590c" stroke-width="2" fill="none" stroke-linecap="round">
+    <path d="M60 70 L90 95"/><path d="M90 70 L60 95"/>
+    <path d="M60 200 L90 225"/><path d="M90 200 L60 225"/>
+  </g>
+  <g font-family="Virgil, 'Segoe Print', 'Comic Sans MS', cursive" font-size="18" fill="#1e1e1e">
+    <text x="105" y="80">a=1 b=2</text><text x="105" y="104">a=3</text>
+    <text x="105" y="210">b=9 c=4</text><text x="105" y="234">c=5</text>
+    <text x="440" y="140">a=3 b=9</text><text x="440" y="166">c=5</text>
+    <text x="236" y="30">old segments</text><text x="440" y="86">merged segment</text>
+    <text x="120" y="285" fill="#e8590c">crossed out: overwritten later</text>
+  </g>
+</svg>
