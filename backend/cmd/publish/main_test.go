@@ -374,3 +374,49 @@ func mustGetAny(t *testing.T, pub *publishing.Publisher, slug string) store.Post
 	}
 	return p
 }
+
+func TestLocalTargetsOnlyThisMachine(t *testing.T) {
+	// A staging file in the working directory, as backend/ has after
+	// `pnpm infra:deploy:staging`: --env local must not read it.
+	t.Chdir(t.TempDir())
+	os.WriteFile(".env.r2", []byte("R2_ENDPOINT=https://example.r2.cloudflarestorage.com\nDATABASE_URL=postgres://u:p@db.example.com/blog\n"), 0o600)
+	t.Setenv("R2_BUCKET", "blog")
+	t.Setenv("R2_ACCESS_KEY_ID", "x")
+	t.Setenv("R2_SECRET_ACCESS_KEY", "x")
+	t.Setenv("ADMIN_API_TOKEN", "")
+	t.Setenv("MCP_PORT", "")
+
+	local := func(db, r2 string) error {
+		t.Setenv("DATABASE_URL", db)
+		t.Setenv("R2_ENDPOINT", r2)
+		_, err := loadConfig("local")
+		return err
+	}
+	for _, c := range [][2]string{
+		{"postgres://postgres:dev@localhost:5433/blog?sslmode=disable", "http://localhost:9090"},
+		{"postgres://postgres:dev@127.0.0.1:5433/blog", "http://127.0.0.1:9090"},
+		{"postgres://postgres:dev@db:5432/blog", "http://r2:9090"},
+		{"postgres://postgres:dev@[::1]:5433/blog", "http://LOCALHOST:9090"},
+	} {
+		if err := local(c[0], c[1]); err != nil {
+			t.Errorf("%s, %s: %v; want accepted", c[0], c[1], err)
+		}
+	}
+	if got := os.Getenv("R2_ENDPOINT"); got != "http://LOCALHOST:9090" {
+		t.Errorf("R2_ENDPOINT = %q: --env local read .env.r2", got)
+	}
+	for _, c := range [][2]string{
+		{"postgres://u:secret@db.example.com:5432/blog", "http://localhost:9090"},
+		{"postgres://postgres:dev@localhost:5433/blog", "https://example.r2.cloudflarestorage.com"},
+		{"host=localhost dbname=blog", "http://localhost:9090"},
+		{"postgres://postgres:dev@localhost.example.com/blog", "http://localhost:9090"},
+	} {
+		err := local(c[0], c[1])
+		if err == nil || !strings.Contains(err.Error(), "refusing") {
+			t.Errorf("%s, %s: err %v; want a refusal", c[0], c[1], err)
+		}
+		if err != nil && strings.Contains(err.Error(), "secret") {
+			t.Errorf("the refusal shows the password: %v", err)
+		}
+	}
+}

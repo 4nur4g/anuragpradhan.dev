@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -125,6 +126,54 @@ func (p *Publisher) Save(ctx context.Context, d Draft, expected int, via string)
 
 // checkImages makes sure every image the body references is either in the
 // draft or already in the bucket, so a typo can't publish a broken image.
+// Unchanged reports whether saving d would store what's already there: the
+// same title, description, tags, status, date, body and share card, last
+// saved from a file, with the body, card and images all still in the
+// bucket. The local seed (cmd/publish --env local) skips such posts, so
+// running it twice changes nothing.
+func (p *Publisher) Unchanged(ctx context.Context, d Draft) (bool, error) {
+	cur, err := p.Store.GetAny(ctx, d.Meta.Slug)
+	if errors.Is(err, store.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	card, err := CardImage(d.Meta, ReadingTime(d.Body))
+	if err != nil {
+		return false, err
+	}
+	same := cur.EditedVia == "cli" &&
+		cur.Title == d.Meta.Title &&
+		cur.Description == d.Meta.Description &&
+		slices.Equal(cur.Tags, d.Meta.Tags) &&
+		cur.Status == d.Meta.Status &&
+		sameTime(cur.PublishedAt, d.Meta.PublishedAt) &&
+		cur.R2Key == BodyKey(d.Meta.Slug, d.Body) &&
+		cur.OGKey == card.Key
+	if !same {
+		return false, nil
+	}
+	keys := []string{cur.R2Key, cur.OGKey}
+	for _, img := range d.Images {
+		keys = append(keys, img.Key)
+	}
+	for _, key := range keys {
+		ok, err := p.Bucket.Exists(ctx, key)
+		if err != nil || !ok {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+func sameTime(a, b *time.Time) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Equal(*b)
+}
+
 func (p *Publisher) checkImages(ctx context.Context, d Draft) error {
 	queued := map[string]bool{}
 	for _, img := range d.Images {

@@ -1,0 +1,21 @@
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" width="680" height="260" viewBox="0 0 680 260">
+  <!-- svg-source:excalidraw -->
+  <!-- Seed drawing for the sample content, in Excalidraw's hand-drawn style: drawn for this repository, MIT. -->
+  <rect x="0" y="0" width="680" height="260" fill="#ffffff"/>
+  <g fill="none" stroke="#1e1e1e" stroke-width="2" stroke-linecap="round">
+    <path d="M40 98 C40 70, 120 68, 122 98 C124 128, 42 130, 40 98"/>
+    <path d="M232 60 C300 58, 360 61, 412 59 C414 90, 413 120, 411 140 C360 142, 300 140, 233 141 C231 112, 230 86, 232 60"/>
+    <path d="M520 40 C560 38, 610 41, 640 40 C642 70, 641 100, 640 110 C610 112, 560 110, 521 111 C519 90, 518 62, 520 40"/>
+    <path d="M520 150 C560 149, 610 151, 640 150 C642 180, 641 205, 640 222 C610 224, 560 221, 521 222 C519 198, 518 172, 520 150"/>
+    <path d="M126 98 C160 97, 195 99, 226 100"/><path d="M212 92 L227 100 L213 108"/>
+    <path d="M414 86 C450 80, 485 72, 514 70"/><path d="M500 64 L515 70 L502 79"/>
+    <path d="M414 116 C450 130, 485 160, 514 180"/><path d="M500 180 L515 181 L507 167"/>
+  </g>
+  <g font-family="Virgil, 'Segoe Print', 'Comic Sans MS', cursive" font-size="18" fill="#1e1e1e">
+    <text x="56" y="104">you</text><text x="270" y="106">the server</text>
+    <text x="540" y="82">cache</text><text x="534" y="192">database</text>
+    <text x="140" y="80" font-size="14" fill="#1971c2">GET /</text>
+    <text x="420" y="60" font-size="14" fill="#1971c2">1. try here</text>
+    <text x="440" y="200" font-size="14" fill="#1971c2">2. then here</text>
+  </g>
+</svg>

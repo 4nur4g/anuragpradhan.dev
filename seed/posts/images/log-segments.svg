@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="240" viewBox="0 0 720 240" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14">
+  <!-- Seed image for the sample content: drawn for this repository, MIT. -->
+  <rect width="720" height="240" fill="#faf9f6"/>
+  <g fill="none" stroke="#333" stroke-width="1.5">
+    <rect x="40" y="70" width="180" height="70" rx="4"/>
+    <rect x="260" y="70" width="180" height="70" rx="4"/>
+    <rect x="480" y="70" width="180" height="70" rx="4" stroke-dasharray="6 4"/>
+  </g>
+  <g fill="#466ea0">
+    <rect x="50" y="85" width="30" height="40"/><rect x="85" y="85" width="30" height="40"/><rect x="120" y="85" width="30" height="40"/><rect x="155" y="85" width="30" height="40"/><rect x="190" y="85" width="22" height="40"/>
+    <rect x="270" y="85" width="30" height="40"/><rect x="305" y="85" width="30" height="40"/><rect x="340" y="85" width="30" height="40"/><rect x="375" y="85" width="30" height="40"/><rect x="410" y="85" width="22" height="40"/>
+  </g>
+  <g fill="#c8783c"><rect x="490" y="85" width="30" height="40"/><rect x="525" y="85" width="30" height="40"/></g>
+  <g fill="#333">
+    <text x="130" y="60" text-anchor="middle">segment 000001</text>
+    <text x="350" y="60" text-anchor="middle">segment 000002</text>
+    <text x="570" y="60" text-anchor="middle">active segment</text>
+    <text x="130" y="170" text-anchor="middle" fill="#777">sealed, read-only</text>
+    <text x="350" y="170" text-anchor="middle" fill="#777">sealed, read-only</text>
+    <text x="570" y="170" text-anchor="middle" fill="#777">appends go here</text>
+  </g>
+  <path d="M570 210 L570 190" stroke="#c8783c" stroke-width="2" marker-end="url(#a)"/>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#c8783c"/></marker></defs>
+  <text x="570" y="230" text-anchor="middle" fill="#c8783c">write(key, value)</text>
+</svg>

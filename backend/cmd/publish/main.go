@@ -9,6 +9,8 @@
 //	go run ./cmd/publish --env production --pull-all
 //	go run ./cmd/publish --env production --redraw-cards
 //
+//	go run ./cmd/publish --env local ../seed/posts/*.md
+//
 // Each file is an independent upsert: posts not named are never touched,
 // and nothing is ever deleted. A post last saved in the browser is only
 // overwritten by a file pulled after that save (or with --force). A production publish then purges Cloudflare's
@@ -44,13 +46,85 @@ import (
 // Env files per target. They override the shell environment on purpose, so
 // a DATABASE_URL left exported in your shell can't redirect a production
 // publish into the wrong database.
+// local reads none: it must never pick up .env.r2's staging bucket.
 var envFiles = map[string][]string{
+	"local":      {},
 	"staging":    {".env", ".env.r2"},
 	"production": {".env.r2.production"},
 }
 
+// loadConfig reads env's files over the shell environment and returns the
+// settings, refusing a local target that isn't on this machine. Nothing is
+// contacted.
+func loadConfig(env string) (config.Config, error) {
+	files, ok := envFiles[env]
+	if !ok {
+		return config.Config{}, unknownEnv(env)
+	}
+	if err := config.LoadEnvFiles(true, files...); err != nil {
+		return config.Config{}, err
+	}
+	where := "looked in " + strings.Join(files, ", ")
+	if len(files) == 0 {
+		where = "--env local reads only the shell's environment"
+	}
+	cfg, err := config.FromEnv()
+	if err != nil {
+		return config.Config{}, fmt.Errorf("%w (%s)", err, where)
+	}
+	if env == "local" {
+		if err := checkLocal(cfg); err != nil {
+			return config.Config{}, err
+		}
+	}
+	return cfg, nil
+}
+
+func unknownEnv(env string) error {
+	return fmt.Errorf("unknown --env %q (want local, staging or production)", env)
+}
+
+// localHosts are the hosts --env local accepts: this machine, and the
+// service names of docker-compose.yml's network.
+var localHosts = []string{"localhost", "127.0.0.1", "::1", "db", "r2"}
+
+// checkLocal refuses a database or bucket that isn't local.
+func checkLocal(cfg config.Config) error {
+	var bad []string
+	for _, t := range []struct{ name, value string }{
+		{"DATABASE_URL", cfg.DatabaseURL},
+		{"R2_ENDPOINT", cfg.R2.Endpoint},
+	} {
+		if !isLocalURL(t.value) {
+			bad = append(bad, fmt.Sprintf("%s points at %s", t.name, hostOf(t.value)))
+		}
+	}
+	if len(bad) > 0 {
+		return fmt.Errorf("--env local is only for the stack on this machine, but %s; refusing", strings.Join(bad, " and "))
+	}
+	return nil
+}
+
+// isLocalURL reports whether raw is a URL whose host is one of localHosts.
+// Anything it can't read as a URL (a key=value database DSN) isn't.
+func isLocalURL(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return false
+	}
+	return slices.Contains(localHosts, strings.ToLower(u.Hostname()))
+}
+
+// hostOf names a URL's host for an error message, never its password.
+func hostOf(raw string) string {
+	if u, err := url.Parse(raw); err == nil && u.Host != "" {
+		return fmt.Sprintf("%q", u.Hostname())
+	}
+	return "something that isn't a URL"
+}
+
 func main() {
-	env := flag.String("env", "staging", "target: staging | production")
+	env := flag.String("env", "staging", "target: local | staging | production")
 	dryRun := flag.Bool("dry-run", false, "parse and report; write nothing")
 	purgeOnly := flag.Bool("purge-only", false, "only purge Cloudflare's cached pages (production; run after a deploy)")
 	force := flag.Bool("force", false, "overwrite posts edited in the browser since this file was pulled")
@@ -59,7 +133,7 @@ func main() {
 	outDir := flag.String("out", "../posts", "directory --pull and --pull-all write into")
 	redraw := flag.Bool("redraw-cards", false, "redraw every post's share card (after changing internal/og)")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: publish [--env staging|production] [--dry-run] [--force] post.md [post.md ...]")
+		fmt.Fprintln(os.Stderr, "usage: publish [--env local|staging|production] [--dry-run] [--force] post.md [post.md ...]")
 		fmt.Fprintln(os.Stderr, "       publish --env production --pull my-post")
 		fmt.Fprintln(os.Stderr, "       publish --env production --pull-all [--out ../posts]")
 		fmt.Fprintln(os.Stderr, "       publish --env production --purge-only")
@@ -96,9 +170,8 @@ func main() {
 }
 
 func run(env string, dryRun, force bool, paths []string) error {
-	files, ok := envFiles[env]
-	if !ok {
-		return fmt.Errorf("unknown --env %q (want staging or production)", env)
+	if _, ok := envFiles[env]; !ok {
+		return unknownEnv(env)
 	}
 	if len(paths) == 0 {
 		flag.Usage()
@@ -123,12 +196,9 @@ func run(env string, dryRun, force bool, paths []string) error {
 		return nil
 	}
 
-	if err := config.LoadEnvFiles(true, files...); err != nil {
-		return err
-	}
-	cfg, err := config.FromEnv()
+	cfg, err := loadConfig(env)
 	if err != nil {
-		return fmt.Errorf("%w (looked in %s)", err, strings.Join(files, ", "))
+		return err
 	}
 
 	ctx := context.Background()
@@ -146,6 +216,17 @@ func run(env string, dryRun, force bool, paths []string) error {
 	var failed error
 	published := 0
 	for _, p := range posts {
+		if env == "local" {
+			same, err := pub.Unchanged(ctx, p.draft)
+			if err != nil {
+				failed = fmt.Errorf("%s: %w", p.path, err)
+				break
+			}
+			if same {
+				fmt.Printf("unchanged %-11s %-40s → %s (%s)\n", p.draft.Meta.Status, p.draft.Meta.Slug, env, cfg.R2.Bucket)
+				continue
+			}
+		}
 		rev, err := publishOne(ctx, &pub, p, force)
 		if err != nil {
 			failed = fmt.Errorf("%s: %w", p.path, err)
@@ -199,7 +280,7 @@ func purgePages(ctx context.Context, env string) error {
 func runPurgeOnly(env string, dryRun bool, paths []string) error {
 	files, ok := envFiles[env]
 	if !ok {
-		return fmt.Errorf("unknown --env %q (want staging or production)", env)
+		return unknownEnv(env)
 	}
 	if env != "production" {
 		return fmt.Errorf("--purge-only is for production; nothing caches %s", env)
@@ -229,16 +310,9 @@ func runPurgeOnly(env string, dryRun bool, paths []string) error {
 // points the post at it. Posts whose card comes out the same are skipped.
 // Revisions are left alone, so an editor open on a post can still save it.
 func runRedrawCards(env string, dryRun bool) error {
-	files, ok := envFiles[env]
-	if !ok {
-		return fmt.Errorf("unknown --env %q (want staging or production)", env)
-	}
-	if err := config.LoadEnvFiles(true, files...); err != nil {
-		return err
-	}
-	cfg, err := config.FromEnv()
+	cfg, err := loadConfig(env)
 	if err != nil {
-		return fmt.Errorf("%w (looked in %s)", err, strings.Join(files, ", "))
+		return err
 	}
 	ctx := context.Background()
 	db, err := store.Connect(ctx, cfg.DatabaseURL)
@@ -352,16 +426,9 @@ func load(path string) (post, error) {
 // runPull writes the stored version of one post (slug), or of every post
 // (all), back to files in outDir. See pullOne and pullAll.
 func runPull(env, slug string, all bool, outDir string, force bool) error {
-	files, ok := envFiles[env]
-	if !ok {
-		return fmt.Errorf("unknown --env %q (want staging or production)", env)
-	}
-	if err := config.LoadEnvFiles(true, files...); err != nil {
-		return err
-	}
-	cfg, err := config.FromEnv()
+	cfg, err := loadConfig(env)
 	if err != nil {
-		return fmt.Errorf("%w (looked in %s)", err, strings.Join(files, ", "))
+		return err
 	}
 	ctx := context.Background()
 	db, err := store.Connect(ctx, cfg.DatabaseURL)
