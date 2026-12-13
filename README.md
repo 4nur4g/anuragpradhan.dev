@@ -12,7 +12,7 @@ isn't. See [License](#license).
 |---|---|
 | [`frontend/`](./frontend/) | Astro 7, server-rendered. Ships ~5.6 KB of gzipped JS (navigation + prefetch). |
 | [`frontend/design/`](./frontend/design/) | [`DESIGN.md`](./frontend/design/DESIGN.md), the [boat.dev analysis](./frontend/design/boat-dev-design-notes.md), and the original HTML mockups. |
-| [`backend/`](./backend/) | Go: the read-only API (`cmd/api`) and the publisher CLI (`cmd/publish`). |
+| [`backend/`](./backend/) | Go: the API, including the admin API and the MCP server (`cmd/api`), and the publisher CLI (`cmd/publish`). |
 | [`posts/`](./posts/) | Markdown posts. Each one is published on its own. |
 | [`seed/`](./seed/) | Made-up sample posts and curation for local development (MIT), loaded by `pnpm seed`. |
 | [`infra/`](./infra/) | [`alchemy.run.ts`](./infra/alchemy.run.ts) declares every cloud resource; [`README`](./infra/README.md) is the runbook. |
