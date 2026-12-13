@@ -75,7 +75,7 @@ browsers that draw diagrams and print the resume load the site's own pages, like
 
 | Layer | Choice | Why this and not something else |
 |---|---|---|
-| Frontend | **Astro** (SSR, `@astrojs/node`) | Server-renders every page and ships no framework runtime; the only JS readers get is the theme script, `<ClientRouter />` for reload-free navigation and hover prefetch (`frontend/src/layouts/Base.astro`, `astro.config.mjs`). React is a dependency only for the one page that draws Excalidraw drawings (§4); no reader page uses it. |
+| Frontend | **Astro** (SSR, `@astrojs/node`) | Server-renders every page and ships no framework runtime. Readers get small scripts only: the theme and site-UI scripts and the contents rail in `frontend/src/layouts/Base.astro`, the intro map on the homepage and About, and `<ClientRouter />` for reload-free navigation with hover prefetch (`astro.config.mjs`). React is a dependency only for the one page that draws Excalidraw drawings (§4); no reader page uses it. |
 | API | **Go + Gin** | Small, fast, single static binary. Gin because it's the conventional choice and the routing needs are trivial. The MCP server runs in the same binary on a second port. |
 | Database | **Postgres** (Railway) | Post metadata, curation, the resume, the MCP server's sign-in state and the diagram queue. One server in a Railway project shared with future projects; this site has its own database and role on it. |
 | Object storage | **Cloudflare R2** | S3-compatible, no egress fees. Post bodies, images, diagram drawings, resume PDFs. A production bucket, and a staging bucket for the owner's local testing. |
@@ -110,7 +110,7 @@ Pinned in `backend/go.mod`, `frontend/package.json` and the Dockerfiles; bump de
 | `github.com/golang-migrate/migrate/v4` | v4.20.1 | schema migrations |
 | `github.com/aws/aws-sdk-go-v2` (+ `credentials`, `service/s3`) | v1.47.1, v1.20.6, v1.114.0 | R2 client (R2 speaks S3) |
 | `github.com/modelcontextprotocol/go-sdk` | v1.8.0 | the MCP server and its bearer-token check |
-| `github.com/chromedp/chromedp` (+ `cdproto`) | v0.24.0 | browserd only: drives the Mac Mini's Chrome |
+| `github.com/chromedp/chromedp` (+ `cdproto`) | v0.24.0, v0.160.1 | browserd only: drives the Mac Mini's Chrome |
 | `go.yaml.in/yaml/v3` | v3.0.5 | frontmatter (the maintained successor to `gopkg.in/yaml.v3`) |
 | `github.com/yuin/goldmark` | v1.8.6 | markdown → HTML |
 | `github.com/alecthomas/chroma/v2` | v2.27.0 | syntax highlighting |
@@ -371,14 +371,12 @@ Railway's managed Postgres is also first-class, where Mongo would be a community
 
 ### On the ORM question: there isn't one
 
-`pgx` is a **driver**, not an ORM. Queries are hand-written SQL in `internal/store`:
+`pgx` is a **driver**, not an ORM. Queries are hand-written SQL in `internal/store`, such as the
+one definition of "on the site" (`store.go`), which compares dates on the author's wall clock
+(§4, Dates and time zones):
 
 ```go
-rows, err := pool.Query(ctx,
-    `SELECT slug, title, description, tags, published_at
-       FROM posts
-      WHERE status = 'published' AND published_at <= now()
-      ORDER BY published_at DESC`)
+const visible = `status = 'published' AND published_at <= (now() AT TIME ZONE $1) AT TIME ZONE 'UTC'`
 ```
 
 Each query is written once, next to the transaction it belongs to (curation changes, the queue's
@@ -585,7 +583,10 @@ The API picks its browser at startup (`printing` and `drawing` in `backend/cmd/a
    only this site: a proxy inside browserd refuses every other host, at the network. Set up and
    secured as [infra/MAC-MINI.md](infra/MAC-MINI.md) describes.
 2. **Cloudflare Browser Rendering**, when `CF_ACCOUNT_ID` and `CF_BROWSER_TOKEN` are set: the
-   fallback when browserd can't be reached or fails, and the only browser without one. REST
+   fallback when browserd can't be reached or fails, and the only browser without one. A drawing
+   that browserd refuses as busy, or that fails because of the page itself, isn't sent to
+   Cloudflare: the queue waits and tries browserd again (`browser.ShouldFallBack`). A print isn't
+   queued, so it falls back on any failure (`pdf.Remote`). REST
    `/content` and `/pdf`, with `cacheTTL=0`. The free plan takes about one page every ten seconds
    and 10 minutes of browser time a day, which all three jobs share.
 3. **A local Chrome**, run headless from the command line (`--dump-dom`, `--print-to-pdf`;
@@ -632,8 +633,8 @@ breaks for want of one.
   queues its post, one row per post, and then draws it itself if the browser is free; if not, it
   answers at once that the diagrams are queued, and a worker in the API draws them. The queue is
   in Postgres, so it survives a deploy and holds with more than one API instance: jobs are
-  claimed under an advisory lock, at most two running at once across instances with browserd and
-  one with only Cloudflare, each on a lease that returns it if the instance dies. A browser that
+  claimed under an advisory lock, at most two running at once across instances with browserd
+  (even while it's falling back to Cloudflare) and one with only Cloudflare, each on a lease that returns it if the instance dies. A browser that
   says it's busy or rate-limited (429) is left alone for as long as it asks, or ten seconds, and
   that try isn't counted. Any other failure is retried after 10 s, 30 s, 2 min and 5 min, then
   given up on, with the error kept. A post saved again while it draws keeps its place for the
@@ -783,7 +784,7 @@ stored only as an scrypt hash (`ADMIN_PASSWORD_HASH`). A correct login sets `adm
 cookie holding an expiry and an HMAC of it under `SESSION_SECRET`: the site trusts the cookie
 without storing sessions anywhere, and rotating the secret signs out every device. The cookie is
 `HttpOnly` and `SameSite=Strict`, and `Secure` over https. Astro's origin check rejects cross-site
-form posts. After 10 failed logins in 15 minutes, logins are refused for 15 minutes. This is
+form posts. After 10 failed logins in 15 minutes, logins are refused until the oldest of them is 15 minutes old. This is
 counted site-wide rather than per IP, because an IP read from a header can be forged whenever the
 site isn't behind Cloudflare. Log out is a POST, because every link on the site is prefetched on
 hover.
@@ -1144,12 +1145,14 @@ Three layers, none of which needs a rebuild when a post changes.
 
 | Layer | What | How long | Cleared by |
 |---|---|---|---|
-| Browser | pages | 60 s | expiry only |
+| Browser | pages; RSS and sitemap; link previews | 60 s; 10 min; 1 day | expiry only |
 | Cloudflare edge | pages, RSS, sitemap (tag `html`); link previews (tag `preview`) | 1 h, then served stale for up to 10 min while it refreshes; previews 1 day | tag `html`: a publish, an editor or MCP save of a live post (not draft to draft), a stored diagram, a curation or resume change, and `pnpm infra:deploy:prod` |
 | `api` memory | rendered post HTML (not while a diagram is undrawn) | until `updated_at` changes | republishing, saving, or storing a diagram |
 
-Hashed files (`/_astro/*`, post images) are `immutable` for a year everywhere: a changed file gets a
-new URL, so they're never purged.
+Hashed files are never purged, since a changed file gets a new URL. `/_astro/*` is served
+`immutable` for a year (by `@astrojs/node`), as are images through the local `/assets` relay. In
+production, post images come straight from R2's domain, uploaded with no `Cache-Control`
+(`storage.Put`), so their caching is Cloudflare's default for that host.
 
 Caching is **opt-in**. A route opts in with `cacheAtEdge()` (`frontend/src/lib/cache.ts`), which
 sets `Cache-Control` for browsers, `Cloudflare-CDN-Cache-Control` for the edge, and `Cache-Tag`.
@@ -1193,7 +1196,8 @@ Postgres: enable Railway's backups. Post bodies and their earlier versions live 
 
 Every post's current version, frontmatter (title, dates, tags, status) and images is committed
 weekly to the `backup/posts` branch of the **private** repo `4nur4g/anuragpradhan.dev-posts`, by
-`infra/mac-mini/backup-posts.sh` (`pnpm posts:backup`) on a schedule on the Mac Mini. It runs
+`infra/mac-mini/backup-posts.sh` (`pnpm posts:backup`), run by a scheduler on the Mac Mini that
+lives outside this repo. It runs
 `publish --env production --pull-all` in a clone of its own, never in a working checkout. Drafts
 must never reach this public repo, so that clone has two remotes: the public repo, fetched for
 `main` only and never pushed to, and the private one, fetched and pushed for `backup/posts` only;
