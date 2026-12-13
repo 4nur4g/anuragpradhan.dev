@@ -17,7 +17,7 @@ the one-time prerequisites below.
 | | `staging` | `prod` |
 |---|---|---|
 | R2 bucket | `anuragpradhan-dev-staging` | `anuragpradhan-dev-production` |
-| R2 keys | one read-write key → `backend/.env.r2` | API: **read-only** key → Railway variable. Publisher: read-write key → `backend/.env.r2.production` |
+| R2 keys | one read-write key → `backend/.env.r2` | API: **read-write** key (`ApiWriteKey`) → Railway variable. Publisher: read-write key → `backend/.env.r2.production` |
 | CDN | — | `cdn.anuragpradhan.dev` on the bucket, serving only `/images/*` (a WAF custom rule blocks every other path) |
 | Web Analytics | — | token from `infra/.env` → `web` service (the site itself is added in the dashboard, below) |
 | Postgres | — | database + role `anuragpradhan_dev` on the shared server |
