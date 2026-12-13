@@ -284,3 +284,58 @@ func TestSaveKeepsToTheTagList(t *testing.T) {
 		t.Error("a refused save uploaded objects")
 	}
 }
+
+func TestUnchanged(t *testing.T) {
+	ctx := context.Background()
+	pub, b, s := setup()
+	day := time.Date(2026, 10, 6, 0, 0, 0, 0, time.UTC)
+	d := draft("Hello.\n\n![p](p.1a2b3c4d.png)\n")
+	d.Meta.Status, d.Meta.PublishedAt, d.Meta.Tags = "published", &day, []string{"go"}
+	d.Images = []Image{{Key: "images/my-post/p.1a2b3c4d.png", ContentType: "image/png", Data: pngBytes(t, 2, 2)}}
+
+	if same, err := pub.Unchanged(ctx, d); same || err != nil {
+		t.Fatalf("a new post: unchanged %v, err %v; want false", same, err)
+	}
+	if _, err := pub.Save(ctx, d, 0, "cli"); err != nil {
+		t.Fatal(err)
+	}
+	if same, err := pub.Unchanged(ctx, d); !same || err != nil {
+		t.Fatalf("the same file again: unchanged %v, err %v; want true", same, err)
+	}
+
+	// The same date read back in another zone is the same date.
+	west := day.In(time.FixedZone("west", -8*3600))
+	again := d
+	again.Meta.PublishedAt = &west
+	if same, _ := pub.Unchanged(ctx, again); !same {
+		t.Error("the same instant in another zone should be unchanged")
+	}
+
+	edited := d
+	edited.Body = []byte("Hello, edited.\n\n![p](p.1a2b3c4d.png)\n")
+	retitled := d
+	retitled.Meta.Title = "Another"
+	retagged := d
+	retagged.Meta.Tags = []string{"go", "databases"}
+	for name, c := range map[string]Draft{"body": edited, "title": retitled, "tags": retagged} {
+		if same, _ := pub.Unchanged(ctx, c); same {
+			t.Errorf("a changed %s should not be unchanged", name)
+		}
+	}
+
+	// Saved in the browser since: not the file's to skip.
+	row := s.posts["my-post"]
+	row.EditedVia = "web"
+	s.posts["my-post"] = row
+	if same, _ := pub.Unchanged(ctx, d); same {
+		t.Error("a post last saved in the browser should not be unchanged")
+	}
+	row.EditedVia = "cli"
+	s.posts["my-post"] = row
+
+	// The bucket lost an image (S3Mock restarted, say): publish again.
+	delete(b.objects, "images/my-post/p.1a2b3c4d.png")
+	if same, _ := pub.Unchanged(ctx, d); same {
+		t.Error("a missing image should make the post worth publishing again")
+	}
+}
