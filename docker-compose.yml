@@ -1,18 +1,16 @@
-# Production-parity stack on your laptop: the real Dockerfiles, Postgres 18,
+# The whole site on your laptop, offline: the real Dockerfiles, Postgres 18,
 # and S3Mock standing in for R2. Not used for deployment (see infra/).
+# README.md "Run it locally" and CONTRIBUTING.md are the instructions:
 #
-#   docker compose up --build
-#   # publish into it from backend/:
-#   DATABASE_URL=postgres://postgres:dev@localhost:5433/blog?sslmode=disable \
-#   R2_ENDPOINT=http://localhost:9090 R2_BUCKET=blog R2_ACCESS_KEY_ID=x R2_SECRET_ACCESS_KEY=x \
-#     go run ./cmd/publish ../posts/*.md
-#   open http://localhost:4321
+#   docker compose up --build   # Option A: everything in containers
+#   docker compose up -d db r2  # Option B: just the database and the bucket
+#   pnpm seed                   # the sample posts, tags, series, Start here
+#   open http://localhost:4321  # the editor: /login, admin / local-admin-password
 #
-# The editor: http://localhost:4321/login as admin / local-admin-password.
-#
-# The MCP server: http://localhost:8090/mcp. Connect Claude Code to it with
-#   claude mcp add --transport http blog-local http://localhost:8090/mcp
-# and sign in with the same username and password when it asks.
+# Every value here is for local use only. Ports on your machine: site 4321,
+# API 8080, MCP 8090, Postgres 5433, S3Mock 9090. If one is taken, move it
+# with LOCAL_WEB_PORT, LOCAL_API_PORT, LOCAL_MCP_PORT, LOCAL_DB_PORT or
+# LOCAL_S3_PORT (pnpm seed reads the same variables).
 
 services:
   db:
@@ -20,7 +18,7 @@ services:
     environment:
       POSTGRES_PASSWORD: dev
       POSTGRES_DB: blog
-    ports: ["5433:5432"]
+    ports: ["${LOCAL_DB_PORT:-5433}:5432"]
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "postgres", "-d", "blog"]
       interval: 2s
@@ -30,7 +28,7 @@ services:
     image: adobe/s3mock:latest
     environment:
       COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: blog
-    ports: ["9090:9090"]
+    ports: ["${LOCAL_S3_PORT:-9090}:9090"]
 
   api:
     build: ./backend
@@ -45,9 +43,9 @@ services:
       ADMIN_API_TOKEN: &admin-token local-admin-api-token-0123456789abcdef
       # The MCP server, on its own port (backend/internal/mcpserver).
       MCP_PORT: "8090"
-      MCP_URL: http://localhost:8090
-      SITE_URL: http://localhost:4321
-    ports: ["8080:8080", "8090:8090"]
+      MCP_URL: http://localhost:${LOCAL_MCP_PORT:-8090}
+      SITE_URL: http://localhost:${LOCAL_WEB_PORT:-4321}
+    ports: ["${LOCAL_API_PORT:-8080}:8080", "${LOCAL_MCP_PORT:-8090}:8090"]
     depends_on:
       db: { condition: service_healthy }
       r2: { condition: service_started }
@@ -58,11 +56,11 @@ services:
       dockerfile: frontend/Dockerfile
     environment:
       API_URL: http://api:8080
-      SITE_URL: http://localhost:4321
+      SITE_URL: http://localhost:${LOCAL_WEB_PORT:-4321}
       # Local only. Production's come from infra/.env and Alchemy.
       ADMIN_USERNAME: admin
       ADMIN_PASSWORD_HASH: "scrypt:32768:8:1:9Zz_DFrzSXFSEaN3KQytGw:iARK9KpMmAJrS7YysygxWTxh6Z9Gp9Gywve3Ymtwv3w"
       SESSION_SECRET: local-session-secret-0123456789abcdef0123
       ADMIN_API_TOKEN: *admin-token
-    ports: ["4321:4321"]
+    ports: ["${LOCAL_WEB_PORT:-4321}:4321"]
     depends_on: [api]

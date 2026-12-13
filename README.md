@@ -14,29 +14,46 @@ isn't. See [License](#license).
 | [`frontend/design/`](./frontend/design/) | [`DESIGN.md`](./frontend/design/DESIGN.md), the [boat.dev analysis](./frontend/design/boat-dev-design-notes.md), and the original HTML mockups. |
 | [`backend/`](./backend/) | Go: the read-only API (`cmd/api`) and the publisher CLI (`cmd/publish`). |
 | [`posts/`](./posts/) | Markdown posts. Each one is published on its own. |
+| [`seed/`](./seed/) | Made-up sample posts and curation for local development (MIT), loaded by `pnpm seed`. |
 | [`infra/`](./infra/) | [`alchemy.run.ts`](./infra/alchemy.run.ts) declares every cloud resource; [`README`](./infra/README.md) is the runbook. |
 | [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Why it's built this way: stack, data model, content flow, environments. |
 
 ## Run it locally
 
-Prerequisites: Go, Node 24, pnpm, Docker. Air (`go install github.com/air-verse/air@latest`) is optional.
+Everything runs offline, with [S3Mock](https://github.com/adobe/S3Mock) standing in for Cloudflare
+R2. [`CONTRIBUTING.md`](./CONTRIBUTING.md) has the details: ports, checks, and how to send a change.
+
+Prerequisites: Docker, Node 24, pnpm, Go. Air (`go install github.com/air-verse/air@latest`) is optional.
 
 ```sh
 pnpm install
 
 # Option A: everything in containers, using the real Dockerfiles
-docker compose up --build            # site: http://localhost:4321
+docker compose up --build -d         # site on :4321, API :8080, MCP :8090, Postgres :5433, S3Mock :9090
+pnpm seed                            # sample posts, tags, series and Start here
 
-# Option B: dev servers with live reload
-docker run -d --name blog-pg -p 5432:5432 -e POSTGRES_PASSWORD=dev -e POSTGRES_DB=blog postgres:18-alpine
+# Option B: dev servers with live reload; Postgres and S3Mock in containers
+docker compose up -d db r2           # if Option A is running: docker compose stop api web
 cp backend/.env.example backend/.env
-pnpm infra:deploy:staging            # one-time: creates the staging bucket, writes backend/.env.r2
-(cd backend && air)                  # API on :8080, migrates on boot
-pnpm --filter anuragpradhan-web dev  # site on :4321
+cp frontend/.env.example frontend/.env
+(cd backend && air)                  # API on :8080, migrates on boot (or: go run ./cmd/api)
+pnpm --filter anuragpradhan-web dev  # site on :4321, in another terminal
+pnpm seed                            # in another
 ```
 
-Option B needs the staging bucket, which needs the Cloudflare login. Option A runs offline, with
-S3Mock standing in for R2. The header comment in `docker-compose.yml` shows how to publish into it.
+Open <http://localhost:4321>, and <http://localhost:4321/login> for the editor: `admin` /
+`local-admin-password`. Those credentials, and every other value in `docker-compose.yml` and the
+`.env.example` files, are local-only. Compose's Postgres is on **5433**, so it doesn't clash with
+one you already run; any port that's taken can be moved (see
+[`CONTRIBUTING.md`](./CONTRIBUTING.md#ports)).
+
+`pnpm seed` publishes the made-up, MIT-licensed sample content in [`seed/`](./seed/) and refuses
+any target that isn't on your machine. Running it again changes nothing; `docker compose down -v`
+starts from nothing.
+
+**Option C, for the owner:** the dev servers against the Cloudflare staging bucket.
+`pnpm infra:deploy:staging` (it needs the Cloudflare login) writes `backend/.env.r2`; delete the
+`R2_*` lines from `backend/.env`, which would otherwise win over it.
 
 ## Write in the browser
 
@@ -69,10 +86,10 @@ markdown marks shown but dimmed. Above it, a quiet bar:
 Saving a published post, publishing and unpublishing purge Cloudflare's cached pages, as a
 publish does. Saving a draft doesn't: readers can't see it.
 
-Locally, `docker compose up --build` has the editor on, with the username `admin` and the password
-`local-admin-password`. For dev servers, give the API `ADMIN_API_TOKEN`, and give the site the same
-token plus `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` and `SESSION_SECRET` (see
-[`ARCHITECTURE.md`](./ARCHITECTURE.md#6-environments)). For production, see
+Locally, both Option A and Option B have the editor on, with the username `admin` and the
+password `local-admin-password`: docker-compose sets it, and so do the `.env.example` files (the
+API's `ADMIN_API_TOKEN`, and the site's same token plus `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` and
+`SESSION_SECRET`; see [`ARCHITECTURE.md`](./ARCHITECTURE.md#6-environments)). For production, see
 [`infra/README.md`](./infra/README.md#the-editor).
 
 **Backing up posts to git.** Posts are written in the browser editor and through MCP, so the
@@ -130,7 +147,7 @@ colors", "publish it"). Saving a post that's already live updates the site at on
 editor's **update** does. A new post starts as a draft until you ask Claude to publish it. For an
 image on your phone or laptop, Claude gives you a one-time upload link.
 
-**Locally**, with `docker compose up --build`:
+**Locally**, with Option A or Option B (`backend/.env.example` turns the MCP server on):
 
 ```sh
 claude mcp add --transport http blog-local http://localhost:8090/mcp
@@ -157,7 +174,7 @@ to revoke them at once.)
 $EDITOR posts/my-post.md            # frontmatter: title, description, tags, status, published_at
 cd backend
 go run ./cmd/publish --dry-run ../posts/my-post.md         # check it parses
-go run ./cmd/publish --env staging ../posts/my-post.md     # local / staging
+go run ./cmd/publish --env staging ../posts/my-post.md     # backend/.env: local; with .env.r2: staging
 go run ./cmd/publish --env production ../posts/my-post.md  # live
 ```
 
@@ -180,15 +197,21 @@ Replace it, or set it to `draft`, before publishing to production.
 
 ```sh
 (cd backend && go test ./...)       # frontmatter, rendering, publishing, config, API handlers
-# store tests need a throwaway Postgres: TEST_DATABASE_URL=postgres://… go test ./internal/store
+# store tests need a Postgres; compose's works (they use their own test_* databases):
+# TEST_DATABASE_URL='postgres://postgres:dev@localhost:5433/blog?sslmode=disable' go test ./internal/store/...
 pnpm --filter anuragpradhan-web check
 pnpm --filter anuragpradhan-web test   # sign-in: password hashing, sessions, lockout
 pnpm infra:typecheck
 ```
 
+## Contributing
+
+See [`CONTRIBUTING.md`](./CONTRIBUTING.md): the quick start, the checks a PR needs, and what not to
+include (real post content).
+
 ## Deploy
 
-See [`infra/README.md`](./infra/README.md). In short: enable R2 in the Cloudflare dashboard, then run
+Deploys need the owner's Cloudflare and Railway accounts. See [`infra/README.md`](./infra/README.md). In short: enable R2 in the Cloudflare dashboard, then run
 `pnpm exec alchemy profile edit --add Cloudflare` (and `--add Railway`) from `infra/`. After that,
 `pnpm infra:deploy:staging`, `pnpm infra:deploy:shared` (the shared Railway project and its
 Postgres), and `pnpm infra:deploy:prod`.
@@ -198,6 +221,7 @@ Postgres), and `pnpm infra:deploy:prod`.
 The code is under the [MIT licence](./LICENSE). The posts, their images and diagrams, and the
 resume content are © Anurag Pradhan, all rights reserved, and not covered by it, wherever they
 live: the database, R2, [`posts/`](./posts/) (including the sample post) and the private backup.
-Quoting a short passage with a link back is welcome. See
+Quoting a short passage with a link back is welcome. The exception is the made-up sample content
+in [`seed/`](./seed/), which is MIT like the code. See
 [`CONTENT-LICENSE.md`](./CONTENT-LICENSE.md). Fonts and icons made by others keep their own
 licences: [`THIRD-PARTY-NOTICES.md`](./THIRD-PARTY-NOTICES.md).
