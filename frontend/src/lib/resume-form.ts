@@ -22,7 +22,7 @@ export interface Hints {
   /** A collapsed card's title and the quieter line beside it. */
   title?: string;
   subtitle?: string;
-  /** What "add" adds: "Add role". */
+  /** What "add" adds: "+ add role". */
   noun?: string;
   /** For "rows": the width of each field's column, as a CSS grid template.
    *  Equal columns unless given. */

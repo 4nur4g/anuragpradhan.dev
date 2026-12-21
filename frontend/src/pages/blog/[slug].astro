@@ -5,6 +5,7 @@ import Base from "../../layouts/Base.astro";
 import { SITE_URL } from "astro:env/server";
 import PostList from "../../components/PostList.astro";
 import {
+  formatDate,
   formatDateLong,
   getAny,
   getPost,
@@ -75,7 +76,8 @@ const postLd = post && {
     <article class="article wrap">
       {admin && (
         <Notice class="post-notice">
-          <span>{notice === "draft" ? "Draft: only you can see this." : notice === "scheduled" ? "Scheduled: not public until its date." : "Live."}</span>
+          {/* A status strip in the admin bar's type: lowercase mono, no full stop. */}
+          <span>{notice === "draft" ? "draft · only you can see this" : notice === "scheduled" ? `scheduled · goes live ${formatDate(post.published_at)}` : "live"}</span>
           <a class="quiet" href={`/admin/edit/${post.slug}`}>edit</a>
         </Notice>
       )}

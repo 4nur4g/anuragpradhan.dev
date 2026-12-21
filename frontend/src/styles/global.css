@@ -429,14 +429,26 @@ h1, h2, h3, h4 {
   height: 1px;
   background: var(--rule-row);
   pointer-events: none;
+  transition: opacity var(--dur-1) var(--ease-out);
 }
+/* A lit row (hovered, or focused from the keyboard) hides the two rules
+   that border it, its own and the next row's: the fill is wider than the
+   rules, which would otherwise cross it short of its edges. Where the next
+   row in the source isn't the one below (Start here's columns), the wide
+   layout below says which rule is. */
+.post-list:not(.compact) li:has(> .post-item:is(:hover, :focus-visible))::before,
+.post-list:not(.compact) li:has(> .post-item:is(:hover, :focus-visible)) + li::before { opacity: 0; }
 
 .post-item {
   display: grid;
   grid-template-columns: 104px 1fr;
   gap: 16px;
   align-items: baseline;
-  padding: 14px 0;
+  /* 1px more below than above: the title's first line sits in the taller
+     line box of the 16px text around it, which leaves about 2px more over
+     the capitals than the last line leaves under its descenders. So the
+     space inside a hover fill reads the same at the top and the bottom. */
+  padding: 13px 0 15px;
   text-decoration: none;
   color: var(--fg);
 }
@@ -728,9 +740,22 @@ h1, h2, h3, h4 {
     grid-template-rows: repeat(var(--rows, 1), auto);
   }
   .wide .start-here .start-across { grid-template-columns: repeat(3, 1fr); }
+  /* Beside a taller lead the list's rows share out the difference, so
+     each row's fill takes its cell's whole height, to meet the rules above
+     and below it, with its text centred in it. (In columns and across,
+     text stays at the top of its cell, level with its neighbours, and the
+     fill stops at the text's padding; the rules around a lit row are
+     hidden, so nothing shows the difference.) */
+  .wide .start-here .start-lead > li:not(.start-lead) { display: grid; }
+  .wide .start-here .start-lead > li:not(.start-lead) > .post-item { align-content: center; }
   .wide .start-here .start-lead > li { grid-column: 2; }
   .wide .start-here .start-lead > li.start-lead { grid-column: 1; grid-row: 1 / span var(--rows, 1); }
   .wide .start-here .post-list > li.col-top::before { display: none; }
+  /* Filled across, the next row in the source is beside a lit row, not
+     under it: keep that one's rule, and hide the rule of the row under it,
+     three on. */
+  .wide .start-here .start-across > li:has(> .post-item:is(:hover, :focus-visible)) + li:not(:has(> .post-item:is(:hover, :focus-visible)))::before { opacity: 1; }
+  .wide .start-here .start-across > li:has(> .post-item:is(:hover, :focus-visible)) + li + li + li::before { opacity: 0; }
   /* Beside the lead the list is its titles: with their summaries the four
      rows ran 226px below the lead. The summaries stay for screen readers. */
   .wide .start-here .start-lead > li:not(.start-lead) .excerpt {
@@ -741,7 +766,8 @@ h1, h2, h3, h4 {
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .wide .start-here li.start-lead .post-item { padding-block: 18px 0; }
+  /* As much under the date as over the numeral, which is level with 02's. */
+  .wide .start-here li.start-lead .post-item { padding-block: 18px; }
   .wide .start-here li.start-lead .aside { font-size: 32px; }
   .wide .start-here li.start-lead .title {
     display: block;
