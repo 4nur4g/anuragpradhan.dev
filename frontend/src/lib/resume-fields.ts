@@ -3,7 +3,7 @@
 // form is a few kinds of element, built once and patched where a list
 // changes. lib/resume-editor.ts owns saving; this owns the fields.
 //
-// The page: a row of jump links, "Basics" (the resume's own fields), then a
+// The page: a row of jump links, "basics" (the resume's own fields), then a
 // section per list. A list is "cards" (an entry collapses to its title and
 // opens to edit) or "rows" (each entry on one line). Entries reorder by
 // dragging the handle or with the arrow buttons.
@@ -377,7 +377,7 @@ export function buildForm(holder: HTMLElement, root: Schema, value: Obj, onChang
         ...(header ? [header] : []),
         ...entries().map(item),
         h("div", { class: "rf-list-foot" },
-          h("button", { type: "button", class: "button rf-add", disabled: full, onclick: add }, `+ Add ${noun}`),
+          h("button", { type: "button", class: "button rf-add", disabled: full, onclick: add }, `+ add ${noun}`),
           full && h("span", { class: "hint" }, `That's the most there can be (${max}).`)),
       );
     }
@@ -463,7 +463,9 @@ export function buildForm(holder: HTMLElement, root: Schema, value: Obj, onChang
   ];
   const nav = h("nav", { class: "rf-nav", aria: { label: "Sections" } },
     ...sections.map((s) => {
-      const a = h("a", { href: `#${s.el.id}` }, s.el.querySelector("h2")!.firstChild!.textContent!);
+      // A link, so lowercase like the admin bar's and the curation nav's,
+      // though it names a section whose heading is in sentence case.
+      const a = h("a", { href: `#${s.el.id}` }, s.el.querySelector("h2")!.firstChild!.textContent!.toLowerCase());
       a.addEventListener("click", (e) => {
         e.preventDefault();
         s.el.scrollIntoView({ behavior: "smooth", block: "start" });

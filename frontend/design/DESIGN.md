@@ -201,6 +201,13 @@ and single orphaned words. Keyboard focus shows a 2px ring in `--link` (the acce
   | Box, `--control` | a thing you fill in | form fields |
   | Nothing | — | between a page's title block and its body (the Contents box included) |
 
+  A lit row (hovered, or focused from the keyboard) hides the two text-width rules that border
+  it, its own and the one under it, in the hover's 120ms: its fill is wider than the rules,
+  and two lines stopping short of its edges read as a mistake. The row under it is the next
+  in the source except in Start here's columns, where it's the one below in the same column
+  (the next row in the source tops the next column, which is unruled anyway, or, three
+  across, sits beside it).
+
   Inside a zone, space separates the parts, not more rules. Prose keeps its own figures: code
   blocks, tables and blockquotes are drawn as before. The admin pages keep their tables' rules.
 - `border-radius: 0` everywhere. No exceptions in this design.
@@ -304,15 +311,21 @@ ending 60% across and Start here 320px short of Series.) Each row is a zone, rul
    many picks the owner has curated (`startHereLayout`, `lib/reader.ts`, tested). The numerals
    carry the order in every layout, and each column's first row is unruled like a list's first.
    - **Lead and list** (4 or 5 picks): 01 is the lead in the left column, its title at 32px
-     Newsreader, its whole summary at 17px and its date and reading time in 13px faint mono;
+     Newsreader, its whole summary at 17px and its date and reading time in 13px faint mono,
+     with 18px over its numeral (level with 02's) and 18px under its date, so its hover fill
+     has as much room at the foot as at the head;
      02 onwards stack in the right column as titles, their summaries kept for screen readers
      only. With their summaries the list ran 226px below the lead; as titles, 33px (five
      picks) and 15px (four, the grid sharing the lead's extra height out among the rows).
+     Each list row's fill takes its share of that height, text centred, so a lit row's fill
+     meets the rows above and below it.
    - **Two columns** sharing their rows, read down the first (6 or more, an even count leaving
      no gap: 5px with six). Rows as below 1180px, summaries at two lines.
    - **Three across** (3 picks, 44px apart at the foot, the titles wrapping differently).
    The rule: the lead whenever its columns end within half a row of each other (the lead
-   counts as 4 of the list's rows, `START_LEAD_ROWS`, measured: 253px against 63px rows);
+   counts as 4 of the list's rows, `START_LEAD_ROWS`, measured: 253px against 63px rows;
+   the 18px under its date since makes it about 271px, 4.3 rows, which picks the same
+   layout for every count from 1 to 6, so the constant stands);
    otherwise whichever of two or three columns leaves less, two on a tie. Two columns of
    3 + 2 left 113px under the second, and a sixth pick or a filler weren't wanted.
 3. **Series** three across. A short last row ends in an "all series →" link in the empty
@@ -337,12 +350,15 @@ the one column, unchanged.
 right. No rule underneath: a title belongs to what follows it, and a rule would cut it off. (The
 same goes for the resume's section labels on screen; the printed resume keeps them.)
 
-**Post list item** — a two-column grid, 104px date column plus flexible title column, 14px vertical
-padding, a row rule (`--rule-row`, as wide as the text) between items and none after the last: rules separate, they don't close. Date is 13px mono in `--fg-faint` with tabular numerals; title is
+**Post list item** — a two-column grid, 104px date column plus flexible title column, 13px
+padding above and 15px below (the title's first line sits in the taller line box of the 16px
+text around it, so this leaves the same space over the capitals as under the last line's
+descenders, within a pixel, inside a hover fill), a row rule (`--rule-row`, as wide as the text) between items and none after the last: rules separate, they don't close. Date is 13px mono in `--fg-faint` with tabular numerals; title is
 19px/500 Newsreader in `--fg-heading`; a 14px muted excerpt sits underneath. The same row lists series,
 parts and tags, with "4 posts" or "Part 2" (`.aside`, styled as the date) in the first column. The whole row is the link. On hover the
 title turns `--accent`, and a row with an excerpt also fills with `--surface` out to the
-column's edges (120ms; no transition under reduced motion). The archive's index rows only
+column's edges (120ms; no transition under reduced motion), and the rules above and below it
+go (see **One meaning per rule**). The archive's index rows only
 change colour. Below 600px the grid collapses to a single stacked column.
 
 **Article** — date · reading time in 13px mono, in the accent, *above* the title (there's no genre label).
@@ -426,6 +442,12 @@ series, tag and index pages, where it's the end zone on its own, it has the zone
 
 **Footer** — hairline top, 12px mono, copyright left, `rss` and `github` right. Stacks on mobile.
 The links are 40px-tall tap targets (padding, cancelled by negative margins, so nothing moves).
+
+**Admin status strip** — on a post page an admin sees, under the admin bar, the post's state in
+the bar's type (12px mono, lowercase, no full stop) in the notice's box, with `edit` at the
+right: `live`, `draft · only you can see this`, or `scheduled · goes live Jan 7, 2030` (the
+post's date, as lists write it). Case follows what a thing is: commands and links lowercase,
+messages and headings in sentence case, section labels uppercase by CSS.
 
 ## 5. Pages
 
