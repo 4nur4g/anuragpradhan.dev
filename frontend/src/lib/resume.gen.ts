@@ -153,4 +153,8 @@ export interface Education {
   start: string;
   end: string;
   location: string;
+  /**
+   * The school's logo, shown beside the entry on screen (never in the PDF). A file bundled with the site under frontend/public/logos/, as a path such as /logos/iit-roorkee.svg: never an outside URL, so nothing third-party loads when the page is read.
+   */
+  logo?: string;
 }

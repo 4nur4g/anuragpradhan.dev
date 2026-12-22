@@ -315,6 +315,12 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 80
+        },
+        "logo": {
+          "description": "The school's logo, shown beside the entry on screen (never in the PDF). A file bundled with the site under frontend/public/logos/, as a path such as /logos/iit-roorkee.svg: never an outside URL, so nothing third-party loads when the page is read.",
+          "type": "string",
+          "pattern": "^/logos/[a-z0-9-]+\\.(svg|png|webp)$",
+          "maxLength": 100
         }
       }
     }

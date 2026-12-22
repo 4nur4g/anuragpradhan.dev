@@ -311,3 +311,39 @@ func TestPrintTokenMatchesSite(t *testing.T) {
 		t.Errorf("PrintToken(test-secret, 7) = %s", got)
 	}
 }
+
+// logo is optional, and only ever a file the site bundles under /logos/.
+func TestEducationLogo(t *testing.T) {
+	withLogo := func(logo any) []byte {
+		return edit(t, func(m map[string]any) {
+			edu := m["education"].([]any)
+			edu[0].(map[string]any)["logo"] = logo
+		})
+	}
+	r, err := resume.Parse(withLogo("/logos/iit-roorkee.svg"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Education[0].Logo == nil || *r.Education[0].Logo != "/logos/iit-roorkee.svg" {
+		t.Errorf("logo = %v", r.Education[0].Logo)
+	}
+
+	// Absent stays absent: never written back as "" or null.
+	plain, err := resume.Parse(Seed(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, _ := json.Marshal(plain.Education)
+	if strings.Contains(string(out), "logo") {
+		t.Errorf("an entry without a logo encodes one: %s", out)
+	}
+
+	for _, bad := range []any{"", "https://upload.wikimedia.org/x.svg", "//cdn.example/logos/x.svg", "/logos/x.gif",
+		"/logos/../x.svg", "/logos/X.svg", "/logos/x.svg?v=1", "/logos/x.svg\n", "logos/x.svg", 42} {
+		_, err := resume.Parse(withLogo(bad))
+		var invalid *resume.InvalidError
+		if !errors.As(err, &invalid) {
+			t.Errorf("logo %q: err = %v, want an *InvalidError", bad, err)
+		}
+	}
+}
