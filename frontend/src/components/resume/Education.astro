@@ -8,9 +8,9 @@ const { items } = Astro.props;
 ---
 
 {/* A school's logo, when the entry has one, sits to the left of its two
-    lines, on screen only: print hides it (global.css), so resume.pdf is
-    unchanged. The heading already names the school, so the image says
-    nothing a screen reader needs: alt="". */}
+    lines: 40px on screen, 32px in resume.pdf (global.css). The heading
+    already names the school, so the image says nothing a screen reader
+    needs: alt="". */}
 {items.map((e) => (
   <div class:list={["resume-entry", { "has-logo": e.logo }]}>
     {e.logo && <img class="resume-logo" src={e.logo} alt="" width="40" height="40" decoding="async" />}

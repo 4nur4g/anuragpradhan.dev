@@ -343,8 +343,9 @@ responses are never cached.
 
 An education entry may name its school's `logo`: a file bundled under `frontend/public/logos/`,
 which the schema's pattern (`^/logos/…\.(svg|png|webp)$`) holds to, so the page never loads a
-third party's image. It shows beside the entry on screen only; print CSS hides it, so the PDF is
-the same with or without one.
+third party's image. It shows beside the entry on screen (40px) and in the PDF (32px, on the
+light page as drawn, never the dark theme's white disc); an entry without one prints as a plain
+block.
 
 Layout is data too: `layout.main` and `layout.side` are the PDF's two columns, `layout.screen` the
 single column on screen, each a list of section keys. A new kind of section is a value in

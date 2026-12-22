@@ -1923,9 +1923,13 @@ h1, h2, h3, h4 {
     break-after: avoid;
   }
   .resume-entry { padding: 6px 0; break-inside: avoid; }
-  /* No logos on paper: the entry prints as it did before it had one. */
-  .resume-entry.has-logo { display: block; }
-  .resume-logo { display: none; }
+  /* A school's logo prints too, smaller than on screen, beside the entry's
+     two lines. Paper is always light, so the dark theme's white disc never
+     prints: the logo sits on the page as drawn. Entries without one print
+     as plain blocks, as they always have. */
+  .resume-entry.has-logo { display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 10px; align-items: center; }
+  .resume-logo { display: block; width: 32px; height: 32px; }
+  .dark .resume-logo { padding: 0; border-radius: 0; background: none; }
   .resume-section > h2 + .resume-entry { padding-top: 5px; } /* matches .skills below */
   .resume-entry:last-child { padding-bottom: 0; }
   .resume-entry h3 { font-size: 10.5pt; }
