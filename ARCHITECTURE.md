@@ -341,6 +341,11 @@ never been printed, which is how version 1 got its PDF after `0006`. Until a fir
 `/resume.pdf` redirects to `public/resume-fallback.pdf`, the last PDF printed by hand. `?print=`
 responses are never cached.
 
+An education entry may name its school's `logo`: a file bundled under `frontend/public/logos/`,
+which the schema's pattern (`^/logos/…\.(svg|png|webp)$`) holds to, so the page never loads a
+third party's image. It shows beside the entry on screen only; print CSS hides it, so the PDF is
+the same with or without one.
+
 Layout is data too: `layout.main` and `layout.side` are the PDF's two columns, `layout.screen` the
 single column on screen, each a list of section keys. A new kind of section is a value in
 `SectionKey`, a property, and a component in `frontend/src/components/resume/`. `schema_version`
