@@ -7,9 +7,16 @@ interface Props {
 const { items } = Astro.props;
 ---
 
+{/* A school's logo, when the entry has one, sits to the left of its two
+    lines, on screen only: print hides it (global.css), so resume.pdf is
+    unchanged. The heading already names the school, so the image says
+    nothing a screen reader needs: alt="". */}
 {items.map((e) => (
-  <div class="resume-entry">
-    <h3>{e.degree}, {e.school}</h3>
-    <p class="resume-meta">{e.start} – {e.end} · {e.location}</p>
+  <div class:list={["resume-entry", { "has-logo": e.logo }]}>
+    {e.logo && <img class="resume-logo" src={e.logo} alt="" width="40" height="40" decoding="async" />}
+    <div class="resume-entry-text">
+      <h3>{e.degree}, {e.school}</h3>
+      <p class="resume-meta">{e.start} – {e.end} · {e.location}</p>
+    </div>
   </div>
 ))}

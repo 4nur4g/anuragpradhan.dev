@@ -47,3 +47,12 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## IIT Roorkee emblem (not licensed to you)
+
+`frontend/public/logos/iit-roorkee.svg` is the emblem of the Indian Institute of Technology
+Roorkee, the trademark and property of IIT Roorkee. It is covered neither by this repository's
+MIT licence nor by [CONTENT-LICENSE.md](./CONTENT-LICENSE.md). It is here only to identify the
+institution beside the owner's own education entry on /resume. Source:
+<https://upload.wikimedia.org/wikipedia/en/2/2d/Indian_Institute_of_Technology_Roorkee_Logo.svg>,
+with the editor's metadata stripped and the paths minified (svgo); the artwork is unchanged.

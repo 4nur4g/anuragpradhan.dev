@@ -1420,6 +1420,24 @@ h1, h2, h3, h4 {
 /* What the company does: its own quiet line, so the role heading never wraps into it. */
 .resume-entry .org-note { margin: 2px 0 0; font-size: 15px; color: var(--fg-muted); }
 
+/* An education entry with its school's logo: the logo to the left, as tall
+   as the heading and meta line beside it. Entries without one are plain blocks. */
+.resume-entry.has-logo {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  column-gap: 16px;
+  align-items: center;
+}
+.resume-logo { display: block; width: 40px; height: 40px; }
+/* Logos are drawn for a light page: on the dark one, give them a white disc
+   to sit on, so a navy emblem doesn't vanish into the background. */
+.dark .resume-logo {
+  box-sizing: border-box;
+  padding: 2px;
+  border-radius: 50%;
+  background: #fff;
+}
+
 .resume-meta {
   margin: 4px 0 0;
   font-family: var(--font-mono);
@@ -1905,6 +1923,9 @@ h1, h2, h3, h4 {
     break-after: avoid;
   }
   .resume-entry { padding: 6px 0; break-inside: avoid; }
+  /* No logos on paper: the entry prints as it did before it had one. */
+  .resume-entry.has-logo { display: block; }
+  .resume-logo { display: none; }
   .resume-section > h2 + .resume-entry { padding-top: 5px; } /* matches .skills below */
   .resume-entry:last-child { padding-bottom: 0; }
   .resume-entry h3 { font-size: 10.5pt; }

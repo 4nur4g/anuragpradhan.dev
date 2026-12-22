@@ -73,6 +73,26 @@ test("validation says what's wrong in words", () => {
   assert.equal(resolve(schema, schema.properties.layout).name, "Layout");
 });
 
+test("an education logo is optional, and only a bundled file under /logos/", () => {
+  const entry = (logo?: string) => ({ degree: "B.Tech", school: "IIT", start: "2015", end: "2019", location: "Roorkee", ...(logo === undefined ? {} : { logo }) });
+  const problems = (logo?: string) => {
+    const e = entry(logo);
+    const resume = { ...(blank(schema, schema) as object), name: "A", site: "https://a.dev", tagline: "t", education: [e] };
+    return validate(schema, resume).filter((p) => p.owner === e);
+  };
+  assert.deepEqual(problems(), [], "no logo is fine");
+  assert.deepEqual(problems("/logos/iit-roorkee.svg"), []);
+  assert.deepEqual(problems("/logos/a-1.png"), []);
+  assert.deepEqual(problems("/logos/a.webp"), []);
+  for (const bad of ["https://upload.wikimedia.org/x.svg", "//evil.example/logos/x.svg", "/logos/x.gif", "/logos/../x.svg", "/logos/X.svg", "/logos/x.svg?v=1", "logos/x.svg"]) {
+    const p = problems(bad);
+    assert.equal(p.length, 1, bad);
+    assert.equal(p[0]!.message, "A file in the site's /logos/ folder, such as /logos/iit-roorkee.svg", bad);
+  }
+  assert.ok(!("logo" in (blank(schema, { $ref: "#/definitions/Education" }) as object)), "a new entry has no logo until one is typed");
+  assert.ok(fieldRows(def("Education"), "Education").some((row) => row.includes("logo")), "the form has a logo field");
+});
+
 test("bullets and tags round-trip through their text", () => {
   const bullets = ["**Led it**, from a to b.", "Built the other thing."];
   assert.equal(linesToText(bullets), "- **Led it**, from a to b.\n\n- Built the other thing.");

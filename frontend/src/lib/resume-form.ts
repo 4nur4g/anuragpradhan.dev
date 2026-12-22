@@ -46,7 +46,7 @@ export const hints: Record<string, Hints> = {
   },
   Skill: { list: "rows", rows: [["area", "items"]], noun: "skill area", columns: "150px 1fr" },
   Education: {
-    rows: [["degree", "school"], ["start", "end", "location"]],
+    rows: [["degree", "school"], ["start", "end", "location"], ["logo"]],
     title: "{{ degree }}, {{ school }}",
     subtitle: "{{ start }} – {{ end }}",
     noun: "entry",
@@ -82,6 +82,7 @@ export const placeholders: Record<string, string> = {
   area: "Languages",
   label: "github",
   print: "github.com/you",
+  logo: "/logos/iit-roorkee.svg",
 };
 
 /** Long text gets a textarea that grows. */
@@ -99,6 +100,7 @@ const patterns: Record<string, string> = {
   "^https://": "Must start with https://",
   "^(https://|mailto:)": "Must start with https:// or mailto:",
   "^[a-z0-9-]+$": "Lowercase letters, numbers and hyphens only",
+  "^/logos/[a-z0-9-]+\\.(svg|png|webp)$": "A file in the site's /logos/ folder, such as /logos/iit-roorkee.svg",
 };
 
 /** "org_note" → "Org note" */

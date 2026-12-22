@@ -18,6 +18,12 @@ type Education struct {
 	// Location corresponds to the JSON schema field "location".
 	Location string `json:"location"`
 
+	// The school's logo, shown beside the entry on screen (never in the PDF). A file
+	// bundled with the site under frontend/public/logos/, as a path such as
+	// /logos/iit-roorkee.svg: never an outside URL, so nothing third-party loads when
+	// the page is read.
+	Logo *string `json:"logo,omitempty,omitzero"`
+
 	// School corresponds to the JSON schema field "school".
 	School string `json:"school"`
 
@@ -68,6 +74,14 @@ func (j *Education) UnmarshalJSON(value []byte) error {
 	}
 	if utf8.RuneCountInString(string(plain.Location)) > 80 {
 		return fmt.Errorf("field %s length: must be <= %d", "location", 80)
+	}
+	if plain.Logo != nil {
+		if matched, _ := regexp.MatchString(`^/logos/[a-z0-9-]+\.(svg|png|webp)$`, string(*plain.Logo)); !matched {
+			return fmt.Errorf("field %s pattern match: must match %s", "Logo", `^/logos/[a-z0-9-]+\.(svg|png|webp)$`)
+		}
+	}
+	if plain.Logo != nil && utf8.RuneCountInString(string(*plain.Logo)) > 100 {
+		return fmt.Errorf("field %s length: must be <= %d", "logo", 100)
 	}
 	if utf8.RuneCountInString(string(plain.School)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "school", 1)
