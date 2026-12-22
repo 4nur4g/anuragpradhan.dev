@@ -181,3 +181,27 @@ const postLd = post && {
     <NotFound />
   </Base>
 )}
+
+{/* The full-screen viewer for drawings and pictures (lib/figure-viewer.ts).
+    This loader is tiny; the viewer itself is fetched only for a post that
+    has something to show in it. Bound for each page ClientRouter brings in,
+    and straight away in case astro:page-load has already fired. */}
+<script>
+  let unbind: (() => void) | undefined;
+  const stop = () => {
+    unbind?.();
+    unbind = undefined;
+  };
+  const bind = async () => {
+    stop();
+    const prose = document.querySelector<HTMLElement>("main .prose");
+    if (!prose?.querySelector("figure.diagram svg, img")) return;
+    const { bindFigureViewer } = await import("../../lib/figure-viewer");
+    // Another page may have come in while the module loaded.
+    if (!prose.isConnected) return;
+    stop();
+    unbind = bindFigureViewer(prose);
+  };
+  document.addEventListener("astro:page-load", bind);
+  void bind();
+</script>

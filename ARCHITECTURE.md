@@ -75,7 +75,7 @@ browsers that draw diagrams and print the resume load the site's own pages, like
 
 | Layer | Choice | Why this and not something else |
 |---|---|---|
-| Frontend | **Astro** (SSR, `@astrojs/node`) | Server-renders every page and ships no framework runtime. Readers get small scripts only: the theme and site-UI scripts and the contents rail in `frontend/src/layouts/Base.astro`, the intro map on the homepage and About, and `<ClientRouter />` for reload-free navigation with hover prefetch (`astro.config.mjs`). React is a dependency only for the one page that draws Excalidraw drawings (§4); no reader page uses it. |
+| Frontend | **Astro** (SSR, `@astrojs/node`) | Server-renders every page and ships no framework runtime. Readers get small scripts only: the theme and site-UI scripts and the contents rail in `frontend/src/layouts/Base.astro`, the intro map on the homepage and About, the figure viewer on a post with a diagram or image (§4), and `<ClientRouter />` for reload-free navigation with hover prefetch (`astro.config.mjs`). React is a dependency only for the one page that draws Excalidraw drawings (§4); no reader page uses it. |
 | API | **Go + Gin** | Small, fast, single static binary. Gin because it's the conventional choice and the routing needs are trivial. The MCP server runs in the same binary on a second port. |
 | Database | **Postgres** (Railway) | Post metadata, curation, the resume, the MCP server's sign-in state and the diagram queue. One server in a Railway project shared with future projects; this site has its own database and role on it. |
 | Object storage | **Cloudflare R2** | S3-compatible, no egress fees. Post bodies, images, diagram drawings, resume PDFs. A production bucket, and a staging bucket for the owner's local testing. |
@@ -671,6 +671,14 @@ file is both the picture and the source, since Excalidraw can open it again. A d
 Excalidraw's marker inside gets the `.excalidraw` part added whatever it was called. The renderer
 gives these images `class="excalidraw"`, and on a dark page CSS applies the filter Excalidraw's own
 dark mode uses, `invert(93%) hue-rotate(180deg)`. They stay `<img>`, so nothing in them can run.
+
+**Full screen.** Both kinds open in a full-screen viewer with zoom and pan, added in the browser
+by `frontend/src/lib/figure-viewer.ts` (its arithmetic in `zoom.ts`, tested). The stored HTML,
+the feed and RSS don't change: the post page carries a few hundred bytes of loader that fetches
+the viewer only when the post has a diagram or an image. A Mermaid diagram's two drawings are
+moved into the viewer and back rather than copied, since a copy would repeat the ids their
+styles and arrowheads point at; the page's own CSS then picks the drawing for the theme, as it
+does in the column. What readers see is in DESIGN.md §4, Figures.
 
 **Excalidraw over MCP.** Claude can draw too: `draw_excalidraw` takes Excalidraw elements in its
 "skeleton" format (shapes with labels, arrows that bind to shapes by id, frames) and makes the

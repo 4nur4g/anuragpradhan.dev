@@ -411,7 +411,31 @@ following punctuation doesn't float away.
 **Figures** — an image alone in its paragraph with a markdown title (`![alt](x.png "Caption")`)
 renders as `<figure>` with the title as a 12px faint mono `<figcaption>`. Every local image
 carries `width`/`height` (measured by the publisher), so the page reserves its space before
-the lazy image loads. Blockquotes are a 2px accent rule on the left with muted text, no italics, no quote marks.
+the lazy image loads.
+
+**Full-screen figures** — every Mermaid diagram and Excalidraw drawing in a post gets a 32px
+expand button in its top-right corner (hairline border on `--bg`, faint icon that turns `--fg`
+on hover), shown on hover or focus as the code block's `copy` is, always on touch. A click on
+the drawing opens it too (`cursor: zoom-in`), and so does a click on any other picture in the
+prose that isn't a link. The viewer is a modal `<dialog>` filling the window on `--bg`: a
+56px toolbar over a hairline holds the caption (or alt text) in 12px muted mono, cut to one
+line, then zoom out, the zoom as a percentage (100% is the drawing's own size; a click fits it
+again), zoom in, fill-the-screen (only where the Fullscreen API exists, so not on iOS) and close,
+all 40px targets. The drawing opens fitted inside a 24px margin and centred. Wheel or trackpad
+pinch zooms about the pointer, two fingers about their midpoint, a double-click or double-tap
+goes between fit and 200% (twice the fit when that's under 1.6x it), and `+` `-` step through
+round levels (…100, 125, 150, 200, 300…, and the fit) with `0` to fit; between half the fit (or
+25%) and 800%. Drag or the arrow keys pan (shift for further); on an axis where the drawing is
+smaller than the window it stays centred, and it can't be dragged off screen. The drawing is
+laid out at its zoomed size rather than scaled, so an SVG is redrawn sharp and a photo uses its
+full file; a photo isn't fitted past 100%. It shows the current theme's drawing (Excalidraw
+inverted on dark) and follows the theme. Esc, close, or a click outside the drawing that wasn't
+a drag closes it; focus goes to close on open and back to the expand button after. The page
+doesn't scroll underneath. It fades in over `--dur-2` and out over `--dur-exit`; buttons, keys
+and double-clicks ease the zoom over `--dur-2`, a wheel, pinch or drag follows the hand.
+Reduced motion: nothing fades or eases. The expand button isn't printed.
+
+Blockquotes are a 2px accent rule on the left with muted text, no italics, no quote marks.
 Each prose h2 opens with an accent `§` (hidden from screen readers).
 Tables are borderless except for hairline row separators, with mono uppercase headers.
 
