@@ -7,9 +7,10 @@ CSS wins and this document should be corrected. The mockups are kept as the orig
 
 **Principle:** the design should read as *documentation written by someone with taste*, not as a
 landing page. Content first, chrome quiet, nothing decorative that isn't also useful, with one
-deliberate exception that gives the site its identity: **one accent colour** (oxblood), used
-for the site's own voice (links, labels, the wordmark). The page is one plain paper, divided
-only by hairline rules. Don't add a second accent, and don't add decoration to the rules.
+deliberate exception that gives the site its identity: **one accent colour** (a royal-blue
+fountain-pen ink), used for the site's own voice (links, labels, the wordmark). The text is
+blue-black ink on one plain white paper, divided only by hairline rules. Don't add a second
+accent, and don't add decoration to the rules.
 
 ---
 
@@ -20,22 +21,24 @@ palette. No component ever hardcodes a hex value.
 
 ```css
 :root {
-  --bg: #fffefb;           /* the paper: the page, and anything laid on it */
-  --fg: #111111;  --fg-heading: #111111;
-  --fg-muted: #5f5c56;  --fg-faint: #6b6760;
-  --accent: #9f1239;  --link: var(--accent);  --link-hover: #881337;
-  --hairline: #d6d1c4;  --surface: #efece4;  --selection: #fecdd3;
+  --bg: #ffffff;           /* the paper: the page, and anything laid on it */
+  --fg: #1d2433;  --fg-heading: #14213d;   /* blue-black ink */
+  --fg-muted: #565a63;  --fg-faint: #5f6169;
+  --accent: #1f3fb4;  --link: var(--accent);  --link-hover: #16308c;
+  --hairline: #d9dbe1;  --surface: #f1f2f5;  --selection: #cfdcff;
   --rule: color-mix(in srgb, var(--hairline) 85%, transparent);
-  --control: #8a8478;      /* a form field's border: 3.7:1 */
+  --control: #80848f;      /* a form field's border: 3.7:1 */
+  --scrollbar: #d9dbe1;  --scrollbar-hover: #a6a9b3;
 }
 
 .dark {
-  --bg: #17181b;
-  --fg: #cdcbcb;  --fg-heading: #f2f1f1;
-  --fg-muted: #94929a;  --fg-faint: #8b8990;
-  --accent: #fb7185;  --link-hover: #fda4af;
-  --hairline: #30333a;  --surface: #1d1f23;  --selection: #4c0519;
-  --control: #666972;      /* 3.2:1 */
+  --bg: #121620;
+  --fg: #cfd3dc;  --fg-heading: #eef1f7;
+  --fg-muted: #9297a3;  --fg-faint: #898e9a;
+  --accent: #8eaaff;  --link-hover: #b3c6ff;
+  --hairline: #2b3242;  --surface: #1a1f2b;  --selection: #22315f;
+  --control: #636977;      /* 3.3:1 */
+  --scrollbar: #2b3242;  --scrollbar-hover: #4a5263;
 }
 ```
 
@@ -46,16 +49,26 @@ close to read as two surfaces, and 21 of 24 comparable personal sites use one ba
 sheet's tone became the paper; `--bg-elevated` was retired rather than kept as an alias, and
 everything that sat on it now sits on `--bg` and keeps itself apart by a border, `--surface`
 or its existing shadow.) `--control` is the one border that has to be found, not just seen: a
-form field's (WCAG 1.4.11, 3:1); `--hairline` measures 1.5:1 and stays for decoration.
+form field's (WCAG 1.4.11, 3:1); `--hairline` measures 1.4:1 and stays for decoration.
 
-Warm paper tones in light, near-black slate in dark. Text sits on the paper (`--bg`)
+Blue-black ink on white paper in light; in dark, a blue-black night (`#121620`) with
+cool pale-grey text. The page is written, not printed: the body text is a blue-black ink
+(`#1d2433`, headings a shade deeper, `#14213d`) rather than a neutral black, so it sits in the
+same family as the accent without becoming a second colour, and the paper is plain white, with
+no cream tint and no grain. (Until December 2026 the paper was a warm off-white, `#fffefb`, with
+warm greys and an oxblood accent, `#9f1239`, rose `#fb7185` in dark; the owner moved the site to
+blue ink from browser mock-ups.) The greys (`--fg-muted`, `--fg-faint`, `--hairline`,
+`--surface`) are cool to match, in both themes. Text sits on the paper (`--bg`)
 or, in code blocks and a hovered list row, on `--surface`, its darkest ground; `--fg-faint` is
 the lightest grey that still passes WCAG AA (4.5:1) on `--surface`, because it carries real
-information: dates, reading time, labels, tags. Dark headings are a soft `#f2f1f1` rather than
-pure white, next to `#cdcbcb` body text.
+information: dates, reading time, labels, tags. Dark headings are a soft `#eef1f7` rather than
+pure white, next to `#cfd3dc` body text.
 
-**The accent** (`--accent`, oxblood `#9f1239`; rose `#fb7185` in dark, where the deep red would
-be too dim to read) is the only colour on the page. It marks: links and their hover, the
+**The accent** (`--accent`, a royal-blue fountain-pen ink, `#1f3fb4`; a paler `#8eaaff` in
+dark, where the deep blue would be too dim to read) is the only colour on the page. Blue ink is
+the colour of a hand-written correction or note in the margin, and of a link, so the one
+colour on the page still means "the writer's own voice, and something to follow". It marks:
+links and their hover, the
 wordmark's `.dev`, section labels and the archive's months, Start here's numerals and the series cards' counts, the article's
 date line, the `§` before each prose h2, the blockquote rule, the series cards' hover, the intro's
 contour map, the focus ring and (as a tint) text selection. Body text, headings, dates in
@@ -71,7 +84,7 @@ because the architecture makes it a fifteen-line addition later.
    `matchMedia('(prefers-color-scheme: dark)')`, and adds `.dark` to `<html>`. This prevents the
    white flash; it must stay inline and synchronous.
 2. A toggle in the header writes the choice to `localStorage` and flips the class. The same
-   script keeps `<meta name="theme-color">` in step with the paper (`#fffefb` / `#17181b`), so phone browser
+   script keeps `<meta name="theme-color">` in step with the paper (`#ffffff` / `#121620`), so phone browser
    chrome follows the toggle rather than the OS.
 3. Button label names the *destination* theme ("dark" when light is active), not the current one.
 
@@ -155,7 +168,8 @@ Static files embed as named TrueType subsets: `Inter-Regular`, `Inter-SemiBold`,
 preloads these faces when the printer asks (`?print=`). One thing stays a system font: "→" in
 body text, which no Inter subset covers (Arial on a Mac, DejaVu Sans on Cloudflare).
 
-Links are underlined with 1px thickness at 3px offset, never colour-only. The underline rests at
+Links are underlined with 1px thickness at 3px offset, never colour-only; in running text
+(`.prose`) the underline is 1.5px, a pen's line rather than a hairline. The underline rests at
 35% of the link colour and goes solid on hover, so links are findable without shouting.
 
 Headings use `text-wrap: balance` and paragraphs `text-wrap: pretty`, which avoids lopsided titles
@@ -499,14 +513,14 @@ additionally emit OpenGraph (`og:type=article`, title, description, published ti
 Every page has a 1200×630 share card (`og:image`, `twitter:card=summary_large_image`).
 Chat apps show the card at about half size with the page's title, description and domain
 printed beneath it, so the card carries only what reads at that size and isn't repeated there.
-Drawn in Go (`backend/internal/og`) as the site's light theme: one paper (`--bg`, `#fffefb`)
+Drawn in Go (`backend/internal/og`) as the site's light theme: one paper (`--bg`, `#ffffff`)
 to the card's edges, ruled across its top and its foot 36px in from every edge, like the
 site's header and footer rules, and nothing else round the text: no marks, no edges down the
 sides, no mat. The rules are 2px of `--hairline`: the site's 1px rule at twice the size, as
-chat apps show the card at about half, where 2px comes out at 1.44:1 on the paper, about the
-site's own rule (`--rule`, 1.41:1). Cards are also shown smaller: shrunk to 400px wide, 2px
-still measures 1.27:1, where 1px of `--rule` faded to 1.09:1; 3px read heavier than the
-site's rule at half size (1.53:1). Full-strength `--hairline` rather than `--rule`'s 85%, as
+chat apps show the card at about half, where 2px comes out at 1.33:1 on the paper, about the
+site's own rule (`--rule`, 1.32:1). Cards are also shown smaller: shrunk to 400px wide, 2px
+still measures 1.20:1, where 1px of `--rule` faded to 1.07:1; 3px read heavier than the
+site's rule at half size (1.38:1). Full-strength `--hairline` rather than `--rule`'s 85%, as
 in print, for the same reason. On a white chat background the paper itself all but
 disappears, so the two rules are what frame the card there. Light only: a chat app shows the
 card the same whatever its own theme, and the light card is the site's first impression.
@@ -514,9 +528,9 @@ card the same whatever its own theme, and the light card is the site's first imp
 corner, then briefly one paper with an oxblood plus at each rule's end; the marks went with
 the site's.) `og_test.go` checks the paper to the corners and down the sides, the two rules
 at their weight, and that no accent sits outside the text. The favicon's `a.`
-sits top left in Geist Mono SemiBold, paper-coloured on an 88px `--accent` tile (8.0:1). The
-title is `--fg-heading` (18.7:1 on the paper), in Newsreader SemiBold at the largest of 112/96/80/68px it fits (2 lines at 112 and 96, 3 below,
-then "…"), and for posts a footer with the date and reading time in Inter 36px, `--fg-muted` (6.6:1).
+sits top left in Geist Mono SemiBold, paper-coloured on an 88px `--accent` tile (8.6:1). The
+title is `--fg-heading` (16.0:1 on the paper), in Newsreader SemiBold at the largest of 112/96/80/68px it fits (2 lines at 112 and 96, 3 below,
+then "…"), and for posts a footer with the date and reading time in Inter 36px, `--fg-muted` (6.9:1).
 (Cards were dark from 29 November to December 2026, because the first white card had small type and
 an empty middle; the large title and footer fixed that, and they stay.)
 The title uses Newsreader's display cut (opsz 72), which the site doesn't serve: it's embedded
@@ -534,11 +548,12 @@ cannot produce correct per-post tags for crawlers and link unfurlers.
 
 ## 7. Accessibility and performance targets
 
-- Contrast on the paper (`--bg`), light / dark: body 18.7 / 11.0; `--fg-muted` 6.6 / 5.8;
-  `--fg-faint` 5.6 / 5.1 (the rail, the archive's days, Latest's meta); accent (links, labels,
-  meta) 7.9 / 6.6. On `--surface`, the darkest ground text sits on: `--fg-faint` 4.8 / 4.8,
-  accent 6.8 / 6.1. Every text token passes WCAG AA on every ground. A form field's border,
-  `--control`, is 3.7 / 3.2 (WCAG 1.4.11's 3:1; the `--hairline` it used before was 1.5 / 1.4).
+- Contrast on the paper (`--bg`), light / dark: body 15.5 / 12.1; headings 16.0 / 16.0;
+  `--fg-muted` 6.9 / 6.2; `--fg-faint` 6.2 / 5.5 (the rail, the archive's days, Latest's
+  meta); accent (links, labels, meta) 8.6 / 8.1; link hover 11.4 / 10.7. On `--surface`, the
+  darkest ground text sits on: `--fg-faint` 5.5 / 5.0, accent 7.7 / 7.3. Every text token
+  passes WCAG AA on every ground. A form field's border, `--control`, is 3.7 / 3.3 (WCAG
+  1.4.11's 3:1; `--hairline` is 1.4 / 1.4).
   Rules and panel borders are decoration and don't need 3:1: a panel is told apart by its
   backdrop. Verify any new token before adding it.
 - The theme toggle carries `aria-label`; the current nav item carries `aria-current="page"`.
