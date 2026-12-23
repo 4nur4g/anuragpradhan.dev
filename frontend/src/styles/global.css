@@ -1248,36 +1248,56 @@ h1, h2, h3, h4 {
    Excalidraw's own dark mode uses. */
 .dark :is(.prose, .viewer) img.excalidraw { filter: invert(93%) hue-rotate(180deg); }
 
-/* The full-screen viewer (lib/figure-viewer.ts). A Mermaid diagram or an
-   Excalidraw drawing gets an expand button in its top-right corner, shown
-   on hover or focus (always on touch), in the copy button's quiet manner;
-   a click on the drawing, or on any picture that isn't a link, opens it
-   too. */
-.prose .has-viewer { position: relative; }
-.prose .viewer-wrap { display: inline-block; max-width: 100%; }
+/* The full-screen viewer (lib/figure-viewer.ts). A Mermaid diagram, an
+   Excalidraw drawing or a picture gets an "Expand" control on a row under
+   it, right-aligned, in the site's quiet mono label: always shown, never
+   over the drawing. A diagram's caption shares the row (caption left,
+   Expand right, on one baseline); a picture's control sits at the
+   picture's own right edge. A click on the drawing, or on any picture
+   that isn't a link, opens it too. */
+.prose figure.diagram.has-viewer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 16px;
+  align-items: baseline;
+}
+.prose figure.diagram.has-viewer > .diagram-scroll { grid-column: 1 / -1; grid-row: 1; }
+.prose figure.diagram.has-viewer > figcaption { grid-column: 1; grid-row: 2; }
+.prose figure.diagram.has-viewer > .viewer-open { grid-column: 2; grid-row: 2; }
+.prose .viewer-wrap { display: inline-block; max-width: 100%; vertical-align: top; }
+/* A block, so no line's descender space opens between it and the row. */
+.prose .viewer-wrap > img { display: block; }
 .prose .has-viewer .diagram-scroll,
 .prose img.can-view { cursor: zoom-in; }
 .prose .viewer-open {
   appearance: none;
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 1px solid var(--rule);
-  background: var(--bg);
+  /* Inline content on one 24px line (WCAG 2.5.8's minimum target), not
+     flex: its baseline is then the word's, which a diagram's caption lines
+     up with. The padding widens the target; the negative margin lines the
+     word up with the drawing's right edge. */
+  display: block;
+  width: fit-content;
+  margin: 2px -8px 0 auto;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 0;
+  background: none;
   color: var(--fg-faint);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 24px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
   cursor: pointer;
-  opacity: 0;
-  transition: opacity var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+  transition: color var(--dur-1) var(--ease-out);
 }
-.prose .has-viewer:hover .viewer-open,
-.prose .viewer-open:focus-visible { opacity: 1; }
-.prose .viewer-open:hover { color: var(--fg); }
-@media (hover: none) { .prose .viewer-open { opacity: 1; } }
+.prose .viewer-open svg { vertical-align: -2px; margin-right: 6px; } /* centred on the capitals */
+.prose .viewer-open:hover { color: var(--accent); }
+/* Focus moved by a pointer (the viewer's lib/figure-viewer.ts quietFocus)
+   shows no ring; keyboard focus keeps the site's. */
+.no-ring:focus-visible { outline: none; }
 
 /* The viewer: the whole window, on the paper, a toolbar of mono labels
    along the top over a hairline, and the drawing on a stage below that
@@ -1359,6 +1379,8 @@ html.viewer-lock { overflow: hidden; }
   cursor: grab;
 }
 .viewer-stage.is-dragging { cursor: grabbing; }
+/* Focused only when a pointer opened the viewer (for the keys), never by Tab. */
+.viewer-stage:focus { outline: none; }
 .viewer-content {
   position: absolute;
   top: 0;

@@ -435,14 +435,21 @@ carries `width`/`height` (measured by the publisher), so the page reserves its s
 the lazy image loads.
 
 **Full-screen figures** — every Mermaid diagram, Excalidraw drawing and picture in a post gets
-a 32px expand button in its top-right corner (hairline border on `--bg`, faint icon that turns
-`--fg` on hover), shown on hover or focus as the code block's `copy` is, always on touch. A
-click on the drawing opens it too (`cursor: zoom-in`). A picture's button is named "View image
-full screen", with its alt text after a colon when that's 80 characters or fewer. Left out, with
-no button and no click: a picture inside a link (it goes where the link goes), a decorative one
-(`alt=""`), and one under 200px both ways (an icon, by the width and height the publisher writes
-or, failing those, the loaded file). The button sits in an inline-block wrapper as wide as the
-picture, so the line, the caption and the spacing don't move. The viewer is a modal `<dialog>` filling the window on `--bg`: a
+an **Expand** control on a row under it, right-aligned, never over the drawing: the 12px expand
+icon and the word in the quiet mono label (11px uppercase, 0.08em tracking, `--fg-faint`, no
+border or fill, `--accent` on hover), always shown on every device, on a 24px-high line with 8px
+of padding either side (the word itself lines up with the drawing's right edge). Under a Mermaid
+diagram it shares the caption's row, caption left and Expand right on one baseline (a long
+caption wraps beside it); with no caption it has its own row, its word about 8px below the
+drawing. A picture's (and an Excalidraw drawing's) sits under it at the picture's own right
+edge, in an inline-block wrapper as wide as the picture, so the picture, its centring and its
+caption stay put and what follows moves down by the row alone. A click on the drawing opens it
+too (`cursor: zoom-in`). The control is named after its word: "Expand: view diagram full
+screen", "Expand: view drawing full screen", "Expand: view image full screen", the last with the
+alt text after a colon when that's 80 characters or fewer. Left out, with no control and no
+click: a picture inside a link (it goes where the link goes), a decorative one (`alt=""`), and
+one under 200px both ways (an icon, by the width and height the publisher writes or, failing
+those, the loaded file). The viewer is a modal `<dialog>` filling the window on `--bg`: a
 56px toolbar over a hairline holds the caption (or alt text) in 12px muted mono, cut to one
 line, then zoom out, the zoom as a percentage (100% is the drawing's own size; a click fits it
 again), zoom in, fill-the-screen (only where the Fullscreen API exists, so not on iOS) and close,
@@ -455,10 +462,14 @@ smaller than the window it stays centred, and it can't be dragged off screen. Th
 laid out at its zoomed size rather than scaled, so an SVG is redrawn sharp and a photo uses its
 full file; a photo isn't fitted past 100%. It shows the current theme's drawing (Excalidraw
 inverted on dark) and follows the theme. Esc, close, or a click outside the drawing that wasn't
-a drag closes it; focus goes to close on open and back to the expand button after. The page
+a drag closes it. Focus rings follow the hand: opened from the keyboard (Enter or Space on
+Expand), focus goes to close, ringed, and back to Expand after, ringed; opened with a pointer,
+focus goes to the stage (unringed, not a tab stop, so the zoom and pan keys still work), and a
+pointer close puts it back on Expand without a ring (`focus({ focusVisible: false })`). Esc is a
+key, so it brings Expand's ring back even after a mouse open. The page
 doesn't scroll underneath. It fades in over `--dur-2` and out over `--dur-exit`; buttons, keys
 and double-clicks ease the zoom over `--dur-2`, a wheel, pinch or drag follows the hand.
-Reduced motion: nothing fades or eases. The expand button isn't printed.
+Reduced motion: nothing fades or eases. The Expand control isn't printed.
 
 Blockquotes are a 2px accent rule on the left with muted text, no italics, no quote marks.
 Each prose h2 opens with an accent `§` (hidden from screen readers).

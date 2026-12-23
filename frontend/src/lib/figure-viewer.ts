@@ -3,10 +3,11 @@
 // stored HTML is left as the server rendered it: everything here is added in
 // the browser, so feeds and RSS never see it.
 //
-// Mermaid diagrams, Excalidraw drawings and pictures get an expand button
-// in their top-right corner, so the keyboard can reach them, and a click on
-// the drawing opens it too. Left out: a picture in a link (it goes where the
-// link goes), a decorative one (alt="") and an icon-sized one. The viewer is a modal
+// Mermaid diagrams, Excalidraw drawings and pictures get an "Expand" label
+// button on a row under them (beside a diagram's caption), so the keyboard
+// can reach them, and a click on the drawing opens it too. Left out: a
+// picture in a link (it goes where the link goes), a decorative one
+// (alt="") and an icon-sized one. The viewer is a modal
 // <dialog> on the paper, the drawing fitted to the screen, with zoom (wheel,
 // pinch, double-click, the toolbar, + - 0) and pan (drag, arrow keys). The
 // arithmetic is in lib/zoom.ts.
@@ -16,6 +17,13 @@
 // and a copy would duplicate them. The page's CSS already shows the drawing
 // for the current theme, and inverts an Excalidraw drawing on a dark page,
 // so the viewer follows the theme with no script of its own.
+//
+// Focus follows how the viewer was used, so a mouse never leaves a ring
+// behind. Opened from the keyboard, focus goes to the close button and
+// comes back to the expand button after, both ringed as any keyboard focus
+// is. Opened with a pointer, it goes to the stage (focusable, unringed:
+// the zoom and pan keys still work); closed with a pointer, it comes back
+// to the expand button without a ring. Esc is a key, so it rings.
 
 import { token } from "./motion";
 import {
@@ -42,11 +50,12 @@ const MIN_PHOTO = 200;
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const svgNS = "http://www.w3.org/2000/svg";
 
-/** A 16px stroked icon, in the theme toggle's line weight. */
-function icon(d: string): SVGSVGElement {
+/** A 16px stroked icon, in the theme toggle's line weight (drawn smaller
+ *  where `px` says). */
+function icon(d: string, px = 16): SVGSVGElement {
   const svg = document.createElementNS(svgNS, "svg");
-  svg.setAttribute("width", "16");
-  svg.setAttribute("height", "16");
+  svg.setAttribute("width", String(px));
+  svg.setAttribute("height", String(px));
   svg.setAttribute("viewBox", "0 0 16 16");
   svg.setAttribute("aria-hidden", "true");
   const path = document.createElementNS(svgNS, "path");
@@ -77,6 +86,35 @@ function button(cls: string, label: string, content: string | SVGSVGElement): HT
   return b;
 }
 
+/** The expand control under a figure: a 12px icon and the word "Expand",
+ *  in the site's mono label. The name starts with the word on screen, so
+ *  voice control finds it by what it shows (WCAG 2.5.3). */
+function expandButton(what: string): HTMLButtonElement {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "viewer-open";
+  b.setAttribute("aria-label", `Expand: ${what}`);
+  const word = document.createElement("span");
+  word.textContent = "Expand";
+  b.append(icon(ICONS.expand, 12), word);
+  return b;
+}
+
+/** Focus without the ring: a pointer moved it. `focusVisible: false` is
+ *  the standard way; where a browser ignores it, a class keeps the ring
+ *  off until the next key or until focus moves on. */
+function quietFocus(el: HTMLElement) {
+  el.classList.add("no-ring");
+  const done = () => {
+    el.classList.remove("no-ring");
+    el.removeEventListener("blur", done);
+    el.removeEventListener("keydown", done);
+  };
+  el.addEventListener("blur", done);
+  el.addEventListener("keydown", done);
+  el.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+}
+
 /** A drawing's own size: a Mermaid SVG's viewBox, or an image's pixels
  *  (its width and height attributes until it has loaded). */
 function svgSize(svg: SVGSVGElement): Size {
@@ -105,7 +143,7 @@ export function bindFigureViewer(prose: HTMLElement): () => void {
     if (figure.dataset[BOUND] || !scroll.querySelector("svg")) continue;
     figure.dataset[BOUND] = "1";
     figure.classList.add("has-viewer");
-    const open = button("viewer-open", "View diagram full screen", icon(ICONS.expand));
+    const open = expandButton("view diagram full screen");
     figure.append(open);
     undo.push(() => {
       open.remove();
@@ -117,15 +155,15 @@ export function bindFigureViewer(prose: HTMLElement): () => void {
     sources.set(open, () => ({ kind: "diagram", scroll, caption, trigger: open }));
   }
 
-  // An inline-block wrapper as wide as the image, for the button to sit in
-  // its corner without changing the line the image is on, its caption or
-  // the space round it.
+  // An inline-block wrapper as wide as the image, for the button to sit on
+  // a row under it, at its right edge, without changing the line the image
+  // is on or the space round it beyond that row.
   const withButton = (img: HTMLImageElement, label: string): HTMLButtonElement => {
     const wrap = document.createElement("span");
     wrap.className = "has-viewer viewer-wrap";
     img.replaceWith(wrap);
     wrap.append(img);
-    const open = button("viewer-open", label, icon(ICONS.expand));
+    const open = expandButton(label);
     wrap.append(open);
     undo.push(() => wrap.replaceWith(img));
     return open;
@@ -155,8 +193,8 @@ export function bindFigureViewer(prose: HTMLElement): () => void {
     // The image's alt text goes in the button's name when it's short enough
     // to hear in passing; a long one is read with the image itself.
     const label = drawing
-      ? "View drawing full screen"
-      : alt && alt.length <= 80 ? `View image full screen: ${alt}` : "View image full screen";
+      ? "view drawing full screen"
+      : alt && alt.length <= 80 ? `view image full screen: ${alt}` : "view image full screen";
     const trigger = withButton(img, label);
     img.classList.add("can-view");
     undo.push(() => {
@@ -179,7 +217,8 @@ export function bindFigureViewer(prose: HTMLElement): () => void {
     e.preventDefault();
     const source = sources.get(hit)!();
     // Opened by a click on the drawing, focus still comes back to its button.
-    viewer.open(source);
+    // A button pressed with Enter or Space clicks with detail 0.
+    viewer.open(source, e.detail > 0);
   };
   prose.addEventListener("click", onClick);
 
@@ -207,6 +246,8 @@ function createViewer() {
   let view: View = { scale: 1, x: 0, y: 0 };
   let fitted = true; // still at fit, so a resize refits rather than clamps
   let closing = false;
+  /** Whether the open or close at hand was done with a pointer. */
+  let byPointer = false;
   let resize: ResizeObserver | null = null;
   let easeTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -237,6 +278,9 @@ function createViewer() {
 
     const stage = document.createElement("div");
     stage.className = "viewer-stage";
+    // Focus lands here when a pointer opened the viewer, so the keys still
+    // zoom and pan; not a tab stop.
+    stage.tabIndex = -1;
     const content = document.createElement("div");
     content.className = "viewer-content";
     stage.append(content);
@@ -368,7 +412,7 @@ function createViewer() {
     const onDrawing = p.x >= view.x && p.x <= view.x + size.w * view.scale && p.y >= view.y && p.y <= view.y + size.h * view.scale;
     if (!onDrawing) {
       lastTap = null;
-      close();
+      close(true);
       return;
     }
     const now = e.timeStamp;
@@ -420,7 +464,7 @@ function createViewer() {
     p.out.addEventListener("click", () => step(-1));
     p.inn.addEventListener("click", () => step(1));
     p.reset.addEventListener("click", () => refit(true));
-    p.close.addEventListener("click", () => close());
+    p.close.addEventListener("click", (e) => close(e.detail > 0));
     p.full.addEventListener("click", () => {
       if (document.fullscreenElement) void document.exitFullscreen();
       else void dialog!.requestFullscreen().catch(() => {});
@@ -433,10 +477,11 @@ function createViewer() {
     // Safari's own pinch gesture would zoom the page underneath.
     p.stage.addEventListener("gesturestart", (e) => e.preventDefault());
     dialog.addEventListener("keydown", onKey);
-    // Esc: close with the same fade as the button.
+    // Esc: close with the same fade as the button. A key, so the expand
+    // button gets its ring back.
     dialog.addEventListener("cancel", (e) => {
       e.preventDefault();
-      close();
+      close(false);
     });
     dialog.addEventListener("close", cleanup);
     document.addEventListener("fullscreenchange", onFullscreen);
@@ -452,11 +497,12 @@ function createViewer() {
     parts.full.setAttribute("aria-pressed", String(on));
   }
 
-  function open(next: Source) {
+  function open(next: Source, pointer = false) {
     ensure();
     if (dialog!.open) return;
     const p = parts!;
     source = next;
+    byPointer = pointer;
     closing = false;
     lastTap = null;
 
@@ -515,7 +561,8 @@ function createViewer() {
     // The page underneath doesn't scroll while the viewer is up.
     document.documentElement.classList.add("viewer-lock");
     dialog!.showModal();
-    p.close.focus();
+    if (pointer) quietFocus(p.stage);
+    else p.close.focus();
     refit();
     resize = new ResizeObserver(() => (fitted ? refit() : apply(view)));
     resize.observe(p.stage);
@@ -526,9 +573,10 @@ function createViewer() {
     }
   }
 
-  function close() {
+  function close(pointer: boolean) {
     if (!dialog?.open || closing) return;
     closing = true;
+    byPointer = pointer;
     if (document.fullscreenElement === dialog) void document.exitFullscreen().catch(() => {});
     if (reduced()) return dialog.close();
     const easing = getComputedStyle(document.documentElement).getPropertyValue("--ease-in").trim() || "ease-in";
@@ -549,7 +597,9 @@ function createViewer() {
     const trigger = source?.trigger;
     source = null;
     closing = false;
-    if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+    if (!trigger?.isConnected) return;
+    if (byPointer) quietFocus(trigger);
+    else trigger.focus({ preventScroll: true });
   }
 
   function destroy() {
