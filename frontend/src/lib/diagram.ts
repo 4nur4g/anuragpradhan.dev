@@ -10,41 +10,45 @@ export interface Drawn {
   dark: string;
 }
 
-// The site's colours (global.css), as mermaid's "base" theme takes them.
+// The site's colours (global.css), as mermaid's "base" theme takes them:
+// blue-black ink on the paper, nodes on the faint cool --surface tint,
+// cool grey borders and slate lines. The ink-blue accent appears only as a
+// faint tint on notes, like a note in the margin: a diagram is content, so
+// it stays quiet. Text in every box is over 13:1.
 // Changing these changes new drawings only: bump DiagramStyle in
 // backend/internal/render/diagram.go to have every diagram drawn again.
 const light = {
   background: "#ffffff",
-  primaryColor: "#f7f7f7",
-  primaryTextColor: "#111111",
-  primaryBorderColor: "#b4b4b4",
-  secondaryColor: "#f0f0f0",
+  primaryColor: "#f1f2f5",
+  primaryTextColor: "#1d2433",
+  primaryBorderColor: "#a6a9b3",
+  secondaryColor: "#e9ecf2",
   tertiaryColor: "#ffffff",
-  lineColor: "#6b6b6b",
-  textColor: "#111111",
-  noteBkgColor: "#f0f0f0",
-  noteBorderColor: "#b4b4b4",
-  noteTextColor: "#111111",
+  lineColor: "#5d6680",
+  textColor: "#1d2433",
+  noteBkgColor: "#eef2fc",
+  noteBorderColor: "#9fb0e0",
+  noteTextColor: "#1d2433",
   edgeLabelBackground: "#ffffff",
-  clusterBkg: "#fbfbfb",
-  clusterBorder: "#d4d4d4",
+  clusterBkg: "#f8f9fb",
+  clusterBorder: "#d9dbe1",
 };
 const dark = {
   darkMode: true,
-  background: "#141415",
-  primaryColor: "#212125",
-  primaryTextColor: "#f2f1f1",
-  primaryBorderColor: "#4f4e54",
-  secondaryColor: "#1a1a1c",
-  tertiaryColor: "#141415",
-  lineColor: "#8f8d93",
-  textColor: "#cdcbcb",
-  noteBkgColor: "#2a2a2e",
-  noteBorderColor: "#4f4e54",
-  noteTextColor: "#f2f1f1",
-  edgeLabelBackground: "#141415",
-  clusterBkg: "#1a1a1c",
-  clusterBorder: "#343437",
+  background: "#121620",
+  primaryColor: "#1d2330",
+  primaryTextColor: "#eef1f7",
+  primaryBorderColor: "#4a5263",
+  secondaryColor: "#171c27",
+  tertiaryColor: "#121620",
+  lineColor: "#8b93a5",
+  textColor: "#cfd3dc",
+  noteBkgColor: "#1c2540",
+  noteBorderColor: "#3d4f86",
+  noteTextColor: "#eef1f7",
+  edgeLabelBackground: "#121620",
+  clusterBkg: "#161b26",
+  clusterBorder: "#2b3242",
 };
 
 const config = (themeVariables: Record<string, unknown>, fontFamily: string): MermaidConfig => ({

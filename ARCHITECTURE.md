@@ -661,7 +661,10 @@ breaks for want of one.
   drops the post's cached HTML, and purges the edge if the post is live.
 - **Restyling.** The colours are in `frontend/src/lib/diagram.ts`. After changing them, bump
   `DiagramStyle` in `backend/internal/render/diagram.go`: every diagram then counts as undrawn,
-  and is redrawn when its post is next opened in the editor or saved over MCP.
+  and is redrawn when its post is next opened or saved in the editor, saved over MCP, or
+  published with `cmd/publish` (to production it always republishes, so it queues). Nothing
+  redraws on deploy, and until then every page shows its diagrams as code, so after deploying a
+  bump, open each post with a diagram in the editor (or republish them with the CLI).
 - **On a phone.** A drawing scales down to fit the column, but no narrower than 34rem (or its own
   width). A wider one scrolls in its frame, so its text stays readable.
 

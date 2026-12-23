@@ -7,29 +7,30 @@
 
 /* One background, the paper (--bg), on every page and behind everything:
    the text column has no edges of its own, so its width can change from
-   page to page. One accent colour, oxblood, is the site's own voice:
-   links, labels and the wordmark. */
+   page to page. Blue-black ink on white paper, and one accent colour, a
+   royal-blue fountain-pen ink, is the site's own voice: links, labels and
+   the wordmark. */
 :root {
-  --bg:           #fffefb; /* the paper: the page, and anything laid on it */
-  --fg:           #111111;
-  --fg-heading:   #111111;
-  --fg-muted:     #5f5c56;
-  --fg-faint:     #6b6760; /* 4.8:1 on --surface, its darkest ground: still AA */
-  --accent:       #9f1239;
+  --bg:           #ffffff; /* the paper: the page, and anything laid on it */
+  --fg:           #1d2433; /* blue-black ink: 15.5:1 */
+  --fg-heading:   #14213d;
+  --fg-muted:     #565a63; /* 6.9:1 */
+  --fg-faint:     #5f6169; /* 5.5:1 on --surface, its darkest ground: still AA */
+  --accent:       #1f3fb4; /* 8.6:1; 7.7:1 on --surface */
   --link:         var(--accent);
-  --link-hover:   #881337;
-  --hairline:     #d6d1c4;
+  --link-hover:   #16308c;
+  --hairline:     #d9dbe1;
   /* The border of a field you fill in: 3.7:1 on the paper (WCAG 1.4.11's
-     3:1), where a hairline (1.5:1) is too faint to find the field by. */
-  --control:      #8a8478;
+     3:1), where a hairline (1.4:1) is too faint to find the field by. */
+  --control:      #80848f;
   /* Every rule and border is drawn in this: the hairline at 85%. */
   --rule:         color-mix(in srgb, var(--hairline) 85%, transparent);
   /* Rows inside a list: fainter than --rule, and only as wide as the text. */
   --rule-row:     color-mix(in srgb, var(--hairline) 70%, transparent);
-  --surface:      #efece4;
-  --selection:    #fecdd3;
-  --scrollbar:       #d6d1c4;
-  --scrollbar-hover: #a8a294;
+  --surface:      #f1f2f5;
+  --selection:    #cfdcff;
+  --scrollbar:       #d9dbe1;
+  --scrollbar-hover: #a6a9b3;
 
   /* --font-newsreader, --font-inter and --font-geist-mono come from Astro's
      Fonts API (self-hosted). */
@@ -71,19 +72,19 @@
 }
 
 .dark {
-  --bg:           #17181b;
-  --fg:           #cdcbcb;
-  --fg-heading:   #f2f1f1;
-  --fg-muted:     #94929a;
-  --fg-faint:     #8b8990; /* 4.8:1 on --surface */
-  --accent:       #fb7185;
-  --link-hover:   #fda4af;
-  --hairline:     #30333a;
-  --control:      #666972; /* 3.2:1 on the paper */
-  --surface:      #1d1f23;
-  --selection:    #4c0519;
-  --scrollbar:       #30333a;
-  --scrollbar-hover: #4f525a;
+  --bg:           #121620;
+  --fg:           #cfd3dc;
+  --fg-heading:   #eef1f7;
+  --fg-muted:     #9297a3; /* 6.2:1 */
+  --fg-faint:     #898e9a; /* 5.0:1 on --surface */
+  --accent:       #8eaaff; /* 8.1:1; 7.3:1 on --surface */
+  --link-hover:   #b3c6ff;
+  --hairline:     #2b3242;
+  --control:      #636977; /* 3.3:1 on the paper */
+  --surface:      #1a1f2b;
+  --selection:    #22315f;
+  --scrollbar:       #2b3242;
+  --scrollbar-hover: #4a5263;
 
   color-scheme: dark;
 }
@@ -327,12 +328,12 @@ h1, h2, h3, h4 {
   height: 190px;
   pointer-events: none;
   mask-image: radial-gradient(ellipse 100% 100% at 100% 0%, #000 25%, transparent 75%);
-  --contour:       rgb(159 18 57 / 0.26);
-  --contour-index: rgb(159 18 57 / 0.5);
+  --contour:       rgb(31 63 180 / 0.26);
+  --contour-index: rgb(31 63 180 / 0.5);
 }
 .dark .intro-map {
-  --contour:       rgb(251 113 133 / 0.2);
-  --contour-index: rgb(251 113 133 / 0.4);
+  --contour:       rgb(142 170 255 / 0.2);
+  --contour-index: rgb(142 170 255 / 0.4);
 }
 .intro-card > :not(.intro-map) { position: relative; }
 .intro-card h1 { font-size: 44px; font-weight: 500; line-height: 1.05; letter-spacing: -0.02em; margin: 0 0 16px; }
@@ -1004,6 +1005,10 @@ h1, h2, h3, h4 {
    16px reads like 17-18px of most text faces. About 78 characters a line in
    the 592px column, about 43 on a 390px phone. */
 .prose { font-size: 16px; line-height: 1.65; }
+/* Links in running text: a slightly heavier underline, like a pen's line.
+   The 3px offset, and the hover drawing it in to 2px, are every link's
+   (above); only the thickness is set here, so the hover still wins. */
+.prose a { text-decoration-thickness: 1.5px; }
 
 .prose > * + * { margin-top: 22px; }
 
@@ -1189,7 +1194,7 @@ h1, h2, h3, h4 {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 5.2 4 7.6 8.5 2.4' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='square'/%3E%3C/svg%3E");
 }
 .dark .prose li > input[type='checkbox']:checked {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 5.2 4 7.6 8.5 2.4' fill='none' stroke='%2317181b' stroke-width='1.6' stroke-linecap='square'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 5.2 4 7.6 8.5 2.4' fill='none' stroke='%23121620' stroke-width='1.6' stroke-linecap='square'/%3E%3C/svg%3E");
 }
 .prose li:has(> input[type='checkbox']:checked) { color: var(--fg-muted); }
 
@@ -1973,19 +1978,22 @@ html.viewer-lock { overflow: hidden; }
 @page { size: A4; margin: 11mm 16mm 12mm; }
 
 @media print {
+  /* Paper is the site's light theme whatever the screen was showing:
+     blue-black ink on white, with the one accent, the ink blue, where the
+     screen resume uses it (section labels, the wordmark's ".dev") and on
+     links, which stay clickable in a PDF. The ink blue prints as a dark
+     grey in black and white (8.6:1 on white), so nothing relies on it. */
   :root, .dark {
     --bg: #ffffff;
-    --fg: #111111;
-    --fg-heading: #111111;
-    --fg-muted: #444444;
-    --fg-faint: #666666;
-    --link: #2563eb; /* links stay the site's blue: in a PDF they're clickable */
-    --hairline: #d4d4d4;
+    --fg: #1d2433;
+    --fg-heading: #14213d;
+    --fg-muted: #565a63;
+    --fg-faint: #5f6169;
+    --accent: #1f3fb4;
+    --link: var(--accent);
+    --hairline: #d9dbe1;
     --rule: var(--hairline); /* full strength on paper */
     --rule-row: var(--rule); /* one weight of rule on paper */
-    /* The printed resume predates the oxblood accent and the serif and
-       keeps its own look: labels and the wordmark's ".dev" in grey. */
-    --accent: var(--fg-faint);
   }
 
   /* Plain white paper, painted by the body alone as it always was (a
@@ -2017,11 +2025,14 @@ html.viewer-lock { overflow: hidden; }
   }
   .pdf-masthead .wordmark { font-size: 8.5pt; }
 
-  /* The name and section heads in the site's serif, as on screen. */
+  /* The screen resume's type roles, scaled for 10pt paper: the name in
+     Newsreader 500, as on screen (a static Fontsource file, so it embeds
+     as a named font), and the section heads as the screen's mono labels
+     in the accent, ruled below. */
   .resume-head h1 {
     font-family: var(--font-display);
     font-size: 22pt;
-    font-weight: 600;
+    font-weight: 500;
     letter-spacing: -0.01em;
     line-height: 1.25;
     margin-bottom: 4px;
@@ -2045,14 +2056,14 @@ html.viewer-lock { overflow: hidden; }
   .resume-section { margin-top: 0; }
   .resume-section + .resume-section { margin-top: 5mm; }
   .resume-section > h2.label {
-    font-family: var(--font-display);
-    font-size: 12pt;
-    font-weight: 600;
-    letter-spacing: 0;
-    text-transform: none;
-    color: var(--fg-heading);
+    font-family: var(--font-mono);
+    font-size: 8pt;
+    font-weight: 400;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
     line-height: 1.2;
-    padding-bottom: 3px;
+    padding-bottom: 4px;
     border-bottom: 1px solid var(--rule);
     break-after: avoid;
   }

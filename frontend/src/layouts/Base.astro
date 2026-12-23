@@ -76,7 +76,7 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
     <link rel="alternate" type="application/rss+xml" title={SITE_NAME} href="/rss.xml" />
     <meta name="color-scheme" content="light dark" />
     {/* Browser chrome on phones; the theme script below keeps it in step with the toggle. */}
-    <meta name="theme-color" content="#fffefb" />
+    <meta name="theme-color" content="#ffffff" />
 
     <meta property="og:site_name" content={SITE_NAME} />
     <meta property="og:title" content={title ?? SITE_NAME} />
@@ -118,7 +118,7 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
           try { theme = localStorage.getItem("theme"); } catch {}
           if (!theme) theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
           document.documentElement.classList.toggle("dark", theme === "dark");
-          document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#17181b" : "#fffefb");
+          document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#121620" : "#ffffff");
         };
         apply();
         document.addEventListener("astro:after-swap", apply);
@@ -221,7 +221,7 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
         const switchTheme = () => {
           const dark = document.documentElement.classList.toggle("dark");
           try { localStorage.setItem("theme", dark ? "dark" : "light"); } catch {}
-          document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#17181b" : "#fffefb");
+          document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#121620" : "#ffffff");
           label();
         };
         document.addEventListener("click", (e) => {

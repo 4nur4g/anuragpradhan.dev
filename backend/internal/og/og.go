@@ -63,19 +63,19 @@ const (
 	inset = 36
 	// The rules' weight: the site's 1px rule at twice the size, since chat
 	// apps show the card at about half, where 2px of the hairline comes out
-	// at 1.44:1 on the paper, about the site's own rule (1.41:1). Shrunk
-	// to 400px wide it's still 1.27:1, where 1px faded to 1.09:1; 3px read
-	// heavier than the site's rule at half size (1.53:1).
+	// at 1.33:1 on the paper, about the site's own rule (1.32:1). Shrunk
+	// to 400px wide it's still 1.20:1, where 1px faded to 1.07:1; 3px read
+	// heavier than the site's rule at half size (1.38:1).
 	ruleWeight = 2
 )
 
 // The site's light-theme tokens (global.css, :root).
 var (
-	paper    = rgb(0xff, 0xfe, 0xfb) // --bg
-	heading  = rgb(0x11, 0x11, 0x11) // --fg-heading: 18.7:1 on the paper
-	muted    = rgb(0x5f, 0x5c, 0x56) // --fg-muted, the footer: 6.6:1 on the paper
-	hairline = rgb(0xd6, 0xd1, 0xc4) // --hairline
-	accent   = rgb(0x9f, 0x12, 0x39) // --accent: the paper on it is 8.0:1
+	paper    = rgb(0xff, 0xff, 0xff) // --bg
+	heading  = rgb(0x14, 0x21, 0x3d) // --fg-heading: 16.0:1 on the paper
+	muted    = rgb(0x56, 0x5a, 0x63) // --fg-muted, the footer: 6.9:1 on the paper
+	hairline = rgb(0xd9, 0xdb, 0xe1) // --hairline
+	accent   = rgb(0x1f, 0x3f, 0xb4) // --accent: the paper on it is 8.6:1
 )
 
 func rgb(r, g, b uint8) color.RGBA { return color.RGBA{r, g, b, 0xff} }
@@ -198,8 +198,8 @@ func fill(dst draw.Image, r image.Rectangle, c color.Color) {
 	draw.Draw(dst, r, image.NewUniform(c), image.Point{}, draw.Src)
 }
 
-// drawMark draws the favicon: "a." in semibold mono, paper-coloured on an
-// oxblood tile, its top left corner at x, y.
+// drawMark draws the favicon: "a." in semibold mono, paper-coloured on a
+// tile of the accent's blue ink, its top left corner at x, y.
 func drawMark(dst draw.Image, x, y int) error {
 	f, err := newFace(geistMonoTTF, markSize*17/32, 0) // the favicon's 17px on 32
 	if err != nil {
