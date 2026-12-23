@@ -1249,21 +1249,31 @@ h1, h2, h3, h4 {
 .dark :is(.prose, .viewer) img.excalidraw { filter: invert(93%) hue-rotate(180deg); }
 
 /* The full-screen viewer (lib/figure-viewer.ts). A Mermaid diagram, an
-   Excalidraw drawing or a picture gets an "Expand" control on a row under
-   it, right-aligned, in the site's quiet mono label: always shown, never
-   over the drawing. A diagram's caption shares the row (caption left,
-   Expand right, on one baseline); a picture's control sits at the
+   Excalidraw drawing or a picture gets an expand icon on a row under it,
+   right-aligned, quiet (faint, no box): always shown, never over the
+   drawing. A diagram's caption shares the row (caption left, icon right,
+   centred on the caption's first line); a picture's icon sits at the
    picture's own right edge. A click on the drawing, or on any picture
    that isn't a link, opens it too. */
 .prose figure.diagram.has-viewer {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: 16px;
-  align-items: baseline;
+  align-items: start;
 }
 .prose figure.diagram.has-viewer > .diagram-scroll { grid-column: 1 / -1; grid-row: 1; }
 .prose figure.diagram.has-viewer > figcaption { grid-column: 1; grid-row: 2; }
 .prose figure.diagram.has-viewer > .viewer-open { grid-column: 2; grid-row: 2; }
+/* Beside a caption: centred on its first line (1lh is the caption's line,
+   given the caption's font size and the line height it inherits). Where
+   that line is shorter than the target, the target hangs into the margin
+   below by the difference rather than making the row taller. */
+.prose figure.diagram.has-viewer > figcaption ~ .viewer-open {
+  font-size: 12px;
+  line-height: inherit;
+  margin-top: calc(8px + (1lh - 24px) / 2);
+  margin-bottom: min(0px, calc((1lh - 24px) / 2));
+}
 .prose .viewer-wrap { display: inline-block; max-width: 100%; vertical-align: top; }
 /* A block, so no line's descender space opens between it and the row. */
 .prose .viewer-wrap > img { display: block; }
@@ -1271,29 +1281,24 @@ h1, h2, h3, h4 {
 .prose img.can-view { cursor: zoom-in; }
 .prose .viewer-open {
   appearance: none;
-  /* Inline content on one 24px line (WCAG 2.5.8's minimum target), not
-     flex: its baseline is then the word's, which a diagram's caption lines
-     up with. The padding widens the target; the negative margin lines the
-     word up with the drawing's right edge. */
-  display: block;
-  width: fit-content;
-  margin: 2px -8px 0 auto;
-  padding: 0 8px;
+  /* A 24px target (WCAG 2.5.8's minimum) round the 16px icon, its top on
+     the drawing's bottom edge. The icon draws in from its box's edge by
+     about 2px, and the target's padding adds 4px more: the -6px margin
+     puts the drawn right edge flush with the drawing's. */
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: 0 -6px 0 auto;
+  padding: 0;
   border: 0;
   border-radius: 0;
   background: none;
   color: var(--fg-faint);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 400;
-  line-height: 24px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
+  font: inherit;
   cursor: pointer;
   transition: color var(--dur-1) var(--ease-out);
 }
-.prose .viewer-open svg { vertical-align: -2px; margin-right: 6px; } /* centred on the capitals */
 .prose .viewer-open:hover { color: var(--accent); }
 /* Focus moved by a pointer (the viewer's lib/figure-viewer.ts quietFocus)
    shows no ring; keyboard focus keeps the site's. */

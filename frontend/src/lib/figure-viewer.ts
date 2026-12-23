@@ -3,7 +3,7 @@
 // stored HTML is left as the server rendered it: everything here is added in
 // the browser, so feeds and RSS never see it.
 //
-// Mermaid diagrams, Excalidraw drawings and pictures get an "Expand" label
+// Mermaid diagrams, Excalidraw drawings and pictures get an expand icon
 // button on a row under them (beside a diagram's caption), so the keyboard
 // can reach them, and a click on the drawing opens it too. Left out: a
 // picture in a link (it goes where the link goes), a decorative one
@@ -50,12 +50,11 @@ const MIN_PHOTO = 200;
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const svgNS = "http://www.w3.org/2000/svg";
 
-/** A 16px stroked icon, in the theme toggle's line weight (drawn smaller
- *  where `px` says). */
-function icon(d: string, px = 16): SVGSVGElement {
+/** A 16px stroked icon, in the theme toggle's line weight. */
+function icon(d: string): SVGSVGElement {
   const svg = document.createElementNS(svgNS, "svg");
-  svg.setAttribute("width", String(px));
-  svg.setAttribute("height", String(px));
+  svg.setAttribute("width", "16");
+  svg.setAttribute("height", "16");
   svg.setAttribute("viewBox", "0 0 16 16");
   svg.setAttribute("aria-hidden", "true");
   const path = document.createElementNS(svgNS, "path");
@@ -86,19 +85,6 @@ function button(cls: string, label: string, content: string | SVGSVGElement): HT
   return b;
 }
 
-/** The expand control under a figure: a 12px icon and the word "Expand",
- *  in the site's mono label. The name starts with the word on screen, so
- *  voice control finds it by what it shows (WCAG 2.5.3). */
-function expandButton(what: string): HTMLButtonElement {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.className = "viewer-open";
-  b.setAttribute("aria-label", `Expand: ${what}`);
-  const word = document.createElement("span");
-  word.textContent = "Expand";
-  b.append(icon(ICONS.expand, 12), word);
-  return b;
-}
 
 /** Focus without the ring: a pointer moved it. `focusVisible: false` is
  *  the standard way; where a browser ignores it, a class keeps the ring
@@ -143,7 +129,7 @@ export function bindFigureViewer(prose: HTMLElement): () => void {
     if (figure.dataset[BOUND] || !scroll.querySelector("svg")) continue;
     figure.dataset[BOUND] = "1";
     figure.classList.add("has-viewer");
-    const open = expandButton("view diagram full screen");
+    const open = button("viewer-open", "View diagram full screen", icon(ICONS.expand));
     figure.append(open);
     undo.push(() => {
       open.remove();
@@ -163,7 +149,7 @@ export function bindFigureViewer(prose: HTMLElement): () => void {
     wrap.className = "has-viewer viewer-wrap";
     img.replaceWith(wrap);
     wrap.append(img);
-    const open = expandButton(label);
+    const open = button("viewer-open", label, icon(ICONS.expand));
     wrap.append(open);
     undo.push(() => wrap.replaceWith(img));
     return open;
@@ -193,8 +179,8 @@ export function bindFigureViewer(prose: HTMLElement): () => void {
     // The image's alt text goes in the button's name when it's short enough
     // to hear in passing; a long one is read with the image itself.
     const label = drawing
-      ? "view drawing full screen"
-      : alt && alt.length <= 80 ? `view image full screen: ${alt}` : "view image full screen";
+      ? "View drawing full screen"
+      : alt && alt.length <= 80 ? `View image full screen: ${alt}` : "View image full screen";
     const trigger = withButton(img, label);
     img.classList.add("can-view");
     undo.push(() => {
