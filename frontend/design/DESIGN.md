@@ -413,11 +413,15 @@ renders as `<figure>` with the title as a 12px faint mono `<figcaption>`. Every 
 carries `width`/`height` (measured by the publisher), so the page reserves its space before
 the lazy image loads.
 
-**Full-screen figures** — every Mermaid diagram and Excalidraw drawing in a post gets a 32px
-expand button in its top-right corner (hairline border on `--bg`, faint icon that turns `--fg`
-on hover), shown on hover or focus as the code block's `copy` is, always on touch. A click on
-the drawing opens it too (`cursor: zoom-in`), and so does a click on any other picture in the
-prose that isn't a link. The viewer is a modal `<dialog>` filling the window on `--bg`: a
+**Full-screen figures** — every Mermaid diagram, Excalidraw drawing and picture in a post gets
+a 32px expand button in its top-right corner (hairline border on `--bg`, faint icon that turns
+`--fg` on hover), shown on hover or focus as the code block's `copy` is, always on touch. A
+click on the drawing opens it too (`cursor: zoom-in`). A picture's button is named "View image
+full screen", with its alt text after a colon when that's 80 characters or fewer. Left out, with
+no button and no click: a picture inside a link (it goes where the link goes), a decorative one
+(`alt=""`), and one under 200px both ways (an icon, by the width and height the publisher writes
+or, failing those, the loaded file). The button sits in an inline-block wrapper as wide as the
+picture, so the line, the caption and the spacing don't move. The viewer is a modal `<dialog>` filling the window on `--bg`: a
 56px toolbar over a hairline holds the caption (or alt text) in 12px muted mono, cut to one
 line, then zoom out, the zoom as a percentage (100% is the drawing's own size; a click fits it
 again), zoom in, fill-the-screen (only where the Fullscreen API exists, so not on iOS) and close,

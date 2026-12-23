@@ -675,7 +675,8 @@ dark mode uses, `invert(93%) hue-rotate(180deg)`. They stay `<img>`, so nothing 
 **Full screen.** Both kinds open in a full-screen viewer with zoom and pan, added in the browser
 by `frontend/src/lib/figure-viewer.ts` (its arithmetic in `zoom.ts`, tested). The stored HTML,
 the feed and RSS don't change: the post page carries a few hundred bytes of loader that fetches
-the viewer only when the post has a diagram or an image. A Mermaid diagram's two drawings are
+the viewer only when the post has a diagram or an image. Pictures get the same expand button as
+drawings, except in a link, decorative (`alt=""`) or icon-sized. A Mermaid diagram's two drawings are
 moved into the viewer and back rather than copied, since a copy would repeat the ids their
 styles and arrowheads point at; the page's own CSS then picks the drawing for the theme, as it
 does in the column. What readers see is in DESIGN.md §4, Figures.

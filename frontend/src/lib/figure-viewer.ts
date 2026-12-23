@@ -3,9 +3,10 @@
 // stored HTML is left as the server rendered it: everything here is added in
 // the browser, so feeds and RSS never see it.
 //
-// Mermaid diagrams and Excalidraw drawings get an expand button in their
-// top-right corner, and a click on the drawing opens it too; any other
-// picture opens on a click, unless it's a link. The viewer is a modal
+// Mermaid diagrams, Excalidraw drawings and pictures get an expand button
+// in their top-right corner, so the keyboard can reach them, and a click on
+// the drawing opens it too. Left out: a picture in a link (it goes where the
+// link goes), a decorative one (alt="") and an icon-sized one. The viewer is a modal
 // <dialog> on the paper, the drawing fitted to the screen, with zoom (wheel,
 // pinch, double-click, the toolbar, + - 0) and pan (drag, arrow keys). The
 // arithmetic is in lib/zoom.ts.
@@ -36,6 +37,8 @@ type Source =
   | { kind: "image"; img: HTMLImageElement; caption: string; trigger: HTMLElement | null };
 
 const BOUND = "viewerBound";
+/** A picture smaller than this both ways (an icon) gets no viewer. */
+const MIN_PHOTO = 200;
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const svgNS = "http://www.w3.org/2000/svg";
 
@@ -114,32 +117,59 @@ export function bindFigureViewer(prose: HTMLElement): () => void {
     sources.set(open, () => ({ kind: "diagram", scroll, caption, trigger: open }));
   }
 
-  for (const img of prose.querySelectorAll<HTMLImageElement>("img")) {
-    if (img.dataset[BOUND] || img.closest("a")) continue;
-    img.dataset[BOUND] = "1";
-    const caption = img.closest("figure")?.querySelector("figcaption")?.textContent?.trim() || img.alt.trim();
-    let trigger: HTMLElement | null = null;
-    if (img.classList.contains("excalidraw")) {
-      // An inline-block wrapper as wide as the drawing, for the button to
-      // sit in its corner without changing the line the image is on.
-      const wrap = document.createElement("span");
-      wrap.className = "has-viewer viewer-wrap";
-      img.replaceWith(wrap);
-      wrap.append(img);
-      trigger = button("viewer-open", "View drawing full screen", icon(ICONS.expand));
-      wrap.append(trigger);
-      undo.push(() => wrap.replaceWith(img));
-      sources.set(trigger, () => ({ kind: "image", img, caption, trigger }));
+  // An inline-block wrapper as wide as the image, for the button to sit in
+  // its corner without changing the line the image is on, its caption or
+  // the space round it.
+  const withButton = (img: HTMLImageElement, label: string): HTMLButtonElement => {
+    const wrap = document.createElement("span");
+    wrap.className = "has-viewer viewer-wrap";
+    img.replaceWith(wrap);
+    wrap.append(img);
+    const open = button("viewer-open", label, icon(ICONS.expand));
+    wrap.append(open);
+    undo.push(() => wrap.replaceWith(img));
+    return open;
+  };
+
+  let live = true;
+  const addImage = (img: HTMLImageElement) => {
+    if (!live || img.dataset[BOUND]) return;
+    const drawing = img.classList.contains("excalidraw");
+    if (!drawing) {
+      // A decorative picture (alt="") has nothing to read at size, and a
+      // tiny one (under 200px both ways, an icon) nothing to see: neither
+      // gets the viewer. The size comes from the width and height the
+      // publisher writes, or from the file once it has loaded.
+      if (img.getAttribute("alt")?.trim() === "") return;
+      const w = Number(img.getAttribute("width")) || img.naturalWidth;
+      const h = Number(img.getAttribute("height")) || img.naturalHeight;
+      if (!w || !h) {
+        if (!img.complete) img.addEventListener("load", () => addImage(img), { once: true });
+        return;
+      }
+      if (w < MIN_PHOTO && h < MIN_PHOTO) return;
     }
+    img.dataset[BOUND] = "1";
+    const alt = img.alt.trim();
+    const caption = img.closest("figure")?.querySelector("figcaption")?.textContent?.trim() || alt;
+    // The image's alt text goes in the button's name when it's short enough
+    // to hear in passing; a long one is read with the image itself.
+    const label = drawing
+      ? "View drawing full screen"
+      : alt && alt.length <= 80 ? `View image full screen: ${alt}` : "View image full screen";
+    const trigger = withButton(img, label);
     img.classList.add("can-view");
     undo.push(() => {
       img.classList.remove("can-view");
       delete img.dataset[BOUND];
     });
-    sources.set(img, () => ({ kind: "image", img, caption, trigger }));
-  }
+    const source = () => ({ kind: "image" as const, img, caption, trigger });
+    sources.set(trigger, source);
+    sources.set(img, source);
+  };
+  // Pictures in a link go where the link goes, so they're left alone.
+  for (const img of prose.querySelectorAll<HTMLImageElement>("img")) if (!img.closest("a")) addImage(img);
 
-  if (!sources.size) return () => {};
 
   const onClick = (e: MouseEvent) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -148,9 +178,7 @@ export function bindFigureViewer(prose: HTMLElement): () => void {
     if (!hit) return;
     e.preventDefault();
     const source = sources.get(hit)!();
-    // Opened by a click on the drawing, focus comes back to its button,
-    // or failing that to whatever had it.
-    if (!source.trigger && document.activeElement instanceof HTMLElement) source.trigger = document.activeElement;
+    // Opened by a click on the drawing, focus still comes back to its button.
     viewer.open(source);
   };
   prose.addEventListener("click", onClick);
@@ -158,6 +186,7 @@ export function bindFigureViewer(prose: HTMLElement): () => void {
   const viewer = createViewer();
 
   return () => {
+    live = false;
     prose.removeEventListener("click", onClick);
     viewer.destroy();
     for (const f of undo.reverse()) f();
