@@ -36,10 +36,15 @@ import (
 // never breaks for want of one.
 
 // DiagramStyle is part of every diagram's key. Changing it (say, after
-// changing the colours mermaid.js is given) makes every diagram count as
-// not yet drawn, so each is drawn afresh the next time its post is opened
-// in the editor.
-const DiagramStyle = "1"
+// changing the colours mermaid.js is given, in frontend/src/lib/diagram.ts)
+// makes every diagram count as not yet drawn: pages show those blocks as
+// code until each is drawn afresh, which happens when its post is next
+// opened or saved in the site's editor (the editor's browser draws it),
+// saved over MCP, or published with cmd/publish (both queue it for the
+// API's browser, internal/drawqueue). Nothing redraws on deploy.
+//
+// "2": the blue-ink palette (December 2026).
+const DiagramStyle = "2"
 
 // MaxSVGBytes caps one stored drawing.
 const MaxSVGBytes = 512 << 10
