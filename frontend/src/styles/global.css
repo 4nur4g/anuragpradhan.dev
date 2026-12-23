@@ -1241,7 +1241,141 @@ h1, h2, h3, h4 {
 
 /* Excalidraw drawings are made for a light page. This is the filter
    Excalidraw's own dark mode uses. */
-.dark .prose img.excalidraw { filter: invert(93%) hue-rotate(180deg); }
+.dark :is(.prose, .viewer) img.excalidraw { filter: invert(93%) hue-rotate(180deg); }
+
+/* The full-screen viewer (lib/figure-viewer.ts). A Mermaid diagram or an
+   Excalidraw drawing gets an expand button in its top-right corner, shown
+   on hover or focus (always on touch), in the copy button's quiet manner;
+   a click on the drawing, or on any picture that isn't a link, opens it
+   too. */
+.prose .has-viewer { position: relative; }
+.prose .viewer-wrap { display: inline-block; max-width: 100%; }
+.prose .has-viewer .diagram-scroll,
+.prose img.can-view { cursor: zoom-in; }
+.prose .viewer-open {
+  appearance: none;
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--rule);
+  background: var(--bg);
+  color: var(--fg-faint);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+.prose .has-viewer:hover .viewer-open,
+.prose .viewer-open:focus-visible { opacity: 1; }
+.prose .viewer-open:hover { color: var(--fg); }
+@media (hover: none) { .prose .viewer-open { opacity: 1; } }
+
+/* The viewer: the whole window, on the paper, a toolbar of mono labels
+   along the top over a hairline, and the drawing on a stage below that
+   takes drags and pinches itself (touch-action: none). */
+.viewer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--bg);
+  color: var(--fg);
+  overflow: hidden;
+}
+.viewer[open] { display: flex; flex-direction: column; }
+.viewer::backdrop { background: transparent; }
+html.viewer-lock { overflow: hidden; }
+
+.viewer-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+  padding: 0 8px 0 var(--gutter);
+  padding-top: env(safe-area-inset-top);
+  border-bottom: 1px solid var(--rule);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+.viewer-caption {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--fg-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.viewer-tools { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.viewer-zoom { display: flex; border: 1px solid var(--rule); margin-right: 4px; }
+.viewer-btn {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--fg-muted);
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  transition: color var(--dur-1) var(--ease-out);
+}
+.viewer-zoom .viewer-btn { height: 38px; }
+.viewer-btn:hover { color: var(--fg); }
+.viewer-btn[hidden] { display: none; }
+/* The zoom in a fixed width, so the buttons beside it don't shift as it
+   changes. */
+.viewer-fit {
+  min-width: 64px;
+  font-variant-numeric: tabular-nums;
+  border-inline: 1px solid var(--rule);
+}
+
+.viewer-stage {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.viewer-stage.is-dragging { cursor: grabbing; }
+.viewer-content {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+/* Buttons, keys and double-clicks ease the zoom; a wheel, a pinch or a
+   drag follows the hand directly. */
+.viewer-content.is-easing {
+  transition: transform var(--dur-2) var(--ease-out), width var(--dur-2) var(--ease-out), height var(--dur-2) var(--ease-out);
+}
+/* Sized, not scaled: the drawing is laid out at the zoomed size, so an SVG
+   is redrawn sharp at every step and an image uses its full resolution. */
+.viewer-content > * { width: 100%; height: 100%; }
+.viewer-content svg,
+.viewer-content img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+.viewer-content svg, .viewer-content svg * { font-family: var(--font-sans) !important; }
 
 /* Video players (render/embed.go). The frame keeps its shape before the
    player loads, so nothing below it moves. */
@@ -1862,7 +1996,7 @@ h1, h2, h3, h4 {
      variable font would go into the PDF as unnamed Type 3 glyphs. */
   :root { --font-sans: var(--font-inter-print, var(--font-inter)); }
   body { font-size: 10pt; line-height: 1.45; }
-  .site-header, .site-footer, .skip-link, .pdf-button, .intro-map, .contents, body::before { display: none; }
+  .site-header, .site-footer, .skip-link, .pdf-button, .intro-map, .contents, .viewer-open, body::before { display: none; }
   .wrap { max-width: none; padding: 0; }
   .intro-card { margin-inline: 0; padding-inline: 0; } /* no gutter to reach into on paper */
   a { text-decoration: none; }
