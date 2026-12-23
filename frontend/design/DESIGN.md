@@ -158,13 +158,20 @@ subsets leave out the arrows the mono links use ("all series →", "← home"). 
 ligatures, and code sets `font-variant-ligatures: none` anyway, so `-->` always shows as typed.
 Its fallback while it loads is Courier New with metric overrides: no layout shift from the swap.
 
-**resume.pdf.** The printed resume sets its body in Inter, its name and section heads in
-Newsreader 600, and its dates and labels in Geist Mono. Its Inter is a second, static copy:
+**resume.pdf.** The printed resume is the screen resume on paper, in the light theme's
+colours whatever theme the screen shows: blue-black ink on white, section labels, the
+wordmark's `.dev` and the links (clickable in the PDF) in the ink-blue accent, rules in
+`--hairline` at full strength. It keeps the screen's type roles at 10pt: the name in
+Newsreader 500, section heads as uppercase Geist Mono labels in the accent (ruled below on
+paper), the body in Inter, and dates and labels in Geist Mono. In black-and-white printing the
+accent comes out a dark grey (about 9.9:1), so nothing depends on it being blue. (Until
+December 2026 it kept a separate grey look, with `#2563eb` links and Newsreader 600 section
+heads.) Its Inter is a second, static copy:
 Chrome's PDF writer can't subset a variable font, so the screen's variable Inter would go into
 the PDF as unnamed Type 3 glyph drawings (which is what happened up to December 2026, along with
 the old display face for the name — a `/BaseFont` listing shows neither, only the system fallbacks).
 Static files embed as named TrueType subsets: `Inter-Regular`, `Inter-SemiBold`,
-`Newsreader…-SemiBold`, `GeistMono-Regular`, `GeistMono-Medium`. `@media print` rules don't fetch their fonts on screen, so Base.astro
+`Newsreader…-Medium`, `GeistMono-Regular`, `GeistMono-Medium`. `@media print` rules don't fetch their fonts on screen, so Base.astro
 preloads these faces when the printer asks (`?print=`). One thing stays a system font: "→" in
 body text, which no Inter subset covers (Arial on a Mac, DejaVu Sans on Cloudflare).
 

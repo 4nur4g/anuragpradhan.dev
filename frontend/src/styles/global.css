@@ -1978,19 +1978,22 @@ html.viewer-lock { overflow: hidden; }
 @page { size: A4; margin: 11mm 16mm 12mm; }
 
 @media print {
+  /* Paper is the site's light theme whatever the screen was showing:
+     blue-black ink on white, with the one accent, the ink blue, where the
+     screen resume uses it (section labels, the wordmark's ".dev") and on
+     links, which stay clickable in a PDF. The ink blue prints as a dark
+     grey in black and white (8.6:1 on white), so nothing relies on it. */
   :root, .dark {
     --bg: #ffffff;
-    --fg: #111111;
-    --fg-heading: #111111;
-    --fg-muted: #444444;
-    --fg-faint: #666666;
-    --link: #2563eb; /* links stay the site's blue: in a PDF they're clickable */
-    --hairline: #d4d4d4;
+    --fg: #1d2433;
+    --fg-heading: #14213d;
+    --fg-muted: #565a63;
+    --fg-faint: #5f6169;
+    --accent: #1f3fb4;
+    --link: var(--accent);
+    --hairline: #d9dbe1;
     --rule: var(--hairline); /* full strength on paper */
     --rule-row: var(--rule); /* one weight of rule on paper */
-    /* The printed resume predates the oxblood accent and the serif and
-       keeps its own look: labels and the wordmark's ".dev" in grey. */
-    --accent: var(--fg-faint);
   }
 
   /* Plain white paper, painted by the body alone as it always was (a
@@ -2022,11 +2025,14 @@ html.viewer-lock { overflow: hidden; }
   }
   .pdf-masthead .wordmark { font-size: 8.5pt; }
 
-  /* The name and section heads in the site's serif, as on screen. */
+  /* The screen resume's type roles, scaled for 10pt paper: the name in
+     Newsreader 500, as on screen (a static Fontsource file, so it embeds
+     as a named font), and the section heads as the screen's mono labels
+     in the accent, ruled below. */
   .resume-head h1 {
     font-family: var(--font-display);
     font-size: 22pt;
-    font-weight: 600;
+    font-weight: 500;
     letter-spacing: -0.01em;
     line-height: 1.25;
     margin-bottom: 4px;
@@ -2050,14 +2056,14 @@ html.viewer-lock { overflow: hidden; }
   .resume-section { margin-top: 0; }
   .resume-section + .resume-section { margin-top: 5mm; }
   .resume-section > h2.label {
-    font-family: var(--font-display);
-    font-size: 12pt;
-    font-weight: 600;
-    letter-spacing: 0;
-    text-transform: none;
-    color: var(--fg-heading);
+    font-family: var(--font-mono);
+    font-size: 8pt;
+    font-weight: 400;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
     line-height: 1.2;
-    padding-bottom: 3px;
+    padding-bottom: 4px;
     border-bottom: 1px solid var(--rule);
     break-after: avoid;
   }
