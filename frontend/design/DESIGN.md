@@ -9,8 +9,10 @@ CSS wins and this document should be corrected. The mockups are kept as the orig
 landing page. Content first, chrome quiet, nothing decorative that isn't also useful, with one
 deliberate exception that gives the site its identity: **one accent colour** (a royal-blue
 fountain-pen ink), used for the site's own voice (links, labels, the wordmark). The text is
-blue-black ink on one plain white paper, divided only by hairline rules. Don't add a second
-accent, and don't add decoration to the rules.
+blue-black ink on one plain white paper. Space keeps its parts apart; a hairline appears only
+to enclose a discrete thing (a code block, a card, a button), never to divide rows or
+sections (see **Space, not rules**, §3). Don't add a second accent, and don't add decoration
+to the borders.
 
 ---
 
@@ -166,10 +168,11 @@ Its fallback while it loads is Courier New with metric overrides: no layout shif
 
 **resume.pdf.** The printed resume is the screen resume on paper, in the light theme's
 colours whatever theme the screen shows: blue-black ink on white, section labels, the
-wordmark's `.dev` and the links (clickable in the PDF) in the ink-blue accent, rules in
-`--hairline` at full strength. It keeps the screen's type roles at 10pt: the name in
-Newsreader 500, section heads as uppercase Geist Mono labels in the accent (ruled below on
-paper), the body in Inter, and dates and labels in Geist Mono. In black-and-white printing the
+wordmark's `.dev` and the links (clickable in the PDF) in the ink-blue accent. Like the
+screen it draws no rules: the masthead, the section heads and the entries are set apart by
+space alone (until December 2026 the masthead and each section head were ruled below). It
+keeps the screen's type roles at 10pt: the name in Newsreader 500, section heads as uppercase
+Geist Mono labels in the accent, the body in Inter, and dates and labels in Geist Mono. In black-and-white printing the
 accent comes out a dark grey (about 9.9:1), so nothing depends on it being blue. (Until
 December 2026 it kept a separate grey look, with `#2563eb` links and Newsreader 600 section
 heads.) Its Inter is a second, static copy:
@@ -201,50 +204,53 @@ and single orphaned words. Keyboard focus shows a 2px ring in `--link` (the acce
   to 3,729px at 1440 (4.1 screens); at 1120 it's 2,393px (2.7). 1120 is the span a post takes
   with its rail (640 + 2 × (40 + 200)), so it fits from the same breakpoint, leaving ~30px of
   margin each side at 1180, 80px at 1280 and 160px at 1440. One source of truth: Base's `wide`
-  prop puts `wide` on `<body>`, and `body.wide` sets `--measure`, so the column's rules and the
+  prop puts `wide` on `<body>`, and `body.wide` sets `--measure`, so the column and the
   header's and footer's content follow it. Below 1180px `body.wide` changes nothing.
 - **One paper, no edges.** `html` and `body` are both `--bg`, and nothing is drawn beside the
-  column: no stripe, no edge lines, no shadow. The column is found by its text and by where its
-  rules end. (The page was first a sheet on a mat, the mat first a faint 20px
+  column: no stripe, no edge lines, no shadow. The column is found by its text. (The page was first a sheet on a mat, the mat first a faint 20px
   dot grid and then plain; see **One background**, §1, for why both went.) In print it's plain
   white.
-- **No corner marks.** Zone rules reach out 24px past the text to the column's edge (their
-  content doesn't move) and simply end there. (Until December 2026 every rule's end carried an
+- **No corner marks.** (Until December 2026 every rule's end carried an
   8px oxblood plus, like a registration mark on a print, with a script, `lib/marks.ts`, that
   dropped the marks of a rule that came within 24px of another. They were there to mark the
   column's edges on a mat; with the mat and the edges gone, they were removed too.) From 721px
   the body is an even number of pixels wide (`round(down, 100%, 2px)`), so the centred column
-  starts on a whole pixel at any window width: its vertical hairlines (the wide homepage's
-  divider, the series cards' sides) and its rules' ends land on one pixel rather than blurring
-  across two.
-- **One meaning per rule.** Each kind of line says one thing, on every public page:
+  starts on a whole pixel at any window width: its vertical hairlines (the series cards'
+  sides) land on one pixel rather than blurring across two.
+- **Space, not rules.** Nothing on the public pages divides one row or section from the
+  next with a line. Proximity does it: rows are kept apart by their padding, zones by twice
+  the space that separates the parts inside one. Two findings decided it (December 2026).
+  Row dividers don't measurably help scanning: in Enders' test (A List Apart, 2008) lined
+  rows performed no better than plain ones, and zebra stripes only slightly. And an
+  enclosure, a common region (Palmer 1992), is one of the strongest grouping cues there is,
+  so it is kept for what it says: *this is one thing*. Until December 2026 the site drew
+  four kinds of rule (page-wide under the header and over the footer, column-wide between
+  zones, text-width between rows, and boxes); the first three went, and the space each one
+  sat in stayed, so nothing moved closer together.
 
-  | Rule | Means | Where |
+  | Line | Means | Where |
   |---|---|---|
-  | Page-wide, `--rule` | the page's chrome | the header's bottom and the footer's top, only |
-  | Column-wide, `--rule` | a new zone | between homepage sections (Start here, Series, All writing); between About's sections; the intro card's bottom; one rule above a post's end zone (series, Related, older/newer, foot); the foot of the series, tag and index pages; a prose `hr` |
-  | Text-width, `--rule-row` (`--hairline` at 70%) | the next row of a list | Start here, Related, series and tag page lists, the indexes, archive months (never straight under a section label), About's timeline entries, the resume's entries |
-  | Box, `--rule` | a thing you click | series cards, buttons |
+  | Box, `--rule` | one discrete thing | code blocks (and the code head's underline), series cards, the PDF button, the link preview, the diagram viewer's bar and controls |
   | Box, `--control` | a thing you fill in | form fields |
-  | Nothing | — | between a page's title block and its body (the Contents box included) |
+  | Row line, `--rule` | a table's row | prose tables (`th`, `td`): a table is a grid, and its lines are its structure |
+  | Edge, `--rule` | content is passing under the header | the header's foot, only once the page has scrolled |
+  | Nothing | — | everything else: between rows, between sections, the intro's foot, the end of a post, the footer, a prose `hr` (space alone), the contents rail (its marker stands alone) |
 
-  A lit row (hovered, or focused from the keyboard) hides the two text-width rules that border
-  it, its own and the one under it, in the hover's 120ms: its fill is wider than the rules,
-  and two lines stopping short of its edges read as a mistake. The row under it is the next
-  in the source except in Start here's columns, where it's the one below in the same column
-  (the next row in the source tops the next column, which is unruled anyway, or, three
-  across, sits beside it).
+  The spaces that carry the structure: 96px between zones (homepage sections, About's
+  sections: 56px of margin and the section's 40px of padding); 64px under the intro (its
+  foot's 24px and the section's 40px); 104px from a post's body to its end zone, then 48px
+  between the parts inside it; 40px between timeline and resume entries; 28px between
+  archive months; 96px before the footer. The admin pages keep their tables' and panels'
+  rules (`admin.css`).
 
-  Inside a zone, space separates the parts, not more rules. Prose keeps its own figures: code
-  blocks, tables and blockquotes are drawn as before. The admin pages keep their tables' rules.
 - `border-radius: 0` everywhere. No exceptions in this design.
-- **No shadows, but two.** Separation is done with 1px rules in `--rule`: `--hairline` at 85%,
-  so every line on the page is drawn at the same weight, clear enough that the page's
-  structure registers. The only shadows are on things that float over text: the link preview,
+- **No shadows, but two.** Separation is done with space; the borders that enclose things
+  are 1px in `--rule` (`--hairline` at 85%), so every line on the page is drawn at the same
+  weight. The only shadows are on things that float over text: the link preview,
   and in the admin the toast and the publish panel. In print `--rule` is `--hairline` at full strength.
 - Vertical rhythm: 56px header, **56px (`--page-top`) above every page's first line** (48px on phones;
-  the same on all pages, so nothing jumps during client-side navigation), 40px between a page's
-  sections, 96px before the footer.
+  the same on all pages, so nothing jumps during client-side navigation), 96px between a page's
+  zones, 96px before the footer.
 - The homepage: with 36 posts, five series, Start here and the tags it's 3,729px below 1180px
   and 2,393px from 1180px (see **Homepage**, wide).
   Start here uses a 64px first column (52px on phones) instead of 104px, since its numerals
@@ -253,9 +259,17 @@ and single orphaned words. Keyboard focus shows a 2px ring in `--link` (the acce
 
 ## 4. Components
 
-**Header** — 56px tall, hairline bottom border, sticky: solid paper (`--bg`) across the window,
-so text scrolls away under it and nothing shows through (it was the mat at 88% with a 6px blur
-either side of the column, and the solid sheet over it), and `scroll-padding-top` keeps `#heading`
+**Header** — 56px tall, sticky: solid paper (`--bg`) across the window, so text scrolls away
+under it and nothing shows through (it was the mat at 88% with a 6px blur either side of the
+column, and the solid sheet over it). At the top of the page it has no edge: it sits on the
+paper like the rest. Once the page has scrolled by a pixel, content is passing under it, so a
+1px `--rule` hairline appears along its foot (`.site-header::after`), else text would vanish
+into an edgeless band. It's driven by a CSS scroll timeline (`animation-timeline: scroll(root)`,
+a 0–1px range and `steps(1, jump-end)`), so no script; the line is on or off, never faded,
+which leaves reduced motion nothing to remove. A browser without scroll timelines (Firefox,
+for now) shows no line at all. The animation is written in longhands, because the build's
+minifier otherwise folds the timeline into the `animation` shorthand, which can't carry one,
+and Chrome then drops the declaration. And `scroll-padding-top` keeps `#heading`
 links from landing underneath. Wordmark `anuragpradhan.dev` in mono at left
 (the `.dev` in `--accent`, hidden below 360px so everything fits on a 320px phone); `about`
 (→ `/about`), `resume` (→ `/resume`) and the theme toggle at right; the current page's link
@@ -267,14 +281,17 @@ under reduced motion. Nav links get vertical padding for ~40px tap targets. The 
 
 **Intro card** (`.intro-card`) — opens both the homepage and `/about`, in the same spot, so
 moving between them keeps the page's shape. Not a box: a band across the full column, edge to
-edge, ruled below only (the header's rule is the one above it), with its text on the page's
-margin like everything else; the h1 sits `--page-top` under the header like every page's
+edge, with no rule at either end (space ends it: 64px to the next section's label), with its
+text on the page's margin like everything else; the h1 sits `--page-top` under the header like every page's
 first line (there used to be an empty, ruled 56px band above it). An h1 (44px Newsreader), the bio, and a row of links along the bottom
 (`.intro-card-foot`), with no rule above it: it belongs to the intro. On `/about` the h1 is "About" and the row is `→ resume` and the PDF
-button. Its rule runs to the column's edges, like every other break (see Layout).
+button.
 
-In the card's top-right corner, starting at the header's rule, a small topographic map
-(`.intro-map`, `src/lib/intro-map.ts`) fades out of the edge: hairline contours in the accent
+In the card's top-right corner, starting at the header's foot, a small topographic map
+(`.intro-map`, `src/lib/intro-map.ts`) fades out of the corner. Its top edge fades into the
+paper too, over 48px (a second, linear mask intersected with the radial one), since no rule
+under the header cuts it off any more and a cut would read as a hard edge; on the wide
+homepage, where its right side ends mid-page, that side fades the same way. The map: hairline contours in the accent
 (26%/50% alpha in light, 20%/40% in dark) around a hill just off the corner, every fifth line a
 shade darker as on a survey map, slowly changing. It's the site's one piece of motion, kept to
 one spot. A 300×190 canvas (200×126 on phones) at 30fps that stops off screen or in a hidden tab;
@@ -307,12 +324,13 @@ word is underlined, never the arrow.
    each of the card's corners, the corner marks' language; they went with the marks.)
    Keyboard focus gets the site's ring. "all series →" in the section head;
 4. **All writing**: a quiet archive. Posts are grouped by month on the server
-   (`byMonth` in `src/lib/reader.ts`): each month is a row, ruled (`--rule-row`) above all but the first, its label (an h3, 12px
+   (`byMonth` in `src/lib/reader.ts`): each month is a row, 28px from the next, its label (an h3, 12px
    accent mono: "Dec", or "Dec 2025" for any year but the current one) in an 88px left column,
    then each post as a two-digit day ("08", 13px faint mono, tabular) and the title in 15px
-   Inter, not the serif: these are an index to scan, not headlines. No rules between posts;
+   Inter, not the serif: these are an index to scan, not headlines. No rules;
    the title turns accent on hover. At 640px and below the month sits above its posts. With
-   nothing curated above it, its heading is visually hidden and it sits right under the intro;
+   nothing curated above it, its heading is visually hidden and it sits under the intro, its
+   first month 64px below it, as a headed section's label would be;
 5. "Browse by tag:" in 13px faint mono, then each tag's label linking to `/tags/<slug>`, most
    used first, in the muted link style of `.links`.
 
@@ -320,11 +338,11 @@ word is underlined, never the arrow.
 are laid out in full-width rows for browsing. One rule decides it: **only blocks of about the
 same height share a row; everything else spans the column.** (A first version paired Start here
 with Series and left the intro alone across the column; both left empty bands, the intro's text
-ending 60% across and Start here 320px short of Series.) Each row is a zone, ruled as below
-1180px; inside a row, space separates the parts.
+ending 60% across and Start here 320px short of Series.) Each row is a zone, spaced as below
+1180px; inside a row, less space separates the parts.
 1. **The intro and Latest.** The intro keeps a post's column (592px of text, its 62ch
-   measure, the map in its corner, fading out of the divider's top). Beside it, behind a
-   vertical 1px `--rule` from the header's rule to the intro's, the **Latest** panel: the
+   measure, the map in its corner, its top and right edges fading into the paper). Beside
+   it, two gutters (48px) away and with no divider, the **Latest** panel: the
    newest post a reader can see (`latestPost`, `lib/reader.ts`) as a 24px Newsreader link with
    its date and reading time in 13px faint mono, then **Topics**: the six most used tags with
    posts (`topTopics`), in the muted link style, and "all topics →" to `/tags` when there are
@@ -332,11 +350,11 @@ ending 60% across and Start here 320px short of Series.) Each row is a zone, rul
    72px (eight took a third line). The newest post was ~1,270px down, in the archive; NN/g
    finds 57% of viewing time above the fold, and personal sites (jvns.ca, brandur.org,
    leerob.com) put recent writing right under a short intro. The closing "Browse by tag" row
-   is hidden here, since Topics carries it. The divider simply meets the header's rule (or the
-   admin bar's) and the intro's, with no mark at either end.
+   is hidden here, since Topics carries it. (Until December 2026 a vertical rule ran between
+   the two, from the header's rule to the intro's.)
 2. **Start here** across the column, laid out so its columns end together; how depends on how
    many picks the owner has curated (`startHereLayout`, `lib/reader.ts`, tested). The numerals
-   carry the order in every layout, and each column's first row is unruled like a list's first.
+   carry the order in every layout.
    - **Lead and list** (4 or 5 picks): 01 is the lead in the left column, its title at 32px
      Newsreader, its whole summary at 17px and its date and reading time in 13px faint mono,
      with 18px over its numeral (level with 02's) and 18px under its date, so its hover fill
@@ -344,8 +362,7 @@ ending 60% across and Start here 320px short of Series.) Each row is a zone, rul
      02 onwards stack in the right column as titles, their summaries kept for screen readers
      only. With their summaries the list ran 226px below the lead; as titles, 33px (five
      picks) and 15px (four, the grid sharing the lead's extra height out among the rows).
-     Each list row's fill takes its share of that height, text centred, so a lit row's fill
-     meets the rows above and below it.
+     Each list row's fill takes its share of that height, text centred.
    - **Two columns** sharing their rows, read down the first (6 or more, an even count leaving
      no gap: 5px with six). Rows as below 1180px, summaries at two lines.
    - **Three across** (3 picks, 44px apart at the foot, the titles wrapping differently).
@@ -366,26 +383,26 @@ ending 60% across and Start here 320px short of Series.) Each row is a zone, rul
    columns read down the first and then the second, so newest-first still reads in order.
    `splitMonths` (`lib/reader.ts`, tested) breaks where the taller column is shortest, a month
    weighing its posts plus one; with the ten months of December 2026 that's Dec–Sep |
-   Aug–Feb, 11px apart at the foot. Each column's first month is unruled. Server-rendered as
+   Aug–Feb, 11px apart at the foot. Server-rendered as
    two `.archive-col`s, which below 1180px simply follow one another.
 
-The header and footer content sit at the wide column's edges; the page-wide rules are as on
-every page. Below 1180px the Latest panel and the "all series" card are hidden and the page is
+The header and footer content sit at the wide column's edges; the header's scrolled edge is
+as on every page. Below 1180px the Latest panel and the "all series" card are hidden and the page is
 the one column, unchanged.
 
 **Section head** — flex row: a 12px uppercase mono label at left (an `<h2>`, for the page outline), an optional "all posts →" at
 right. No rule underneath: a title belongs to what follows it, and a rule would cut it off. (The
-same goes for the resume's section labels on screen; the printed resume keeps them.)
+same goes for the resume's section labels, on screen and on paper.)
 
 **Post list item** — a two-column grid, 104px date column plus flexible title column, 13px
 padding above and 15px below (the title's first line sits in the taller line box of the 16px
 text around it, so this leaves the same space over the capitals as under the last line's
-descenders, within a pixel, inside a hover fill), a row rule (`--rule-row`, as wide as the text) between items and none after the last: rules separate, they don't close. Date is 13px mono in `--fg-faint` with tabular numerals; title is
+descenders, within a pixel, inside a hover fill), and no rule between items: the padding
+separates them. Date is 13px mono in `--fg-faint` with tabular numerals; title is
 19px/500 Newsreader in `--fg-heading`; a 14px muted excerpt sits underneath. The same row lists series,
 parts and tags, with "4 posts" or "Part 2" (`.aside`, styled as the date) in the first column. The whole row is the link. On hover the
 title turns `--accent`, and a row with an excerpt also fills with `--surface` out to the
-column's edges (120ms; no transition under reduced motion), and the rules above and below it
-go (see **One meaning per rule**). The archive's index rows only
+column's edges (120ms; no transition under reduced motion). The archive's index rows only
 change colour. Below 600px the grid collapses to a single stacked column.
 
 **Article** — date · reading time in 13px mono, in the accent, *above* the title (there's no genre label).
@@ -401,10 +418,11 @@ closed, unruled (it's part of the title block), its summary the 12px label with 
 (h3s indented 18px) as 15px muted links. From **1180px** the same list, rendered once, is a
 **rail** in the margin right of the column: fixed, 40px clear of the column (640 + 2 × (40 + 200) =
 1120px, so ~30px is left to the window's edge), its top clearing the 56px sticky header by
-`--page-top`; the script opens it. 13px Inter in `--fg-faint` on a 1px hairline, h3s indented;
+`--page-top`; the script opens it. 13px Inter in `--fg-faint`, h3s indented, with no track
+under them (until December 2026 a 1px hairline ran down the rail's left edge);
 the section being read (the last heading above a line 30% down the window, found by an
-IntersectionObserver) is in the accent with `aria-current="true"`, and marked by one 3px bar on the track (`aria-hidden`), centred on it (a pixel either side of
-the track's own; without the script, the item's own 3px border, on the same pixels), that slides to it and takes its height: transform only, 280ms
+IntersectionObserver) is in the accent with `aria-current="true"`, and marked by one 3px bar on the rail's left edge (`aria-hidden`), standing alone
+(without the script, the item's own 3px border, on the same pixels), that slides to it and takes its height: transform only, 280ms
 with a slight overshoot that settles (`--ease-magnet`; moves over 72px take the gentler
 `--ease-magnet-far`, so a long jump never visibly bounces); the text's colour crossfades in
 150ms. A click on an item smooth-scrolls to its heading (focus moves there too) and holds the
@@ -490,8 +508,9 @@ nested, and faint monospace numerals for ordered lists. Native markers are style
 removed. **Task lists** use a drawn 14px square checkbox with a hairline border and no radius.
 Checked boxes are filled with `--fg`, and completed items turn `--fg-muted`.
 
-**End of a post** — one zone (`.article-end`) under one column-wide rule, 40px below it: the series box, Related, the post nav and the foot, separated by 48px of space,
-not rules.
+**End of a post** — one zone (`.article-end`), 104px below the body (the 64px and 40px that
+sat either side of the rule once drawn there): the series box, Related, the post nav and the
+foot, separated by 48px of space, not rules.
 
 **Series box** — first in the end zone for a post in a series, unboxed. "PART 2 OF 4" label and the series title (a link),
 then the previous and next parts in the post nav's two columns ("← Part 1", "Part 3 →").
@@ -505,9 +524,10 @@ and `Newer →` right as 12px mono labels over the post title (17px/500 Newsread
 under 600px.
 
 **Article foot** — "← home" left in 12px mono, the post's tags right. Wraps on narrow screens. On
-series, tag and index pages, where it's the end zone on its own, it has the zone rule above.
+series, tag and index pages, where it's the end zone on its own, 64px of space and its 20px
+of padding set it off.
 
-**Footer** — hairline top, 12px mono, copyright left, `rss` and `github` right. Stacks on mobile.
+**Footer** — no rule: 96px of space and its 24px of padding set it off. 12px mono, copyright left, `rss` and `github` right. Stacks on mobile.
 The links are 40px-tall tap targets (padding, cancelled by negative margins, so nothing moves).
 
 **Admin status strip** — on a post page an admin sees, under the admin bar, the post's state in
@@ -539,8 +559,9 @@ Every page has a 1200×630 share card (`og:image`, `twitter:card=summary_large_i
 Chat apps show the card at about half size with the page's title, description and domain
 printed beneath it, so the card carries only what reads at that size and isn't repeated there.
 Drawn in Go (`backend/internal/og`) as the site's light theme: one paper (`--bg`, `#ffffff`)
-to the card's edges, ruled across its top and its foot 36px in from every edge, like the
-site's header and footer rules, and nothing else round the text: no marks, no edges down the
+to the card's edges, ruled across its top and its foot 36px in from every edge, and nothing
+else round the text (the site itself dropped its header and footer rules in December 2026;
+a card stands alone in a chat, a discrete thing, so it keeps its frame): no marks, no edges down the
 sides, no mat. The rules are 2px of `--hairline`: the site's 1px rule at twice the size, as
 chat apps show the card at about half, where 2px comes out at 1.33:1 on the paper, about the
 site's own rule (`--rule`, 1.32:1). Cards are also shown smaller: shrunk to 400px wide, 2px
@@ -579,7 +600,7 @@ cannot produce correct per-post tags for crawlers and link unfurlers.
   darkest ground text sits on: `--fg-faint` 5.5 / 5.0, accent 7.7 / 7.3. Every text token
   passes WCAG AA on every ground. A form field's border, `--control`, is 3.7 / 3.3 (WCAG
   1.4.11's 3:1; `--hairline` is 1.4 / 1.4).
-  Rules and panel borders are decoration and don't need 3:1: a panel is told apart by its
+  Borders that enclose things are decoration and don't need 3:1: a panel is told apart by its
   backdrop. Verify any new token before adding it.
 - The theme toggle carries `aria-label`; the current nav item carries `aria-current="page"`.
 - Focus states use the browser default outline — do not remove it.
