@@ -93,14 +93,14 @@ because the architecture makes it a fifteen-line addition later.
 | Role | Family | Size | Weight | Tracking |
 |---|---|---|---|---|
 | Intro title (h1, home and /about) | Newsreader | 44px (34px mobile) / 1.05 | 500 | −0.02em |
-| Article and page title (h1) | Newsreader | 38px (30px mobile; resume 44 / 34px) / 1.1 | 500 | −0.01em |
+| Article and page title (h1) | Newsreader | 38px (27px mobile; resume 44 / 34px) / 1.1 | 500 | −0.01em |
 | Section head (prose h2) | Newsreader, after an accent `§` | 24px (22px mobile) | 600 | −0.01em |
 | Subsection (prose h3) | Newsreader | 21px | 600 | −0.01em |
 | Start here titles / numerals | Newsreader | 20px / 24px accent (numerals 22px mobile) | 500 | −0.01em / 0 |
 | Series-card titles | Newsreader | 20px / 1.3 | 500 | −0.01em |
 | Post-list and post-nav titles | Newsreader | 19px / 17px | 500 | −0.01em |
 | Archive titles (All writing) | Inter | 15px / 1.45 | 400 | −0.005em |
-| Standfirst | Newsreader italic | 20px (19px mobile) / 1.45 | 400 | 0 |
+| Standfirst | Newsreader italic | 20px (17px mobile) / 1.45 | 400 | 0 |
 | Body, prose included | Inter | **16px / 1.65 on every screen** | 400 | 0 |
 | Summaries (Start here / series cards) | Inter | 14.5px / 14px, 1.5 | 400 | 0 |
 | Code blocks | mono | 13px / 1.6 | 400 | 0 |
@@ -121,6 +121,12 @@ the Start here and series-card titles (20px serif, x 8.9) stay above the archive
 Line length at 16px in the 592px column: a median of 75 characters a line (measured), inside
 Butterick's 45–90. On a 390px phone it's a median of 41, a little under 45; the alternative is
 body text under 16px, which USWDS rules out for running text.
+
+On phones (below 600px) the title block shrinks and the body doesn't: the post h1 drops to
+27px and the standfirst to 17px (x 7.7), while the body stays at 16px. At 19px on a 390px
+phone the italic standfirst ran larger than the body and took about a third of the first
+screen before the post began. The body keeps its 16px because readability research (Rello et
+al., CHI 2016) favours larger, not smaller, body text.
 
 Display type is a text serif, Newsreader, for every title; everything you read at length is
 Inter, and everything that is data (dates, labels, nav) is monospace. Labels never go serif.
@@ -384,7 +390,7 @@ change colour. Below 600px the grid collapses to a single stacked column.
 
 **Article** — date · reading time in 13px mono, in the accent, *above* the title (there's no genre label).
 A post in a series has a second mono line under it, "Part 2 of 4 · <series>", linking to the
-series. Then the h1, and the description as a **standfirst**: Newsreader italic, 20px (19px on
+series. Then the h1, and the description as a **standfirst**: Newsreader italic, 20px (17px on
 phones), 1.45, `--fg-muted`. Then **Contents**, in one of two places by width. As a rail
 (from 1180px) it sits in the empty margin and costs the reader nothing, so any post with 3+
 sections (h2s and h3s) has one. As a box at the top (below 1180px) it pushes the article down,

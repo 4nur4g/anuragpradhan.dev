@@ -1821,7 +1821,7 @@ html.viewer-lock { overflow: hidden; }
   .intro-map { width: 200px; height: 126px; }
   .intro-card h1 { font-size: 34px; }
   .intro-card .intro-card-foot { margin-top: 18px; padding-bottom: 20px; }
-  .article-head h1 { font-size: 30px; }
+  .article-head h1 { font-size: 27px; }
   .resume-head h1 { font-size: 34px; }
   .prose h2 { font-size: 22px; }
   .timeline-entry { grid-template-columns: 1fr; gap: 3px; }
@@ -1837,7 +1837,7 @@ html.viewer-lock { overflow: hidden; }
   .site-footer .wrap { flex-direction: column; align-items: flex-start; gap: 8px; }
   .post-nav { grid-template-columns: 1fr; gap: 20px; }
   .post-nav-newer { grid-column: auto; text-align: left; }
-  .standfirst { font-size: 19px; }
+  .standfirst { font-size: 17px; }
   .series-box-nav { grid-template-columns: 1fr; gap: 16px; }
   .series-box-next { grid-column: auto; text-align: left; }
   /* Long lines are the norm on a phone: fade the edge so it reads as scrollable. */
