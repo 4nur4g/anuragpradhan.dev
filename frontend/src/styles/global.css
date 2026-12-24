@@ -417,10 +417,12 @@ h1, h2, h3, h4 {
 
 /* Same gap as between resume sections on /resume. */
 .section { padding-top: 40px; }
-/* Zones: 96px of space between one section and the next (56px of margin
-   and the section's 40px of padding), twice the 48px that separates the
-   parts inside a zone. Proximity does the grouping; no rule is drawn. */
-.section ~ .section { margin-top: 56px; }
+/* Zones: 72px of space between one section and the next (32px of margin
+   and the section's 40px of padding), half as much again as the 48px that
+   separates the parts inside a zone and about twice the space between
+   rows. Proximity does the grouping; no rule is drawn, and an empty band
+   needs less room than one with a line in it. */
+.section ~ .section { margin-top: 32px; }
 /* A section with no visible heading (All writing on a homepage with no
    curated sections) follows the intro directly: 26px here and its first
    month's 14px make the 64px under the intro that a headed section's
@@ -1451,10 +1453,10 @@ html.viewer-lock { overflow: hidden; }
 }
 
 /* The end of a post is one zone: the series it's part of, related posts,
-   older and newer, and the foot, 104px below the body (the 64px and 40px
-   that sat either side of the rule once drawn here). Inside, 48px
-   separates them. */
-.article-end { margin-top: 104px; }
+   older and newer, and the foot, 88px below the body: clearly more than
+   the 48px above an h2, so it doesn't read as one more section of the
+   post. Inside, 48px separates them. */
+.article-end { margin-top: 88px; }
 .article-end > :first-child { margin-top: 0; }
 .article-end :is(.post-nav, .article-foot) { padding-top: 0; }
 .article-end .post-nav { margin-top: 48px; }
@@ -1497,9 +1499,11 @@ html.viewer-lock { overflow: hidden; }
 }
 .post-nav + .article-foot { margin-top: 40px; }
 
+/* On series, tag and index pages the foot is the end zone on its own:
+   48px below the list, the same as the parts of a post's end zone. */
 .article-foot {
-  margin-top: 64px;
-  padding-top: 20px;
+  margin-top: 48px;
+  padding-top: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1551,7 +1555,10 @@ html.viewer-lock { overflow: hidden; }
 .resume-main, .resume-side { display: contents; }
 .resume-section { order: var(--screen-order, 0); }
 
-.resume-section { margin-top: 40px; }
+/* 64px between sections, against 40px between the entries inside one, so
+   a section's label sits with the entries under it, not the one above.
+   Print sets its own (below). */
+.resume-section { margin-top: 64px; }
 
 .resume-section > h2.label {
   margin: 0 0 4px;
@@ -1774,8 +1781,10 @@ html.viewer-lock { overflow: hidden; }
 
 /* --------------------------------------------------------------- footer */
 
+/* 48px of space and its 24px of padding set the footer off: 72px, as
+   between zones. */
 .site-footer {
-  margin-top: 96px;
+  margin-top: 48px;
   padding: 24px 0 56px;
 }
 

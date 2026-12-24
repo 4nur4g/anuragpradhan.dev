@@ -218,15 +218,18 @@ and single orphaned words. Keyboard focus shows a 2px ring in `--link` (the acce
   starts on a whole pixel at any window width: its vertical hairlines (the series cards'
   sides) land on one pixel rather than blurring across two.
 - **Space, not rules.** Nothing on the public pages divides one row or section from the
-  next with a line. Proximity does it: rows are kept apart by their padding, zones by twice
-  the space that separates the parts inside one. Two findings decided it (December 2026).
+  next with a line. Proximity does it: rows are kept apart by their padding, zones by about
+  twice the space between their rows. Two findings decided it (December 2026).
   Row dividers don't measurably help scanning: in Enders' test (A List Apart, 2008) lined
   rows performed no better than plain ones, and zebra stripes only slightly. And an
   enclosure, a common region (Palmer 1992), is one of the strongest grouping cues there is,
   so it is kept for what it says: *this is one thing*. Until December 2026 the site drew
   four kinds of rule (page-wide under the header and over the footer, column-wide between
-  zones, text-width between rows, and boxes); the first three went, and the space each one
-  sat in stayed, so nothing moved closer together.
+  zones, text-width between rows, and boxes); the first three went. At first the space
+  each one sat in stayed, and the page read loose: a gap with a line in it reads as two
+  gaps either side of a thing, the same gap empty as one band. So the bands were closed up
+  until the space between groups is about twice the space inside them (Refactoring UI's
+  "avoid ambiguous spacing"), and no more.
 
   | Line | Means | Where |
   |---|---|---|
@@ -236,11 +239,13 @@ and single orphaned words. Keyboard focus shows a 2px ring in `--link` (the acce
   | Edge, `--rule` | content is passing under the header | the header's foot, only once the page has scrolled |
   | Nothing | — | everything else: between rows, between sections, the intro's foot, the end of a post, the footer, a prose `hr` (space alone), the contents rail (its marker stands alone) |
 
-  The spaces that carry the structure: 96px between zones (homepage sections, About's
-  sections: 56px of margin and the section's 40px of padding); 64px under the intro (its
-  foot's 24px and the section's 40px); 104px from a post's body to its end zone, then 48px
-  between the parts inside it; 40px between timeline and resume entries; 28px between
-  archive months; 96px before the footer. The admin pages keep their tables' and panels'
+  The spaces that carry the structure: 72px between zones (homepage sections, About's
+  sections: 32px of margin and the section's 40px of padding), about twice the space
+  between rows; 64px under the intro (its foot's 24px and the section's 40px); 88px from a
+  post's body to its end zone, then 48px between the parts inside it; 48px from a list to
+  the foot that ends an index page; 40px between timeline and resume entries, 64px between
+  resume sections; 28px between archive months; 72px before the footer (48px of margin and
+  its 24px of padding). The admin pages keep their tables' and panels'
   rules (`admin.css`).
 
 - `border-radius: 0` everywhere. No exceptions in this design.
@@ -249,8 +254,8 @@ and single orphaned words. Keyboard focus shows a 2px ring in `--link` (the acce
   weight. The only shadows are on things that float over text: the link preview,
   and in the admin the toast and the publish panel. In print `--rule` is `--hairline` at full strength.
 - Vertical rhythm: 56px header, **56px (`--page-top`) above every page's first line** (48px on phones;
-  the same on all pages, so nothing jumps during client-side navigation), 96px between a page's
-  zones, 96px before the footer.
+  the same on all pages, so nothing jumps during client-side navigation), 72px between a page's
+  zones, 72px before the footer.
 - The homepage: with 36 posts, five series, Start here and the tags it's 3,729px below 1180px
   and 2,393px from 1180px (see **Homepage**, wide).
   Start here uses a 64px first column (52px on phones) instead of 104px, since its numerals
@@ -508,9 +513,9 @@ nested, and faint monospace numerals for ordered lists. Native markers are style
 removed. **Task lists** use a drawn 14px square checkbox with a hairline border and no radius.
 Checked boxes are filled with `--fg`, and completed items turn `--fg-muted`.
 
-**End of a post** — one zone (`.article-end`), 104px below the body (the 64px and 40px that
-sat either side of the rule once drawn there): the series box, Related, the post nav and the
-foot, separated by 48px of space, not rules.
+**End of a post** — one zone (`.article-end`), 88px below the body (clearly more than the
+48px above an h2, so it doesn't read as one more section of the post): the series box,
+Related, the post nav and the foot, separated by 48px of space, not rules.
 
 **Series box** — first in the end zone for a post in a series, unboxed. "PART 2 OF 4" label and the series title (a link),
 then the previous and next parts in the post nav's two columns ("← Part 1", "Part 3 →").
@@ -524,10 +529,11 @@ and `Newer →` right as 12px mono labels over the post title (17px/500 Newsread
 under 600px.
 
 **Article foot** — "← home" left in 12px mono, the post's tags right. Wraps on narrow screens. On
-series, tag and index pages, where it's the end zone on its own, 64px of space and its 20px
-of padding set it off.
+series, tag and index pages, where it's the end zone on its own, 48px of space sets it off,
+as it would inside a post's end zone.
 
-**Footer** — no rule: 96px of space and its 24px of padding set it off. 12px mono, copyright left, `rss` and `github` right. Stacks on mobile.
+**Footer** — no rule: 48px of space and its 24px of padding set it off, 72px in all, as
+between zones. 12px mono, copyright left, `rss` and `github` right. Stacks on mobile.
 The links are 40px-tall tap targets (padding, cancelled by negative margins, so nothing moves).
 
 **Admin status strip** — on a post page an admin sees, under the admin bar, the post's state in
