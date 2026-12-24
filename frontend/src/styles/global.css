@@ -23,10 +23,10 @@
   /* The border of a field you fill in: 3.7:1 on the paper (WCAG 1.4.11's
      3:1), where a hairline (1.4:1) is too faint to find the field by. */
   --control:      #80848f;
-  /* Every rule and border is drawn in this: the hairline at 85%. */
+  /* Every border is drawn in this: the hairline at 85%. Borders enclose a
+     discrete thing (a code block, a card, a button); nothing divides the
+     page's rows or sections, which space keeps apart. */
   --rule:         color-mix(in srgb, var(--hairline) 85%, transparent);
-  /* Rows inside a list: fainter than --rule, and only as wide as the text. */
-  --rule-row:     color-mix(in srgb, var(--hairline) 70%, transparent);
   --surface:      #f1f2f5;
   --selection:    #cfdcff;
   --scrollbar:       #d9dbe1;
@@ -179,9 +179,11 @@ a {
 }
 a:hover { color: var(--link-hover); text-decoration-color: currentColor; text-underline-offset: 2px; }
 
+/* A thematic break is space, not a line: the page draws no structural
+   rules (see DESIGN.md, "Space, not rules"). */
 hr {
+  height: 0;
   border: 0;
-  border-top: 1px solid var(--rule);
   margin: 48px 0;
 }
 
@@ -225,14 +227,40 @@ h1, h2, h3, h4 {
 /* --------------------------------------------------------------- header */
 
 /* Sticky and solid paper, so text scrolls away under it rather than
-   showing through; its rule is what sets it off from the page. */
+   showing through. At the top of the page nothing sets it off: it sits on
+   the paper like everything else. Once the page has scrolled, content
+   passes under it, and a hairline along its foot shows where it ends.
+   Driven by the scroll position alone (a scroll timeline, no script); the
+   line is on or off, never faded, so there's no motion for reduced motion
+   to remove. A browser without scroll timelines shows no line. */
 .site-header {
   position: sticky;
   top: 0;
   z-index: 5;
   background: var(--bg);
-  border-bottom: 1px solid var(--rule);
 }
+.site-header::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 1px;
+  background: var(--rule);
+  opacity: 0;
+  pointer-events: none;
+}
+@supports (animation-timeline: scroll()) {
+  /* Longhands only: the build's minifier would otherwise fold the timeline
+     into the `animation` shorthand, which can't carry one, and Chrome then
+     drops the whole declaration. */
+  .site-header::after {
+    animation-name: header-edge;
+    animation-fill-mode: both;
+    animation-timing-function: steps(1, jump-end);
+    animation-timeline: scroll(root block);
+    animation-range: 0px 1px;
+  }
+}
+@keyframes header-edge { from { opacity: 0; } to { opacity: 1; } }
 
 .site-header .wrap {
   display: flex;
@@ -308,18 +336,20 @@ h1, h2, h3, h4 {
 /* The intro that opens the homepage and /about, in the same spot on both.
    Not a box: a band across the full column, edge to edge, with its text on
    the page's own margin.
-   Ruled only below: the header's rule is the one above it, and its title
-   sits the same --page-top under it as every other page's. */
+   Its title sits the same --page-top under the header as every other
+   page's. Space, not a rule, ends it: the next section starts 64px below. */
 .intro-card {
   position: relative;
   margin-inline: calc(-1 * var(--gutter));
   padding: 0 var(--gutter);
-  border-bottom: 1px solid var(--rule);
 }
 /* A small topographic map fading out of the top-right corner, under the
    header, drawn by src/lib/intro-map.ts in the accent (canvas colours can't
    take var(), so these are --accent's channels). The card's content sits
-   above it. */
+   above it. Two masks, intersected: the radial one fades it out of the
+   corner, and a linear one fades its top edge into the paper over 48px,
+   so where the header ends the map has already gone (there is no rule
+   there to cut it off). */
 .intro-map {
   position: absolute;
   top: calc(-1 * var(--page-top));
@@ -327,7 +357,14 @@ h1, h2, h3, h4 {
   width: 300px;
   height: 190px;
   pointer-events: none;
-  mask-image: radial-gradient(ellipse 100% 100% at 100% 0%, #000 25%, transparent 75%);
+  -webkit-mask-image:
+    radial-gradient(ellipse 100% 100% at 100% 0%, #000 25%, transparent 75%),
+    linear-gradient(to bottom, transparent, #000 48px);
+  -webkit-mask-composite: source-in;
+          mask-image:
+    radial-gradient(ellipse 100% 100% at 100% 0%, #000 25%, transparent 75%),
+    linear-gradient(to bottom, transparent, #000 48px);
+          mask-composite: intersect;
   --contour:       rgb(31 63 180 / 0.26);
   --contour-index: rgb(31 63 180 / 0.5);
 }
@@ -380,19 +417,15 @@ h1, h2, h3, h4 {
 
 /* Same gap as between resume sections on /resume. */
 .section { padding-top: 40px; }
-/* Zones: a rule across the column between one section and the next. The first section's boundary is the
-   intro card's rule. On the homepage a section is the column's width
-   already (.wrap); on /about it sits in the article's text width. */
-.section ~ .section {
-  margin-top: 56px;
-  border-top: 1px solid var(--rule);
-}
-.about .section ~ .section {
-  margin-inline: calc(-1 * var(--gutter));
-  padding-inline: var(--gutter);
-}
-/* A section with no visible heading starts on the rule above it. */
-.section-flush { padding-top: 0; }
+/* Zones: 96px of space between one section and the next (56px of margin
+   and the section's 40px of padding), twice the 48px that separates the
+   parts inside a zone. Proximity does the grouping; no rule is drawn. */
+.section ~ .section { margin-top: 56px; }
+/* A section with no visible heading (All writing on a homepage with no
+   curated sections) follows the intro directly: 26px here and its first
+   month's 14px make the 64px under the intro that a headed section's
+   label gets (the intro foot's 24px and the section's 40px). */
+.section-flush { padding-top: 26px; }
 
 .section-head {
   display: flex;
@@ -417,28 +450,9 @@ h1, h2, h3, h4 {
 
 .post-list { margin: 0; padding: 0; list-style: none; }
 
-/* Rows are ruled between, none after the last: a faint line as wide as the
-   text. Drawn by ::before, not a border, so a row's hover fill (which
-   reaches the column's edges) doesn't cover it. */
+/* Rows are not ruled: each row's padding keeps it apart from the next
+   (Enders 2008 found lined rows scanned no better than plain ones). */
 .post-list li { position: relative; }
-.post-list li + li::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: var(--row-inset, 0);
-  right: var(--row-inset, 0);
-  height: 1px;
-  background: var(--rule-row);
-  pointer-events: none;
-  transition: opacity var(--dur-1) var(--ease-out);
-}
-/* A lit row (hovered, or focused from the keyboard) hides the two rules
-   that border it, its own and the next row's: the fill is wider than the
-   rules, which would otherwise cross it short of its edges. Where the next
-   row in the source isn't the one below (Start here's columns), the wide
-   layout below says which rule is. */
-.post-list:not(.compact) li:has(> .post-item:is(:hover, :focus-visible))::before,
-.post-list:not(.compact) li:has(> .post-item:is(:hover, :focus-visible)) + li::before { opacity: 0; }
 
 .post-item {
   display: grid;
@@ -591,23 +605,19 @@ h1, h2, h3, h4 {
   color: var(--accent);
 }
 
-/* All writing: a quiet archive. Each month is a row ruled above, its label
-   in the left column, then the day and the title, in Inter rather than the
-   serif: these are an index to scan, not headlines. No rules between posts. */
+/* All writing: a quiet archive. Each month is a row, its label in the left
+   column, then the day and the title, in Inter rather than the serif: these
+   are an index to scan, not headlines. No rules: 28px between months. */
 /* 88px: room for "Dec 2025" on one line. */
 .archive .month {
   display: grid;
   grid-template-columns: 88px 1fr;
   align-items: baseline;
   padding-block: 14px;
-  border-top: 1px solid var(--rule-row);
 }
-/* No rule straight under the section's label (or, unheaded, the intro's).
-   The months come in two columns (.archive-col), which only sit side by
+/* The months come in two columns (.archive-col), which only sit side by
    side on the wide homepage; below that the second follows the first. */
-.archive .archive-col:first-child > .month:first-child { border-top: 0; }
 .archive .month > .label { margin: 0; line-height: inherit; white-space: nowrap; }
-.post-list.compact li + li::before { display: none; } /* a month's posts aren't ruled */
 .archive .post-list.compact .post-item {
   grid-template-columns: 32px 1fr;
   gap: 16px;
@@ -650,8 +660,8 @@ h1, h2, h3, h4 {
    rules and the header's and footer's content follow
    (body.wide, set by Base's `wide`).
    Only blocks of about the same height share a row; the rest span it:
-   1. the intro in a post's 640px column, and beside it, behind a
-      vertical hairline, Latest: the newest post and the topics;
+   1. the intro in a post's 640px column, and beside it, two gutters
+      away, Latest: the newest post and the topics;
    2. Start here, its picks in two columns, down the first and then the
       second;
    3. the series, three across;
@@ -661,9 +671,9 @@ h1, h2, h3, h4 {
   body.wide { --measure: var(--measure-home); }
 
   /* 1. The intro's text keeps the 592px a post's column has; Latest takes
-     the rest of the column. The divider is Latest's left edge, running
-     from the header's rule to the intro's, so the band's space above the
-     title moves inside the card. */
+     the rest of the column, 48px (two gutters) to its right, with no
+     divider: the gap groups them. Latest's top padding matches the
+     title's margin, so the two start level. */
   .wide .hero.with-latest { padding-top: 0; }
   .wide .with-latest .intro-card {
     display: grid;
@@ -674,15 +684,28 @@ h1, h2, h3, h4 {
   .wide .with-latest .intro-card > :not(.latest, .intro-map) { grid-column: 1; }
   .wide .with-latest .intro-card h1 { margin-top: var(--page-top); }
   /* The map stays in the intro's corner, where it is on every narrower
-     homepage and on /about: it fades out of the divider's top, not out
-     from under Latest's text. */
-  .wide .with-latest .intro-map { top: 0; right: calc(100% - var(--measure-read)); }
+     homepage and on /about, not out from under Latest's text. */
+  .wide .with-latest .intro-map {
+    top: 0;
+    right: calc(100% - var(--measure-read));
+    /* Here its right side ends in the middle of the page, where a divider
+       once cut it off: that edge fades into the paper too. */
+    -webkit-mask-image:
+      radial-gradient(ellipse 100% 100% at 100% 0%, #000 25%, transparent 75%),
+      linear-gradient(to bottom, transparent, #000 48px),
+      linear-gradient(to left, transparent, #000 48px);
+    -webkit-mask-composite: source-in;
+            mask-image:
+      radial-gradient(ellipse 100% 100% at 100% 0%, #000 25%, transparent 75%),
+      linear-gradient(to bottom, transparent, #000 48px),
+      linear-gradient(to left, transparent, #000 48px);
+            mask-composite: intersect;
+  }
   .wide .latest {
     display: block;
     grid-column: 2;
     grid-row: 1 / -1;
-    padding: var(--page-top) 0 24px calc(var(--gutter) - 1px);
-    border-left: 1px solid var(--rule);
+    padding: var(--page-top) 0 24px var(--gutter);
   }
   .wide .latest .label { margin: 0 0 10px; line-height: inherit; }
   .wide .latest-post {
@@ -722,13 +745,12 @@ h1, h2, h3, h4 {
   .wide .tags-in-latest { display: none; }
 
   /* 2. Start here across the column, laid out as startHereLayout picks
-     (lib/reader.ts) so its columns end together. Each column's first row
-     is unruled like a list's first.
+     (lib/reader.ts) so its columns end together.
      - start-lead: the first pick, set large with its whole summary and its
        date, in the left column across every row; the rest stacked in the
        right as titles. Beside a taller lead the grid shares the
        difference out among the list's rows.
-     - start-columns: two columns sharing their rows, so the rules line
+     - start-columns: two columns sharing their rows, so the rows line
        up, filled down the first (--rows, from the page).
      - start-across: three columns, filled across. */
   .wide .start-here .post-list {
@@ -742,21 +764,14 @@ h1, h2, h3, h4 {
   }
   .wide .start-here .start-across { grid-template-columns: repeat(3, 1fr); }
   /* Beside a taller lead the list's rows share out the difference, so
-     each row's fill takes its cell's whole height, to meet the rules above
-     and below it, with its text centred in it. (In columns and across,
-     text stays at the top of its cell, level with its neighbours, and the
-     fill stops at the text's padding; the rules around a lit row are
-     hidden, so nothing shows the difference.) */
+     each row's fill takes its cell's whole height, with its text centred
+     in it. (In columns and across, text stays at the top of its cell,
+     level with its neighbours, and the fill stops at the text's
+     padding.) */
   .wide .start-here .start-lead > li:not(.start-lead) { display: grid; }
   .wide .start-here .start-lead > li:not(.start-lead) > .post-item { align-content: center; }
   .wide .start-here .start-lead > li { grid-column: 2; }
   .wide .start-here .start-lead > li.start-lead { grid-column: 1; grid-row: 1 / span var(--rows, 1); }
-  .wide .start-here .post-list > li.col-top::before { display: none; }
-  /* Filled across, the next row in the source is beside a lit row, not
-     under it: keep that one's rule, and hide the rule of the row under it,
-     three on. */
-  .wide .start-here .start-across > li:has(> .post-item:is(:hover, :focus-visible)) + li:not(:has(> .post-item:is(:hover, :focus-visible)))::before { opacity: 1; }
-  .wide .start-here .start-across > li:has(> .post-item:is(:hover, :focus-visible)) + li + li + li::before { opacity: 0; }
   /* Beside the lead the list is its titles: with their summaries the four
      rows ran 226px below the lead. The summaries stay for screen readers. */
   .wide .start-here .start-lead > li:not(.start-lead) .excerpt {
@@ -800,16 +815,13 @@ h1, h2, h3, h4 {
   .wide .series-more { display: flex; align-items: flex-end; grid-column: span var(--span, 1); }
   .wide .series.with-more .section-head a { display: none; }
 
-  /* 4. Two columns of months, 48px apart (space, not a rule, as everywhere
-     inside a zone). Each column's first month is unruled, as the first
-     one always is. */
+  /* 4. Two columns of months, 48px apart. */
   .wide .archive-cols {
     display: grid;
     grid-template-columns: 1fr 1fr;
     column-gap: calc(2 * var(--gutter));
     align-items: start;
   }
-  .wide .archive-col > .month:first-child { border-top: 0; }
 }
 
 /* The link that ends a short last row of series, in the slot a card would
@@ -915,13 +927,10 @@ h1, h2, h3, h4 {
   }
   .contents summary { padding: 0 0 10px; }
   .contents summary::after { color: var(--fg-faint); }
-  /* The track is the list's 1px left border, a pixel in from the rail's
-     edge so the 3px marker can be centred on it: one pixel either side.
-     The marker sits on the track's pixel at 1x and 2x alike. */
+  /* No track: the list is its links, and the 3px accent marker on the
+     rail's left edge stands alone beside the section being read. */
   .contents ol {
     padding: 0;
-    margin-left: 1px;
-    border-left: 1px solid var(--hairline);
     font-size: 13px;
     line-height: 1.45;
   }
@@ -929,7 +938,6 @@ h1, h2, h3, h4 {
   .contents .contents-h3 { padding-left: 0; }
   .contents a {
     display: block;
-    margin-left: -2px;
     padding: 4px 0 4px 11px;
     border-left: 3px solid transparent;
     color: var(--fg-faint);
@@ -942,8 +950,8 @@ h1, h2, h3, h4 {
   /* With the script, one bar on the track marks the item and slides
      between them (lib/contents-rail.ts): a 1px-tall bar moved and
      stretched by transform alone, drawn to the item with a slight
-     overshoot that settles. It's drawn over the track where the links'
-     own 3px borders were, on the same three pixels. */
+     overshoot that settles. It's drawn where the links' own 3px borders
+     are, on the same three pixels. */
   .contents.has-indicator a[aria-current] { border-left-color: transparent; }
   .contents-indicator {
     position: absolute;
@@ -1443,15 +1451,12 @@ html.viewer-lock { overflow: hidden; }
 }
 
 /* The end of a post is one zone: the series it's part of, related posts,
-   older and newer, and the foot, under one rule across the column.
-   Inside, space separates them, not rules. */
-.article-end {
-  margin: 64px calc(-1 * var(--gutter)) 0;
-  padding: 40px var(--gutter) 0;
-  border-top: 1px solid var(--rule);
-}
+   older and newer, and the foot, 104px below the body (the 64px and 40px
+   that sat either side of the rule once drawn here). Inside, 48px
+   separates them. */
+.article-end { margin-top: 104px; }
 .article-end > :first-child { margin-top: 0; }
-.article-end :is(.post-nav, .article-foot) { border-top: 0; padding-top: 0; }
+.article-end :is(.post-nav, .article-foot) { padding-top: 0; }
 .article-end .post-nav { margin-top: 48px; }
 .article-end .article-foot { margin-top: 48px; }
 
@@ -1475,7 +1480,6 @@ html.viewer-lock { overflow: hidden; }
   gap: 24px;
   margin-top: 64px;
   padding-top: 20px;
-  border-top: 1px solid var(--rule);
 }
 .post-nav a {
   display: flex;
@@ -1496,7 +1500,6 @@ html.viewer-lock { overflow: hidden; }
 .article-foot {
   margin-top: 64px;
   padding-top: 20px;
-  border-top: 1px solid var(--rule);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1560,7 +1563,6 @@ html.viewer-lock { overflow: hidden; }
 .resume-entry { padding: 20px 0; }
 .resume-section > h2 + .resume-entry { padding-top: 14px; }
 .resume-entry:last-child { padding-bottom: 0; }
-.resume-entry + .resume-entry { border-top: 1px solid var(--rule-row); }
 
 .resume-entry h3 {
   font-family: var(--font-sans);
@@ -1674,8 +1676,7 @@ html.viewer-lock { overflow: hidden; }
   gap: 16px;
   padding: 20px 0;
 }
-/* Entries are rows: ruled between, as wide as the text. */
-.timeline-entry + .timeline-entry { border-top: 1px solid var(--rule-row); }
+/* Entries are rows, 40px apart (their padding), with no rule between. */
 /* Dev only (drafts never reach a build): a reminder it still has TODOs. */
 .timeline-entry[data-draft] { opacity: 0.55; }
 
@@ -1775,7 +1776,6 @@ html.viewer-lock { overflow: hidden; }
 
 .site-footer {
   margin-top: 96px;
-  border-top: 1px solid var(--rule);
   padding: 24px 0 56px;
 }
 
@@ -1848,19 +1848,12 @@ html.viewer-lock { overflow: hidden; }
   }
 }
 
-/* From 721px the rules that run across the column reach out the gutter to
-   its edges; the content stays where it was. */
+/* From 721px a row reaches out the gutter to the column's edges for its
+   hover fill; its content stays where it was. */
 @media screen and (min-width: 721px) {
-  .post-nav,
-  .article-foot {
-    margin-inline: calc(-1 * var(--gutter));
-    padding-inline: var(--gutter);
-  }
-  /* A row reaches the edges for its hover fill; its rule stays on the text.
-     The fill stops a pixel short of the edges (once drawn as lines, now
+  /* The fill stops a pixel short of the edges (once drawn as lines, now
      gone; kept so the hover is as it was). */
   .post-list:not(.compact) li {
-    --row-inset: var(--gutter);
     margin-inline: calc(-1 * var(--gutter));
     padding-inline: var(--gutter);
   }
@@ -1868,8 +1861,6 @@ html.viewer-lock { overflow: hidden; }
     margin-inline: calc(1px - var(--gutter));
     padding-inline: calc(var(--gutter) - 1px);
   }
-  hr,
-  .prose .footnotes hr { margin-inline: calc(-1 * var(--gutter)); }
 }
 
 /* --------------------------------------------------------------- navigation */
@@ -2020,7 +2011,6 @@ html.viewer-lock { overflow: hidden; }
     --link: var(--accent);
     --hairline: #d9dbe1;
     --rule: var(--hairline); /* full strength on paper */
-    --rule-row: var(--rule); /* one weight of rule on paper */
   }
 
   /* Plain white paper, painted by the body alone as it always was (a
@@ -2044,7 +2034,6 @@ html.viewer-lock { overflow: hidden; }
     justify-content: space-between;
     padding-bottom: 2mm;
     margin-bottom: 5mm;
-    border-bottom: 1px solid var(--rule);
     font-family: var(--font-mono);
     font-size: 7.5pt;
     letter-spacing: 0.02em;
@@ -2055,7 +2044,8 @@ html.viewer-lock { overflow: hidden; }
   /* The screen resume's type roles, scaled for 10pt paper: the name in
      Newsreader 500, as on screen (a static Fontsource file, so it embeds
      as a named font), and the section heads as the screen's mono labels
-     in the accent, ruled below. */
+     in the accent, unruled as on screen: space and the accent set them
+     apart. */
   .resume-head h1 {
     font-family: var(--font-display);
     font-size: 22pt;
@@ -2091,7 +2081,6 @@ html.viewer-lock { overflow: hidden; }
     color: var(--accent);
     line-height: 1.2;
     padding-bottom: 4px;
-    border-bottom: 1px solid var(--rule);
     break-after: avoid;
   }
   .resume-entry { padding: 6px 0; break-inside: avoid; }

@@ -109,11 +109,9 @@ const person = {
       <div class="section-head"><h2 class="label" id="start-here">Start here</h2></div>
       <ol class={`post-list start-${start.kind}`} style={`--rows: ${start.rows}`}>
         {home.start_here.map((p, i) => {
-          // The first row of each column is unruled, as a list's first is.
-          const top = { lead: i === 1, columns: i === start.rows, across: i > 0 && i < 3 }[start.kind];
           const lead = start.kind === "lead" && i === 0;
           return (
-          <li class:list={{ "col-top": top, "start-lead": lead }}>
+          <li class:list={{ "start-lead": lead }}>
             <a class="post-item" href={`/blog/${p.slug}`}>
               <span class="aside" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
               <span>
