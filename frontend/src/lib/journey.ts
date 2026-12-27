@@ -118,7 +118,7 @@ export const journey = {
         // TODO: a line about what you did there besides the degree.
         "Four years of biotechnology at IIT Roorkee.",
       ],
-      logo: "iit-roorkee.png",
+      logo: "iit-roorkee.svg",
     },
   ] satisfies Entry[] as Entry[],
 };
