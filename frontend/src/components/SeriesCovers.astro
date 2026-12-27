@@ -1,0 +1,61 @@
+---
+// The homepage's series, as square covers: three across, the rest under
+// them. Each cover is a soft gradient of the bookshelf's own light colours
+// (bookshelf.ts) under the same noise and ink as a book, with the series'
+// name and length on it; what it's about reads below.
+import { INK } from "../lib/bookshelf";
+
+interface Props { series: { slug: string; title: string; description: string; count: number }[] }
+const { series } = Astro.props;
+
+/** Top to foot. One each, in homepage order; a sixth series starts again. */
+const SKIES = [
+  "#aec2fe 22%, #d7c8ff 52%, #ffb7d3 78%, #ffc292",
+  "#e2f0ff 18%, #ffedea 46%, #ffc292 74%, #ffa9b0",
+  "#8cd6d2 24%, #b5ffff 54%, #d9fdd9 74%, #f9f989",
+  "#cbb7fe 20%, #ffc3ff 50%, #ffa9b0 76%, #ffad8e",
+  "#f9f989 16%, #d3f673 44%, #7edcab 76%, #8cccff",
+];
+---
+
+<ul class="series-covers">
+  {series.map((s, i) => (
+    <li>
+      <a class="series-cover-link" href={`/series/${s.slug}`}>
+        <span class="series-cover noise" style={`--sky: ${SKIES[i % SKIES.length]}; --ink: ${INK}`}>
+          <h3>{s.title}</h3>
+          <span class="count">{s.count} {s.count === 1 ? "part" : "parts"}</span>
+        </span>
+        <span class="blurb">{s.description} <span class="arrow" aria-hidden="true">→</span></span>
+      </a>
+    </li>
+  ))}
+</ul>
+
+<style>
+  .series-covers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 24px; margin: 8px 0 0; padding: 0; list-style: none; }
+  .series-cover-link { display: block; color: var(--fg-muted); text-decoration: none; }
+  .series-cover-link:hover { color: var(--fg-heading); text-decoration: none; }
+  .series-cover-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; }
+  .series-cover {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    aspect-ratio: 1;
+    padding: 22px 22px 18px;
+    color: var(--ink);
+    background: linear-gradient(to bottom in oklab, var(--sky));
+    overflow: hidden;
+  }
+  .series-cover h3 { margin: 0; font-size: 28px; font-weight: 400; line-height: 1.14; letter-spacing: -0.015em; color: inherit; text-wrap: balance; }
+  .count { margin-top: 10px; font-family: var(--font-mono); font-size: 12px; line-height: 1.4; letter-spacing: 0.02em; text-transform: uppercase; }
+  .blurb { display: block; margin-top: 16px; font-size: 15px; line-height: 1.5; text-wrap: pretty; transition: color var(--dur-1) var(--ease-out); }
+  .arrow { display: inline-block; transition: transform var(--dur-2) var(--ease-out); }
+
+  /* The cover itself stays put. */
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .series-cover-link:hover .arrow { transform: translateX(4px); }
+  }
+  @media (min-width: 1180px) { .series-covers { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px 24px; } }
+  @media (max-width: 480px) { .series-covers { grid-template-columns: 1fr; gap: 32px; } }
+</style>

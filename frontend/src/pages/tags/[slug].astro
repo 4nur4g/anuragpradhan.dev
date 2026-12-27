@@ -22,10 +22,6 @@ if (!tag) Astro.response.status = 404;
         {tag.description && <p class="standfirst">{tag.description}</p>}
       </header>
       <PostList posts={tag.posts} />
-      <footer class="article-foot">
-        <a href="/">← home</a>
-        <a href="/tags">all tags →</a>
-      </footer>
     </article>
   </Base>
 ) : (
