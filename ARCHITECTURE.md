@@ -75,7 +75,7 @@ browsers that draw diagrams and print the resume load the site's own pages, like
 
 | Layer | Choice | Why this and not something else |
 |---|---|---|
-| Frontend | **Astro** (SSR, `@astrojs/node`) | Server-renders every page and ships no framework runtime. Readers get small scripts only: the theme and site-UI scripts and the contents rail in `frontend/src/layouts/Base.astro`, the intro map on the homepage and About, the figure viewer on a post with a diagram or image (§4), and `<ClientRouter />` for reload-free navigation with hover prefetch (`astro.config.mjs`). React is a dependency only for the one page that draws Excalidraw drawings (§4); no reader page uses it. |
+| Frontend | **Astro** (SSR, `@astrojs/node`) | Server-renders every page and ships no framework runtime. Readers get small scripts only: the theme and site-UI scripts and the contents rail in `frontend/src/layouts/Base.astro`, the hero banner and the covers' drawings on the homepage, the command menu (⌘K), the figure viewer on a post with a diagram or image (§4), and `<ClientRouter />` for reload-free navigation with hover prefetch (`astro.config.mjs`). React is a dependency only for the one page that draws Excalidraw drawings (§4); no reader page uses it. |
 | API | **Go + Gin** | Small, fast, single static binary. Gin because it's the conventional choice and the routing needs are trivial. The MCP server runs in the same binary on a second port. |
 | Database | **Postgres** (Railway) | Post metadata, curation, the resume, the MCP server's sign-in state and the diagram queue. One server in a Railway project shared with future projects; this site has its own database and role on it. |
 | Object storage | **Cloudflare R2** | S3-compatible, no egress fees. Post bodies, images, diagram drawings, resume PDFs. A production bucket, and a staging bucket for the owner's local testing. |
@@ -759,7 +759,7 @@ Its public routes are read-only:
 |---|---|
 | `GET /api/posts` | Published posts, newest first: slug, title, description, tags, dates, reading time, share card. No body. |
 | `GET /api/posts/:slug` | The above plus `content_html`, its `headings: [{level, id, text}]` (h2 and h3, §4 Headings) and `words`, and `series: {slug, title, part, of, prev, next}` when it's in one. 404 if missing, draft, or future-dated. |
-| `GET /api/home` | Start here (posts on the site, in order) and the series that have any, with their counts. |
+| `GET /api/home` | Start here (posts on the site, in order; not shown on the public site today) and the series that have any, with their counts. |
 | `GET /api/series/:slug` | A series and its parts on the site, numbered from 1 without gaps. 404 if none is live. |
 | `GET /api/tags`, `GET /api/tags/:slug` | Tags on the list that are on a post on the site, with labels, descriptions and counts; one tag adds its posts. |
 | `GET /api/resume` | The newest published resume version, with roles marked `draft` left out. |
@@ -914,7 +914,8 @@ Three things arrange posts for readers, beside the newest-first list:
 - **Series** are ordered groups of posts (`series`, `series_posts`). A post is in at most one
   (a `UNIQUE` on the post); saving a series that takes a post from another is refused unless
   it's asked to move it.
-- **Start here** is the homepage's 1 to 6 posts for a new reader (4 or 5 read best).
+- **Start here** is 1 to 6 posts for a new reader (4 or 5 read best). It is still curated
+  and served by `/api/home`, but since the redesign (#15) no public page shows it.
 
 `backend/internal/curation` is the one place they change, for the admin API and MCP alike, as
 `internal/editing` is for saving posts: it holds the rules, checks revisions, and purges the edge
@@ -928,9 +929,10 @@ series and Start here.
 Readers only ever see posts on the site: drafts and scheduled posts keep their place in a series
 or Start here but are left out of every public answer, and a series is renumbered around them.
 
-Readers meet them on the homepage (Start here, then the series, then every post by year, then
-"Browse by tag"), on `/series`, `/series/<slug>`, `/tags` and `/tags/<slug>`, and on a post page
-(the series line above the title, the series box and related posts at the end, tags as links).
+Readers meet them on the homepage (the latest posts as covers, then the series as covers, then
+every post by month, then "Browse by tag"), on `/writings` (every post as a book, shelved by
+topic), on `/series`, `/series/<slug>`, `/tags` and `/tags/<slug>`, and on a post page (the
+series chip and its menu above the title, the series pager and related posts at the end).
 Every section hides itself when it has nothing, so with nothing curated the homepage is the
 intro and the list. Related posts are worked out by the site (`frontend/src/lib/reader.ts`): the
 three sharing the most tags, newest first among equals, leaving out the post's own series. The
@@ -975,7 +977,7 @@ pickers and puts focus back on the button pressed. The logic they share is in
   made); a new series from a panel. One series: its parts with up, down and remove; a picker
   of posts in no series (those in another are listed, greyed out, with where they are); title
   and description; delete after a confirmation. Every change saves the whole series.
-- **Start here:** the list as the homepage shows it, with up, down and remove, and a picker.
+- **Start here:** the list in order (the homepage no longer shows it), with up, down and remove, and a picker.
   These pages keep it to 5 posts; the API allows 6.
 - **The editor's settings drawer:** tags are chips from the list, with the post's unlisted ones
   shown dashed until unticked (a text box while the list is empty); a series select and part
