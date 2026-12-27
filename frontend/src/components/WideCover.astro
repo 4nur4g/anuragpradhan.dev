@@ -1,0 +1,31 @@
+---
+// A post's book cover, turned wide, above the title on its page: the same colour
+// and drawing it has on the shelf (Bookshelf.astro). Everything is sized from
+// the cover's own width, so a phone gets the same picture, smaller. It only
+// repeats what the page says next, so it's hidden from screen readers.
+import { ART_H, ART_W, INK, type Book } from "../lib/bookshelf";
+
+interface Props { book: Book; topic: string }
+const { book, topic } = Astro.props;
+---
+
+<div class="wide-cover noise" style={`--paper: ${book.paper}; --ink: ${INK}`} aria-hidden="true">
+  <div class="face">
+    <span class="topic">{topic}</span>
+    <svg viewBox={`0 0 ${ART_W} ${ART_H}`} preserveAspectRatio="xMinYMin meet">
+      {book.art.map((d) => <path d={d} />)}
+    </svg>
+    <span class="title">{book.post.title}</span>
+    <span class="author">Anurag Pradhan</span>
+  </div>
+</div>
+
+<style>
+  .wide-cover { --ratio: 16 / 9; position: relative; aspect-ratio: var(--ratio); margin-block: 20px 32px; container-type: inline-size; color: var(--ink); background: var(--paper); overflow: hidden; }
+  .face { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 4.6cqw 4.6cqw 3.4cqw; }
+  .topic { position: absolute; top: 4.8cqw; right: 4.2cqw; writing-mode: vertical-rl; transform: rotate(180deg); font-family: var(--font-mono); font-size: max(8.5px, 1.9cqw); font-weight: 500; line-height: 1; letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap; }
+  svg { flex: none; width: 27.6cqw; height: 23cqw; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; overflow: visible; opacity: 0.6; }
+  svg :global(path) { vector-effect: non-scaling-stroke; }
+  .title { margin-top: auto; font-family: var(--font-mono); font-size: 4.1cqw; font-weight: 500; line-height: 1.2; letter-spacing: -0.02em; text-transform: uppercase; text-wrap: balance; }
+  .author { margin-top: 2.6cqw; padding-top: 2.4cqw; border-top: 1px dotted currentColor; font-size: max(7.5px, 1.6cqw); font-weight: 600; line-height: 1.2; text-align: right; }
+</style>

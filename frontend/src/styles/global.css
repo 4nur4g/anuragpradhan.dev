@@ -7,19 +7,18 @@
 
 /* One background, the paper (--bg), on every page and behind everything:
    the text column has no edges of its own, so its width can change from
-   page to page. Blue-black ink on white paper, and one accent colour, a
-   royal-blue fountain-pen ink, is the site's own voice: links, labels and
-   the wordmark. */
+   page to page. One accent colour, the banner's blue, is the site's own voice:
+   links, labels and the wordmark. */
 :root {
-  --bg:           #ffffff; /* the paper: the page, and anything laid on it */
-  --fg:           #1d2433; /* blue-black ink: 15.5:1 */
-  --fg-heading:   #14213d;
-  --fg-muted:     #565a63; /* 6.9:1 */
-  --fg-faint:     #5f6169; /* 5.5:1 on --surface, its darkest ground: still AA */
-  --accent:       #1f3fb4; /* 8.6:1; 7.7:1 on --surface */
+  --bg:           #fffefb; /* the paper: the page, and anything laid on it */
+  --fg:           #111111;
+  --fg-heading:   #111111;
+  --fg-muted:     #54514b;
+  --fg-faint:     #605c55; /* 5.6:1 on --surface, its darkest ground */
+  --accent:       #3454b0; /* the banner's blue (lib/hero-banner.ts) */
   --link:         var(--accent);
-  --link-hover:   #16308c;
-  --hairline:     #d9dbe1;
+  --link-hover:   #27408b;
+  --hairline:     #d6d1c4;
   /* The border of a field you fill in: 3.7:1 on the paper (WCAG 1.4.11's
      3:1), where a hairline (1.4:1) is too faint to find the field by. */
   --control:      #80848f;
@@ -27,15 +26,17 @@
      discrete thing (a code block, a card, a button); nothing divides the
      page's rows or sections, which space keeps apart. */
   --rule:         color-mix(in srgb, var(--hairline) 85%, transparent);
-  --surface:      #f1f2f5;
-  --selection:    #cfdcff;
-  --scrollbar:       #d9dbe1;
-  --scrollbar-hover: #a6a9b3;
+  /* Rows inside a list: fainter than --rule, and only as wide as the text. */
+  --rule-row:     color-mix(in srgb, var(--hairline) 70%, transparent);
+  --surface:      #efece4;
+  --selection:    #cdd8fb;
+  --scrollbar:       #d6d1c4;
+  --scrollbar-hover: #a8a294;
 
-  /* --font-newsreader, --font-inter and --font-geist-mono come from Astro's
-     Fonts API (self-hosted). */
-  --font-display: var(--font-newsreader);
-  --font-sans:    var(--font-inter);
+  /* One family throughout, self-hosted by Astro's Fonts API: Geist Serif for
+     headlines, Geist for the text, Geist Mono for labels and code. */
+  --font-display: var(--font-geist-serif);
+  --font-sans:    var(--font-geist);
   /* Geist Mono, also from the Fonts API, with the system stack behind it. */
   --font-mono:    var(--font-geist-mono);
 
@@ -72,28 +73,31 @@
 }
 
 .dark {
-  --bg:           #121620;
-  --fg:           #cfd3dc;
-  --fg-heading:   #eef1f7;
-  --fg-muted:     #9297a3; /* 6.2:1 */
-  --fg-faint:     #898e9a; /* 5.0:1 on --surface */
-  --accent:       #8eaaff; /* 8.1:1; 7.3:1 on --surface */
-  --link-hover:   #b3c6ff;
-  --hairline:     #2b3242;
-  --control:      #636977; /* 3.3:1 on the paper */
-  --surface:      #1a1f2b;
-  --selection:    #22315f;
-  --scrollbar:       #2b3242;
-  --scrollbar-hover: #4a5263;
+  --bg:           #17181b;
+  --fg:           #cdcbcb;
+  --fg-heading:   #f2f1f1;
+  --fg-muted:     #aaa8b0;
+  --fg-faint:     #9d9ba3; /* 6:1 on --surface */
+  --accent:       #6c8ffa; /* the same blue, lighter: 5.9:1 on the paper */
+  --link-hover:   #a5bbff;
+  --hairline:     #30333a;
+  --control:      #666972; /* 3.2:1 on the paper */
+  --surface:      #1d1f23;
+  --selection:    #1b2a5e;
+  --scrollbar:       #30333a;
+  --scrollbar-hover: #4f525a;
 
   color-scheme: dark;
 }
+
+/* Corners are square everywhere: cards, menus, chips, buttons, photos, code.
+   No border-radius in this site, except the homepage photo and to undo a browser's own. */
 
 /* --------------------------------------------------------------- reset */
 
 *, *::before, *::after { box-sizing: border-box; }
 
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; font-synthesis-weight: none; } /* no fake bold for the one-weight serif */
 
 /* One background, edge to edge. There used to be a paper column on a
    deeper mat, but at 1.1:1 the two tones barely told apart and the
@@ -146,7 +150,6 @@ html { scroll-padding-top: 72px; }
   ::-webkit-scrollbar-thumb {
     background: var(--scrollbar);
     border: 3px solid transparent;
-    border-radius: 10px;
     background-clip: padding-box;
   }
   ::-webkit-scrollbar-thumb:hover { background-color: var(--scrollbar-hover); }
@@ -214,8 +217,8 @@ hr {
   font-weight: 400;
 }
 
-/* Headings are set in Newsreader, a text serif: tracked in only slightly,
-   since a serif's spacing is already drawn tight at display sizes. */
+/* Headlines are Geist Serif: one weight, so size does the work. Tracked in
+   a little, more at the largest sizes. */
 h1, h2, h3, h4 {
   font-family: var(--font-display);
   color: var(--fg-heading);
@@ -223,6 +226,7 @@ h1, h2, h3, h4 {
   letter-spacing: -0.01em;
   line-height: 1.25;
 }
+h1 { letter-spacing: -0.02em; }
 
 /* --------------------------------------------------------------- header */
 
@@ -320,12 +324,24 @@ h1, h2, h3, h4 {
 }
 .theme-toggle { transition: color var(--dur-1) var(--ease-out); }
 .theme-toggle:hover { color: var(--fg); }
-/* The half-filled circle turns over with the theme: a half turn clockwise
-   into dark, back again into light. Inside a theme crossfade it turns as
-   its own view-transition group (see navigation, below); without view
-   transitions, by this transform transition. */
-.theme-toggle svg { display: block; transition: transform 320ms var(--ease-out); }
-.dark .theme-toggle svg { transform: rotate(180deg); }
+/* A sun in light, a moon in dark. Inside a theme crossfade one turns away
+   as the other turns in (see navigation, below). */
+.theme-toggle svg { display: block; }
+.theme-toggle .moon, .dark .theme-toggle .sun { display: none; }
+.dark .theme-toggle .moon { display: block; }
+
+/* Three links, search and the toggle beside the wordmark: closer together
+   on a phone, where the wordmark is just "anurag". */
+@media (max-width: 480px) {
+  .site-header .wrap { gap: 8px; }
+  .site-nav { gap: 0; }
+  .site-nav a, .wordmark { font-size: 12px; }
+  .site-nav a { padding-inline: 3px; }
+  .theme-toggle { width: 32px; margin-right: -8px; }
+}
+@media (max-width: 440px) { .wordmark .rest { display: none; } }
+/* Still in the command menu and on About. */
+@media (max-width: 350px) { .site-nav a[href='/resume'] { display: none; } }
 
 /* --------------------------------------------------------------- hero */
 
@@ -333,54 +349,67 @@ h1, h2, h3, h4 {
    padding a `padding` shorthand would silently reset to 0. */
 .hero { padding-top: var(--page-top); }
 
-/* The intro that opens the homepage and /about, in the same spot on both.
-   Not a box: a band across the full column, edge to edge, with its text on
-   the page's own margin.
-   Its title sits the same --page-top under the header as every other
-   page's. Space, not a rule, ends it: the next section starts 64px below. */
-.intro-card {
-  position: relative;
-  margin-inline: calc(-1 * var(--gutter));
-  padding: 0 var(--gutter);
-}
-/* A small topographic map fading out of the top-right corner, under the
-   header, drawn by src/lib/intro-map.ts in the accent (canvas colours can't
-   take var(), so these are --accent's channels). The card's content sits
-   above it. Two masks, intersected: the radial one fades it out of the
-   corner, and a linear one fades its top edge into the paper over 48px,
-   so where the header ends the map has already gone (there is no rule
-   there to cut it off). */
-.intro-map {
-  position: absolute;
-  top: calc(-1 * var(--page-top));
-  right: 0;
-  width: 300px;
-  height: 190px;
-  pointer-events: none;
-  -webkit-mask-image:
-    radial-gradient(ellipse 100% 100% at 100% 0%, #000 25%, transparent 75%),
-    linear-gradient(to bottom, transparent, #000 48px);
-  -webkit-mask-composite: source-in;
-          mask-image:
-    radial-gradient(ellipse 100% 100% at 100% 0%, #000 25%, transparent 75%),
-    linear-gradient(to bottom, transparent, #000 48px);
-          mask-composite: intersect;
-  --contour:       rgb(31 63 180 / 0.26);
-  --contour-index: rgb(31 63 180 / 0.5);
-}
-.dark .intro-map {
-  --contour:       rgb(142 170 255 / 0.2);
-  --contour-index: rgb(142 170 255 / 0.4);
-}
-.intro-card > :not(.intro-map) { position: relative; }
-.intro-card h1 { font-size: 44px; font-weight: 500; line-height: 1.05; letter-spacing: -0.02em; margin: 0 0 16px; }
-.intro-card p { margin: 0 0 18px; color: var(--fg); max-width: 62ch; }
-.intro-card p.subdued { color: var(--fg-muted); }
-.intro-card p:last-of-type { margin-bottom: 0; }
-/* A row of links along the intro's bottom edge. */
-.intro-card .intro-card-foot {
-  margin-top: 20px;
-  padding-bottom: 24px;
+/* --------------------------------------------------------------- profile */
+
+/* The homepage's intro: a contour map as wide as the text under it, drawn by
+   src/lib/hero-banner.ts and fading into the page, then who, where, what,
+   and the ways to get in touch. */
+.hero-banner { max-width: calc(var(--measure) - 2 * var(--gutter)); height: 210px; margin-inline: auto; overflow: hidden; }
+.hero-canvas { display: block; width: 100%; height: 100%; }
+.dark .hero-canvas { filter: brightness(1.55); }
+.profile { padding-bottom: 0; }
+.profile p { margin: 0; }
+.profile-head { display: grid; grid-template-columns: 100px minmax(0, 1fr) auto; column-gap: 24px; }
+/* Hovered, the photo turns to face the pointer: --x and --y are where it is,
+   -1 to 1 from the middle. The flowers slide away from it and the person
+   towards it, a little larger, so one stands in front of the other. The still
+   outer box takes the pointer, so the turning edge can't slip out from
+   under it. */
+.profile-tilt { --x: 0; --y: 0; align-self: start; perspective: 420px; }
+.profile-photo, .profile-photo img { transition: transform 500ms var(--ease-out); }
+.profile-photo img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+.profile-photo .front { transform-origin: 50% 100%; }
+.profile-tilt.on :is(.profile-photo, img) { transition-duration: 140ms; }
+.profile-tilt.on .profile-photo { transform: rotateX(calc(var(--y) * -15deg)) rotateY(calc(var(--x) * 15deg)) scale(1.06); }
+.profile-tilt.on .back { transform: translate(calc(var(--x) * -4px), calc(var(--y) * -4px)) scale(1.1); }
+.profile-tilt.on .front { transform: translate(calc(var(--x) * 4px), calc(var(--y) * 2px + 2px)) scale(1.14); }
+.profile-photo { position: relative; overflow: hidden; box-sizing: border-box; width: 100px; height: 100px; border-radius: 12px; /* the site's one rounded corner */ }
+.profile-who, .profile-now { display: flex; flex-direction: column; }
+/* Three lines, centred on the photo. */
+.profile-who { justify-content: center; }
+.profile-who h1 { margin: 0; font-size: 42px; line-height: 1; letter-spacing: -0.02em; }
+.profile-who p { margin-top: 8px; font-size: 16px; line-height: 20px; color: var(--fg-heading); }
+.profile-who .profile-place { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 14px; line-height: 18px; color: var(--fg-muted); }
+.profile-place svg { margin-left: -2px; } /* its drawing, not its box, on the text's edge */
+.profile-role a { white-space: nowrap; color: inherit; font-weight: 500; text-decoration: none; }
+.profile-role a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.profile-role img { display: inline-block; width: 15px; height: 15px; margin: 0 5px 0 2px; vertical-align: -2px; }
+.dark .profile-role .on-light, html:not(.dark) .profile-role .on-dark { display: none; }
+.profile-now { align-items: flex-end; justify-content: space-between; padding-top: 12px; font-size: 15px; }
+.profile-status { display: flex; align-items: center; color: var(--fg-heading); }
+.profile-status::before { content: ""; width: 8px; height: 8px; margin-right: 9px; background: #2f9e64; animation: status-blink 1.6s ease-in-out infinite; }
+.dark .profile-status::before { background: #4cc988; }
+@keyframes status-blink { 0%, 45%, 100% { opacity: 1; } 70%, 80% { opacity: 0.15; } }
+/* The same size as the role above it. */
+.profile .profile-bio { margin-top: 32px; font-size: 16px; line-height: 1.65; color: var(--fg); }
+.profile-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; margin-top: 28px; }
+.profile-actions .links { margin: 0 0 0 -9px; }
+.profile-actions svg { width: 18px; height: 18px; }
+.profile-hello { padding: 9px 16px; border: 1px solid var(--fg-heading); font-size: 15px; font-weight: 500; line-height: 20px; color: var(--fg-heading); text-decoration: none; transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out); }
+.profile-hello:hover { background: var(--fg-heading); color: var(--bg); text-decoration: none; }
+.profile-resume { display: flex; align-items: center; gap: 7px; margin-left: -9px; padding-left: 24px; border-left: 1px solid var(--rule); font-size: 14px; line-height: 20px; color: var(--fg-muted); text-decoration: none; }
+.profile-resume:hover { color: var(--fg-heading); text-decoration: none; }
+@media (max-width: 640px) {
+  .hero-banner { max-width: none; height: 150px; } /* edge to edge */
+  .profile-head { grid-template-columns: 76px minmax(0, 1fr); column-gap: 16px; }
+  .profile-photo { width: 76px; height: 76px; }
+  .profile-who h1 { font-size: 31px; }
+  .profile-who p { margin-top: 5px; font-size: 14px; line-height: 18px; }
+  .profile-who .profile-place { margin-top: 3px; font-size: 13px; line-height: 16px; }
+  .profile-now { grid-column: 1 / -1; flex-direction: row; align-items: center; padding-top: 18px; font-size: 14px; }
+  .profile .profile-bio { margin-top: 22px; font-size: 14px; line-height: 1.6; }
+  .profile-bio br { display: none; }
+  .profile-resume { display: none; } /* it's in the header too, and would wrap */
 }
 
 /* --------------------------------------------------------------- link row */
@@ -409,6 +438,69 @@ h1, h2, h3, h4 {
 .contact-icons a { display: block; padding: 12px; margin: -12px -3px; transition: color var(--dur-1) var(--ease-out); }
 .contact-icon { display: block; }
 
+/* --------------------------------------------------------------- profile card */
+
+/* Hover (or keyboard focus) on a social icon shows who's behind it: avatar,
+   name, handle, bio and the network's public counts (data: lib/profiles.ts).
+   Pure CSS. It opens after a beat so sweeping past the row stays quiet, and
+   the 12px band above it (::before) bridges the gap so the pointer can move
+   onto the card without it closing. Mouse and keyboard only: there's no hover
+   on touch, where the icon is just a link. */
+/* flex-start: a stretched item would hang the card from the row's padding. */
+.contact-icons li.has-profile { position: relative; align-self: flex-start; }
+.profile-card {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 14px);
+  left: -12px;
+  width: 340px;
+  max-width: calc(100vw - 2 * var(--gutter));
+  padding: 22px 22px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  box-shadow: 0 16px 40px -20px rgb(0 0 0 / 0.22);
+  font-family: var(--font-sans);
+  text-align: left;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition: opacity var(--dur-exit) var(--ease-in), transform var(--dur-exit) var(--ease-in), visibility 0s linear var(--dur-exit);
+}
+.profile-card::before { content: ""; position: absolute; inset: -16px 0 auto; height: 16px; }
+.dark .profile-card { box-shadow: 0 16px 40px -16px rgb(0 0 0 / 0.7); }
+@media (hover: hover) and (pointer: fine) {
+  .contact-icons li.has-profile:hover .profile-card,
+  .contact-icons li.has-profile:has(a:focus-visible) .profile-card {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: opacity var(--dur-2) var(--ease-out) 250ms, transform var(--dur-2) var(--ease-out) 250ms, visibility 0s linear 250ms;
+  }
+}
+/* Not laid out where it can't open or fit: hidden, it would still widen a
+   phone's page. */
+@media (hover: none), (max-width: 640px) { .profile-card { display: none; } }
+.profile-card-head { display: flex; align-items: center; gap: 16px; }
+.profile-card-avatar {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.profile-card-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.profile-card-name { font-size: 17px; font-weight: 600; line-height: 1.3; color: var(--fg-heading); letter-spacing: -0.01em; }
+.profile-card-handle { font-size: 14px; line-height: 1.4; color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-card-network { flex: none; align-self: flex-start; color: var(--fg-faint); }
+.profile-card-bio { font-size: 15px; line-height: 1.55; color: var(--fg); }
+.profile-card-stats { display: flex; gap: 24px; font-size: 14px; color: var(--fg-muted); }
+.profile-card-stats strong { font-weight: 600; color: var(--fg-heading); margin-right: 2px; }
+.profile-card-meta { font-size: 13px; line-height: 1.5; color: var(--fg-muted); }
+
 /* inline-block stops the underline running under the arrow. Only standalone
    links get one; a row of them would read as bullets. */
 .entry-link .screen-only::before { content: '→'; display: inline-block; margin-right: 6px; color: var(--fg-faint); }
@@ -417,17 +509,22 @@ h1, h2, h3, h4 {
 
 /* Same gap as between resume sections on /resume. */
 .section { padding-top: 40px; }
-/* Zones: 72px of space between one section and the next (32px of margin
-   and the section's 40px of padding), half as much again as the 48px that
-   separates the parts inside a zone and about twice the space between
-   rows. Proximity does the grouping; no rule is drawn, and an empty band
-   needs less room than one with a line in it. */
-.section ~ .section { margin-top: 32px; }
-/* A section with no visible heading (All writing on a homepage with no
-   curated sections) follows the intro directly: 26px here and its first
-   month's 14px make the 64px under the intro that a headed section's
-   label gets (the intro foot's 24px and the section's 40px). */
-.section-flush { padding-top: 26px; }
+/* Zones: a rule across the column between one section and the next. The first section's boundary is the
+   intro card's rule. On the homepage a section is the column's width
+   already (.wrap); on /about it sits in the article's text width. */
+.section ~ .section {
+  margin-top: 56px;
+  border-top: 1px solid var(--rule);
+}
+/* The homepage has no rules at all: open space and the red labels say where
+   a section starts. */
+.home { --section-gap: 88px; }
+.home .section { margin-top: 0; padding-top: var(--section-gap); border-top: 0; }
+.home .start-here .post-list li::before { display: none; }
+@media (max-width: 640px) { .home { --section-gap: 60px; } }
+/* A section with no visible heading starts on the rule above it. */
+.section-flush { padding-top: 0; }
+.home .section-flush { padding-top: 40px; }
 
 .section-head {
   display: flex;
@@ -486,7 +583,7 @@ h1, h2, h3, h4 {
 .post-item .title {
   font-family: var(--font-display);
   font-size: 19px;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.35;
   color: var(--fg-heading);
   transition: color var(--dur-1) var(--ease-out);
@@ -524,12 +621,12 @@ h1, h2, h3, h4 {
 .home .start-here .post-item .aside {
   font-family: var(--font-display);
   font-size: 24px;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1;
   letter-spacing: 0;
   color: var(--accent);
 }
-.home .start-here .post-item .title { font-size: 20px; line-height: 1.3; }
+.home .start-here .post-item .title { display: block; font-size: 21px; line-height: 1.3; letter-spacing: -0.01em; text-wrap: balance; }
 /* Hovered, the title takes the accent (as every row's does) and a small
    arrow slides in beside it: these are the posts to start with. The
    arrow is decoration, read as nothing. */
@@ -553,63 +650,9 @@ h1, h2, h3, h4 {
   font-size: 14.5px;
 }
 
-/* Series: cards in two columns, since a series is a collection to browse
-   rather than one more post. Its length is a count, in words, so a long
-   series takes no more room than a short one. */
-.series-cards {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-  margin: 6px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.series-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  height: 100%;
-  padding: 18px 18px 16px;
-  border: 1px solid var(--rule);
-  color: var(--fg);
-  text-decoration: none;
-  transition: border-color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out);
-}
-/* Hovered, the card is one link: its border and its title take the
-   accent, as a link's text does, in the same 120ms (instant under reduced
-   motion). Colour only: no lift, no shadow, nothing drawn on it. */
-.series-card:hover { border-color: var(--accent); color: var(--fg); text-decoration: none; }
-.series-card-title {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 500;
-  line-height: 1.3;
-  transition: color var(--dur-1) var(--ease-out);
-}
-.series-card:hover .series-card-title { color: var(--accent); }
-.series-card-text {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-  overflow: hidden;
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--fg-muted);
-}
-.series-card-count {
-  margin-top: auto;
-  padding-top: 4px;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  color: var(--accent);
-}
-
-/* All writing: a quiet archive. Each month is a row, its label in the left
-   column, then the day and the title, in Inter rather than the serif: these
-   are an index to scan, not headlines. No rules: 28px between months. */
+/* All writing: a quiet archive. Each month is a row ruled above, its label
+   in the left column, then the day and the title, in the sans rather than the
+   serif: these are an index to scan, not headlines. No rules between posts. */
 /* 88px: room for "Dec 2025" on one line. */
 .archive .month {
   display: grid;
@@ -619,6 +662,7 @@ h1, h2, h3, h4 {
 }
 /* The months come in two columns (.archive-col), which only sit side by
    side on the wide homepage; below that the second follows the first. */
+.archive .archive-col:first-child > .month:first-child { border-top: 0; padding-top: 0; }
 .archive .month > .label { margin: 0; line-height: inherit; white-space: nowrap; }
 .archive .post-list.compact .post-item {
   grid-template-columns: 32px 1fr;
@@ -635,25 +679,25 @@ h1, h2, h3, h4 {
 }
 .archive .post-list.compact .post-item:hover .title { color: var(--accent); }
 
-/* "Browse by tag:" closes the homepage, after the archive. */
+/* "Browse by tag:" closes the homepage, after the archive. Its tags start
+   where the archive's titles do. */
 .browse-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  align-items: start;
+  gap: 10px 16px;
   margin: 40px 0 0;
   font-family: var(--font-mono);
   font-size: 13px;
   color: var(--fg-faint);
 }
+.browse-tags > span:first-child { line-height: 27px; } /* a tag's height */
+.browse-tags > span:last-child { display: flex; flex-wrap: wrap; gap: 8px; }
 .browse-tags a { color: var(--fg-muted); text-decoration-color: var(--hairline); }
 .browse-tags a:hover { color: var(--fg); text-decoration-color: currentColor; }
 
-/* The wide homepage's parts that only show there: the Latest panel beside
-   the intro, Start here's lead's date line and the card that ends a short
-   last row of series. */
-.latest,
-.lead-meta,
-.series-more { display: none; }
+/* Only on the wide homepage: Start here's lead's date line. */
+.lead-meta { display: none; }
 
 /* The wide homepage. A post stays at the reading measure, ~66 characters a
    line; the homepage is for browsing, and on a wide screen one 640px
@@ -662,8 +706,7 @@ h1, h2, h3, h4 {
    rules and the header's and footer's content follow
    (body.wide, set by Base's `wide`).
    Only blocks of about the same height share a row; the rest span it:
-   1. the intro in a post's 640px column, and beside it, two gutters
-      away, Latest: the newest post and the topics;
+   1. under the intro, the newest posts as covers (LatestCovers.astro);
    2. Start here, its picks in two columns, down the first and then the
       second;
    3. the series, three across;
@@ -671,80 +714,6 @@ h1, h2, h3, h4 {
    Below 1180px it's the one column, unchanged. */
 @media screen and (min-width: 1180px) {
   body.wide { --measure: var(--measure-home); }
-
-  /* 1. The intro's text keeps the 592px a post's column has; Latest takes
-     the rest of the column, 48px (two gutters) to its right, with no
-     divider: the gap groups them. Latest's top padding matches the
-     title's margin, so the two start level. */
-  .wide .hero.with-latest { padding-top: 0; }
-  .wide .with-latest .intro-card {
-    display: grid;
-    grid-template-columns: calc(var(--measure-read) - 2 * var(--gutter)) minmax(0, 1fr);
-    grid-template-rows: auto auto 1fr;
-    column-gap: var(--gutter);
-  }
-  .wide .with-latest .intro-card > :not(.latest, .intro-map) { grid-column: 1; }
-  .wide .with-latest .intro-card h1 { margin-top: var(--page-top); }
-  /* The map stays in the intro's corner, where it is on every narrower
-     homepage and on /about, not out from under Latest's text. */
-  .wide .with-latest .intro-map {
-    top: 0;
-    right: calc(100% - var(--measure-read));
-    /* Here its right side ends in the middle of the page, where a divider
-       once cut it off: that edge fades into the paper too. */
-    -webkit-mask-image:
-      radial-gradient(ellipse 100% 100% at 100% 0%, #000 25%, transparent 75%),
-      linear-gradient(to bottom, transparent, #000 48px),
-      linear-gradient(to left, transparent, #000 48px);
-    -webkit-mask-composite: source-in;
-            mask-image:
-      radial-gradient(ellipse 100% 100% at 100% 0%, #000 25%, transparent 75%),
-      linear-gradient(to bottom, transparent, #000 48px),
-      linear-gradient(to left, transparent, #000 48px);
-            mask-composite: intersect;
-  }
-  .wide .latest {
-    display: block;
-    grid-column: 2;
-    grid-row: 1 / -1;
-    padding: var(--page-top) 0 24px var(--gutter);
-  }
-  .wide .latest .label { margin: 0 0 10px; line-height: inherit; }
-  .wide .latest-post {
-    display: block;
-    font-family: var(--font-display);
-    font-size: 24px;
-    font-weight: 500;
-    line-height: 1.25;
-    letter-spacing: -0.01em;
-    color: var(--fg-heading);
-    text-decoration: none;
-    text-wrap: balance;
-  }
-  .wide .latest-post:hover { color: var(--accent); }
-  .wide .intro-card .latest p { max-width: none; margin: 0; color: var(--fg-faint); }
-  .wide .intro-card .latest .latest-meta {
-    display: flex;
-    gap: 8px;
-    margin-top: 8px;
-    font-family: var(--font-mono);
-    font-size: 13px;
-    font-variant-numeric: tabular-nums;
-  }
-  .wide .latest-topics { margin-top: 28px; }
-  .wide .intro-card .latest-topics p {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 14px;
-    font-family: var(--font-mono);
-    font-size: 13px;
-  }
-  .wide .latest-topics a { color: var(--fg-muted); text-decoration-color: var(--hairline); }
-  .wide .latest-topics a:hover { color: var(--fg); text-decoration-color: currentColor; }
-  .wide .latest-topics .latest-more { text-decoration: none; }
-  .wide .latest-topics .latest-more:hover { color: var(--link); text-decoration: underline; }
-  /* The topics are in the panel, so the closing tag row would repeat them. */
-  .wide .tags-in-latest { display: none; }
 
   /* 2. Start here across the column, laid out as startHereLayout picks
      (lib/reader.ts) so its columns end together.
@@ -811,48 +780,72 @@ h1, h2, h3, h4 {
     color: var(--fg-faint);
   }
 
-  /* 3. Series three across. A short last row ends in an "all series"
-     link in the empty slot, which then stands in for the head's link. */
-  .wide .series-cards { grid-template-columns: repeat(3, 1fr); }
-  .wide .series-more { display: flex; align-items: flex-end; grid-column: span var(--span, 1); }
-  .wide .series.with-more .section-head a { display: none; }
+  /* 3. Series: SeriesCovers.astro. */
 
-  /* 4. Two columns of months, 48px apart. */
+  /* 4. Two columns of months, on the covers' grid: the second starts where
+     Latest's small covers do. Each column's first month is unruled, as the first
+     one always is. */
   .wide .archive-cols {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    column-gap: calc(2 * var(--gutter));
+    column-gap: var(--gutter);
     align-items: start;
   }
+  .wide .archive-col > .month:first-child { border-top: 0; padding-top: 0; }
 }
 
-/* The link that ends a short last row of series, in the slot a card would
-   take: no box (an empty one read as a series with nothing in it), only
-   where it goes, styled as the section head's link it stands in for. It
-   sits where a card's text would, on its "N parts" line: in from the
-   slot's side and up from its foot by a card's 1px border and its 18px
-   and 16px padding. Margin, not padding, so only the words are the link,
-   not the empty slot round them. */
-.series-more-link {
-  margin: 0 19px 17px;
-  font-family: var(--font-mono);
+/* --------------------------------------------------------------- tag chips */
+
+/* The homepage's topic tags (Latest's Topics and the "Browse by tag" row)
+   as small boxes, each led by its topic's icon (TagIcon.astro). */
+.browse-tags a.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 8px;
+  border: 1px solid color-mix(in srgb, var(--control) 60%, transparent);
+  font-family: var(--font-sans);
   font-size: 13px;
+  line-height: 1.3;
   color: var(--fg-muted);
   text-decoration: none;
+  transition: border-color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
 }
-.series-more-link:hover { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+.tag-icon { flex: none; color: var(--fg-faint); transition: color var(--dur-1) var(--ease-out); }
+.browse-tags a.tag-chip:hover { border-color: var(--control); background: var(--surface); color: var(--fg-heading); text-decoration: none; }
+.tag-chip:hover .tag-icon { color: var(--accent); }
+
+/* --------------------------------------------------------------- noise */
+
+/* Fine, even noise over the book covers (shelf and post page): one tile of
+   pixel-sized greys, blended so they fleck the colour both lighter and
+   darker and leave its overall tone alone. */
+.noise { isolation: isolate; }
+.noise::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.7' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1.5 1.5 0 0 -1 1.5 1.5 0 0 -1 1.5 1.5 0 0 -1 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='256' height='256' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 128px;
+  mix-blend-mode: hard-light; /* as strong on a pale cover as on a deep one */
+  opacity: 0.22;
+}
 
 /* --------------------------------------------------------------- article */
 
 .article { padding-top: var(--page-top); }
 
-.article-head { margin-bottom: 40px; }
+/* The post's title block, in three clear steps: a quiet meta line, the
+   title (the one strong thing), the standfirst under it in grey. */
+.article-head { margin-bottom: 44px; }
 
 .article-head h1 {
-  font-size: 38px;
-  font-weight: 500;
-  line-height: 1.1;
-  margin: 12px 0 0;
+  font-size: 45px;
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  margin: 16px 0 0;
 }
 
 .article-meta {
@@ -862,34 +855,135 @@ h1, h2, h3, h4 {
   gap: 10px;
   font-family: var(--font-mono);
   font-size: 13px;
-  color: var(--accent);
+  color: var(--fg-faint);
 }
-.article-meta .dot { color: var(--fg-faint); }
 .article-meta a { color: inherit; text-decoration-color: var(--hairline); }
 .article-meta a:hover { color: var(--fg); text-decoration-color: currentColor; }
-.article-meta + h1 { margin-top: 12px; }
+.article-meta + h1 { margin-top: 26px; }
+.article-head .word { white-space: nowrap; }
 
-/* "Part 2 of 4 · <series>", between the date and the title. */
-.series-line { margin: 8px 0 0; font-family: var(--font-mono); font-size: 13px; }
-.series-line a { color: var(--fg-muted); text-decoration-color: var(--hairline); }
-.series-line a:hover { color: var(--link); text-decoration-color: currentColor; }
-.series-line + h1 { margin-top: 10px; }
+/* From 1180px a post sits on the same 1072px as the other pages: its
+   contents alone on the left, and the post itself, title block and all, in
+   one column on the right. (.article alone is also Writings, Series and
+   Tags, which keep the full width.) */
+@media screen and (min-width: 1180px) {
+  .post { display: grid; grid-template-columns: minmax(0, 1fr) 640px; column-gap: 56px; align-items: start; }
+  .post > * { grid-column: 2; min-width: 0; }
+}
+
+/* A series post's chip, at the right end of the meta line: the series'
+   name and "2/4", where this post sits in it. A button: it opens a menu of
+   every part (below) to jump straight to one. */
+.series-menu { position: relative; margin-left: auto; }
+.series-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px 3px 11px;
+  border: 1px solid var(--rule);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  line-height: 1.3;
+  color: var(--fg-muted);
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out);
+}
+.series-chip::-webkit-details-marker { display: none; }
+.series-chip:hover,
+.series-menu[open] > .series-chip { border-color: var(--control); color: var(--fg-heading); }
+.series-menu[open] > .series-chip { background: var(--surface); }
+.series-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.series-chip-part {
+  padding: 1px 7px;
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+.series-menu[open] .series-chip-part { background: var(--bg); }
+.series-chip-caret { flex: none; transition: transform var(--dur-2) var(--ease-out); }
+.series-menu[open] .series-chip-caret { transform: rotate(180deg); }
+
+/* The menu: under the chip, right-aligned to it. The series' name, then
+   every part by number; the one being read is marked "Reading". */
+.series-menu-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  width: min(340px, calc(100vw - 2 * var(--gutter)));
+  padding: 6px;
+  border: 1px solid var(--rule);
+  background: var(--bg);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 14px 36px -14px rgb(0 0 0 / 0.25);
+  font-family: var(--font-sans);
+  animation: series-menu-in var(--dur-2) var(--ease-out);
+}
+.dark .series-menu-panel {
+  background: color-mix(in srgb, var(--bg) 96%, var(--fg));
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 18px 44px -14px rgb(0 0 0 / 0.75);
+}
+@keyframes series-menu-in { from { opacity: 0; transform: translateY(-4px); } }
+.series-menu-title {
+  margin: 0;
+  padding: 8px 10px 6px;
+  font-size: 12px;
+  color: var(--fg-faint);
+}
+.series-menu-list { margin: 0; padding: 0; list-style: none; }
+.article-meta .series-menu-item {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  color: var(--fg);
+  font-size: 14px;
+  line-height: 1.35;
+  text-decoration: none;
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+.article-meta .series-menu-item:hover { background: var(--surface); color: var(--fg-heading); text-decoration: none; }
+.series-menu-num {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--rule);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+.article-meta .series-menu-item.is-here .series-menu-num { background: var(--fg-heading); border-color: var(--fg-heading); color: var(--bg); }
+.article-meta .series-menu-item.is-here .series-menu-name { color: var(--fg-heading); font-weight: 500; }
+.series-menu-here { font-family: var(--font-mono); font-size: 11px; color: var(--accent); }
+.article-meta .series-menu-all {
+  display: block;
+  margin-top: 4px;
+  padding: 9px 10px 7px;
+  border-top: 1px solid var(--rule-row);
+  font-size: 12.5px;
+  color: var(--fg-muted);
+  text-decoration: none;
+}
+.article-meta .series-menu-all:hover { color: var(--fg-heading); text-decoration: none; }
 
 /* The description under a title: what the page is about, in a sentence. */
 .standfirst {
-  margin: 16px 0 0;
-  font-family: var(--font-newsreader-italic);
-  font-style: italic;
-  font-size: 20px;
-  line-height: 1.45;
+  margin: 14px 0 0;
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 18px;
+  line-height: 1.55;
   color: var(--fg-muted);
   max-width: 62ch;
+  text-wrap: pretty;
 }
 
 /* A long post's sections, folded away until asked for. */
-/* Part of the title block, so unruled: nothing comes between a page's
-   title block and its body. */
-.contents { margin-top: 24px; }
 .contents summary {
   display: block;
   padding: 10px 0;
@@ -906,73 +1000,25 @@ h1, h2, h3, h4 {
 .contents a { color: var(--fg-muted); text-decoration-color: var(--hairline); }
 .contents a:hover { color: var(--link); text-decoration-color: currentColor; }
 
-/* From 1180px the same list is a rail in the margin, right of the text
-   column: the 640px column plus a 40px gap and the 200px rail on each
-   side is 1120px,
-   which leaves the rail ~30px clear of the window's edge (less a
-   scrollbar). Its top clears the 56px sticky header by the page's top
-   margin. The site script opens it and marks the section being read with
-   aria-current. */
+/* From 1180px the same list stands beside the text and stays in sight while
+   you read, the section being read in the accent. The site script opens the
+   <details> and marks that section with aria-current (lib/contents-rail.ts). */
+.contents-indicator { display: none; }
 @media screen and (min-width: 1180px) {
-  .contents {
-    position: fixed;
-    top: calc(56px + var(--page-top));
-    left: calc(50% + var(--measure) / 2 + 40px);
-    /* On a whole pixel, as the body's column is: 50% of an odd viewport
-       is x.5, which put the track and its marker between pixels. */
-    left: calc(round(down, 50%, 1px) + var(--measure) / 2 + 40px);
-    width: 200px;
-    max-height: calc(100vh - 56px - 2 * var(--page-top));
-    overflow-y: auto;
-    margin: 0;
-    border: 0;
-  }
-  .contents summary { padding: 0 0 10px; }
-  .contents summary::after { color: var(--fg-faint); }
-  /* No track: the list is its links, and the 3px accent marker on the
-     rail's left edge stands alone beside the section being read. */
-  .contents ol {
-    padding: 0;
-    font-size: 13px;
-    line-height: 1.45;
-  }
+  .post > .contents { grid-column: 1; grid-row: 1 / span 4; position: sticky; top: calc(56px + 40px); margin: 0; }
+  .contents::details-content { content-visibility: visible; block-size: auto; }
+  .contents summary { padding: 0; pointer-events: none; }
+  .contents summary::after, .contents[open] summary::after { content: none; }
+  .contents ol { margin: 16px 0 0; padding: 0; max-height: calc(100vh - 56px - 40px - 88px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; font-size: 15px; line-height: 1.45; }
   .contents li + li { margin-top: 0; }
-  .contents .contents-h3 { padding-left: 0; }
-  .contents a {
-    display: block;
-    padding: 4px 0 4px 11px;
-    border-left: 3px solid transparent;
-    color: var(--fg-faint);
-    text-decoration: none;
-    transition: color var(--dur-exit) var(--ease-out);
-  }
-  .contents .contents-h3 a { padding-left: 23px; }
-  .contents a:hover { color: var(--fg); }
-  .contents a[aria-current] { color: var(--accent); border-left-color: var(--accent); }
-  /* With the script, one bar on the track marks the item and slides
-     between them (lib/contents-rail.ts): a 1px-tall bar moved and
-     stretched by transform alone, drawn to the item with a slight
-     overshoot that settles. It's drawn where the links' own 3px borders
-     are, on the same three pixels. */
-  .contents.has-indicator a[aria-current] { border-left-color: transparent; }
-  .contents-indicator {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 3px;
-    height: 1px;
-    background: var(--accent);
-    transform-origin: 0 0;
-    opacity: 0;
-    pointer-events: none;
-    transition: transform var(--dur-move) var(--ease-magnet), opacity var(--dur-exit) var(--ease-out);
-  }
-  .contents-indicator.is-far { transition-timing-function: var(--ease-magnet-far), var(--ease-out); }
-  .contents-indicator.is-placing { transition: none; }
-  .contents:not([open]) .contents-indicator { display: none; }
+  .contents .contents-h3 { padding-left: 16px; font-size: 14px; }
+  .contents a { display: block; max-width: 300px; padding: 5px 0; color: var(--fg-muted); text-decoration: none; transition: color var(--dur-1) var(--ease-out); }
+  .contents a:hover { color: var(--fg-heading); }
+  .contents a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .contents a[aria-current] { color: var(--accent); }
 }
 @media not screen and (min-width: 1180px) {
-  .contents-indicator { display: none; }
+  .contents { margin: -20px 0 28px; }
   /* A post with the rail but too short for the box: below 1180px the list
      isn't there at all, so nothing above the article moves. */
   .contents.rail-only { display: none; }
@@ -1011,27 +1057,27 @@ h1, h2, h3, h4 {
    tags shouldn't look like buttons. */
 .tags { color: var(--fg-faint); }
 
-/* 16px on every screen: Inter's x-height is large (0.55 of its size), so
-   16px reads like 17-18px of most text faces. About 78 characters a line in
-   the 592px column, about 43 on a 390px phone. */
-.prose { font-size: 16px; line-height: 1.65; }
-/* Links in running text: a slightly heavier underline, like a pen's line.
-   The 3px offset, and the hover drawing it in to 2px, are every link's
-   (above); only the thickness is set here, so the hover still wins. */
-.prose a { text-decoration-thickness: 1.5px; }
+/* 17px with a 1.7 leading: about 72 characters a line in the 592px column
+   (78 at 16px was long), about 40 on a 390px phone. Paragraphs 1.3em
+   apart. Bold takes the heading ink, so it shows against the body grey. */
+.prose { font-size: 17px; line-height: 1.7; }
 
-.prose > * + * { margin-top: 22px; }
+.prose > * + * { margin-top: 1.3em; }
+.prose strong { font-weight: 600; color: var(--fg-heading); }
 
-/* Headings are sized by x-height, not px: Newsreader's is 0.44 of its
-   size, Inter's 0.55, so an 18px serif h3 would look smaller than 16px
-   body. h3 at 21px (x 9.3) sits clearly above the body (x 8.7), h2 at 24px
-   (x 10.6) above that. */
+/* Headings are sized by x-height, not px: Geist Serif's is about 0.48 of its
+   size, Geist's 0.53. h3 at 22px (x 10.6) sits clearly above the 17px body
+   (x 9), h2 at 28px (x 13.4) above that. Space above a heading is twice
+   the space below, so it belongs to the text it opens. */
 .prose h2 {
-  font-size: 24px;
-  font-weight: 600;
-  margin-top: 48px;
-  margin-bottom: -4px;
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  margin-top: 2.15em;
+  margin-bottom: 0;
 }
+.prose h2 + * { margin-top: 0.75em; }
 
 /* A section mark before each h2, like a numbered clause. Read aloud as
    nothing (the alt text after "/"; browsers without it show the mark). */
@@ -1044,11 +1090,14 @@ h1, h2, h3, h4 {
 }
 
 .prose h3 {
-  font-size: 21px;
-  font-weight: 600;
-  margin-top: 36px;
-  margin-bottom: -6px;
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  margin-top: 1.75em;
+  margin-bottom: 0;
 }
+.prose h3 + * { margin-top: 0.6em; }
 
 /* Room above a heading reached by its #link, so it doesn't sit on the edge. */
 /* Clear of the 56px sticky header when a contents link jumps here. */
@@ -1080,7 +1129,7 @@ h1, h2, h3, h4 {
 .prose li { padding-left: 6px; }
 .prose li + li,
 .prose li > ul,
-.prose li > ol { margin-top: 8px; }
+.prose li > ol { margin-top: 10px; }
 
 .prose ul { list-style-type: square; }
 .prose ul > li::marker { color: var(--fg-faint); font-size: 0.85em; }
@@ -1145,6 +1194,8 @@ h1, h2, h3, h4 {
   margin: 0;
   border: 0;
   background: transparent;
+  /* A long line fades at the edge, so it reads as scrollable, not cut. */
+  mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent);
 }
 .prose .code-head {
   display: flex;
@@ -1452,68 +1503,83 @@ html.viewer-lock { overflow: hidden; }
   color: var(--fg-muted);
 }
 
-/* The end of a post is one zone: the series it's part of, related posts,
-   older and newer, and the foot, 88px below the body: clearly more than
-   the 48px above an h2, so it doesn't read as one more section of the
-   post. Inside, 48px separates them. */
-.article-end { margin-top: 88px; }
+/* The end of a post: the series pager, then related posts. One even
+   rhythm, 48px from the post to the pager and from the pager to Related,
+   and one left edge, the text column's, for all three. */
+.article-end {
+  margin: 48px calc(-1 * var(--gutter)) 0;
+  padding: 0 var(--gutter);
+}
 .article-end > :first-child { margin-top: 0; }
-.article-end :is(.post-nav, .article-foot) { padding-top: 0; }
-.article-end .post-nav { margin-top: 48px; }
-.article-end .article-foot { margin-top: 48px; }
+.article-end > * + * { margin-top: 48px; }
 
-/* A series post's way on: the series, and the parts either side. */
-.series-box { margin-top: 0; }
-.series-box-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; }
-.series-box-head .label { margin: 0; }
-.series-box-head a { font-weight: 500; color: var(--fg-heading); text-decoration-color: var(--hairline); }
-.series-box-head a:hover { text-decoration-color: currentColor; }
-.series-box-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 14px; }
-.series-box-nav a { display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: var(--fg-heading); }
-.series-box-next { grid-column: 2; text-align: right; }
-.series-box-nav a:hover .post-nav-title { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
-
-.related { margin-top: 48px; }
-
-/* Older / newer: the way onward from the end of a post. */
-.post-nav {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 24px;
-  margin-top: 64px;
-  padding-top: 20px;
-}
-.post-nav a {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  text-decoration: none;
-  color: var(--fg-heading);
-}
-.post-nav-newer { grid-column: 2; text-align: right; }
-.post-nav-title { font-family: var(--font-display); font-size: 17px; font-weight: 500; line-height: 1.35; }
-.post-nav a:hover .post-nav-title {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-decoration-thickness: 1px;
-}
-.post-nav + .article-foot { margin-top: 40px; }
-
-/* On series, tag and index pages the foot is the end zone on its own:
-   48px below the list, the same as the parts of a post's end zone. */
-.article-foot {
-  margin-top: 48px;
-  padding-top: 0;
+/* A series post's way through the series: pagination, centred in the
+   column. "← Previous", the
+   parts by number in small squares (the current one filled; hovering
+   a number shows its title in a dark label above it), "Next →". At the
+   series' ends Previous or Next stays in place but faded, so the numbers
+   don't shift between parts. */
+.series-pager {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px 16px;
+  justify-content: center;
+  gap: 14px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
 }
-.article-foot a { color: var(--fg-muted); text-decoration: none; }
-.article-foot a:hover { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+.pager-step {
+  padding: 8px 10px;
+  color: var(--fg-muted);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-decoration: none; }
+.pager-step.is-off { opacity: 0.35; }
+.pager-pages { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.pager-page {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--rule);
+  color: var(--fg-muted);
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+  transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+.pager-page:hover { border-color: var(--control); color: var(--fg-heading); text-decoration: none; }
+.pager-page[aria-current='page'] { background: var(--fg-heading); border-color: var(--fg-heading); color: var(--bg); }
+/* The part's title, over its number on hover or keyboard focus. */
+.pager-page::after {
+  content: attr(data-title);
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  width: max-content;
+  max-width: 240px;
+  padding: 5px 9px;
+  background: var(--fg-heading);
+  color: var(--bg);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: center;
+  opacity: 0;
+  transform: translate(-50%, 3px);
+  pointer-events: none;
+  transition: opacity var(--dur-exit) var(--ease-in), transform var(--dur-exit) var(--ease-in);
+}
+.pager-page:hover::after,
+.pager-page:focus-visible::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out);
+}
+.pager-page[aria-current='page']::after { display: none; }
+
+.related { margin-top: 48px; }
 
 /* --------------------------------------------------------------- resume */
 
@@ -1653,67 +1719,75 @@ html.viewer-lock { overflow: hidden; }
 
 /* --------------------------------------------------------------- about */
 
+/* On the homepage's grid, and with its open space for rules (.home). From
+   1180px everything sits on two halves: what it is on the left, the reading
+   on the right, starting where the homepage's small covers do. */
 .about { padding-top: var(--page-top); }
+.about-intro h1 { margin: 0 0 16px; font-size: 50px; font-weight: 400; line-height: 1; letter-spacing: -0.02em; }
+.about-intro p { margin: 0 0 14px; font-size: 16px; line-height: 1.65; color: var(--fg-heading); text-wrap: pretty; }
+.about-intro p.subdued { color: var(--fg-muted); }
+.about-actions { display: flex; align-items: center; gap: 20px; margin-top: 24px; font-family: var(--font-mono); font-size: 12px; }
+.about-actions .entry-link { color: var(--fg-muted); text-decoration: none; }
+.about-actions .entry-link:hover { color: var(--fg-heading); }
 
+/* The highlights without their covers. */
+.highlights { margin: 8px 0 0; padding-left: 18px; }
+.highlights li { margin: 6px 0 0; }
 
-.highlights {
-  margin: 14px 0 0;
-  padding-left: 18px;
-  max-width: 62ch;
-}
-.highlights li { margin: 6px 0 0; padding-left: 2px; }
-.highlights li::marker { color: var(--fg-faint); }
-
-.journey-intro {
-  margin: 14px 0 0;
-  max-width: 62ch;
-  color: var(--fg-muted);
-}
-
-/* Same grid as the post list: a date column, then the entry. */
-.timeline {
-  margin: 24px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.timeline-entry {
-  display: grid;
-  grid-template-columns: 104px 1fr;
-  gap: 16px;
-  padding: 20px 0;
-}
-/* Entries are rows, 40px apart (their padding), with no rule between. */
+/* A line to scroll along, back in time. Each entry starts at a square on it;
+   what you've passed is in the accent. */
+.section-head:has(.journey-arrows) { align-items: center; }
+.journey-arrows { display: flex; border: 1px solid var(--rule); }
+.journey-arrows button { display: grid; place-items: center; width: 40px; height: 36px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--fg-heading); cursor: pointer; transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out); }
+.journey-arrows button + button { border-left: 1px solid var(--rule); }
+.journey-arrows svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: transform var(--dur-2) var(--ease-out), opacity var(--dur-1) var(--ease-out); }
+.journey-arrows button:hover:enabled { background: var(--surface); color: var(--accent); }
+.journey-arrows button:first-child:hover:enabled svg { transform: translateX(-2px); }
+.journey-arrows button:last-child:hover:enabled svg { transform: translateX(2px); }
+.journey-arrows button:disabled { cursor: default; }
+.journey-arrows button:disabled svg { opacity: 0.35; }
+.timeline { --col: 300px; --gap: 24px; --done: 0px; --more: 0px; position: relative; display: flex; gap: var(--gap); margin: 24px 0 0; padding: 0; list-style: none; overflow-x: auto; overscroll-behavior-x: contain; /* fades out on the right while there's more */ mask-image: linear-gradient(to right, #000 calc(100% - var(--more)), transparent); scroll-snap-type: x proximity; scrollbar-width: none; }
+.timeline::-webkit-scrollbar { display: none; }
+.timeline:focus-visible { outline: 2px solid var(--accent); outline-offset: 8px; }
+.timeline::before { content: ""; position: absolute; top: 5px; left: 0; width: var(--done); height: 1px; background: var(--accent); z-index: 1; }
+.timeline-entry { position: relative; flex: none; padding-top: 28px; scroll-snap-align: start; }
+.timeline-entry::before { content: ""; position: absolute; top: 5px; left: 0; right: calc(-1 * var(--gap)); height: 1px; background: var(--control); }
+.timeline-entry:last-child::before { right: 0; }
+.timeline-entry::after { content: ""; position: absolute; z-index: 2; top: 0; left: 0; box-sizing: border-box; width: 11px; height: 11px; border: 1px solid var(--control); background: var(--bg); transition: background-color var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out); }
+.timeline-entry.past::after { background: var(--accent); border-color: var(--accent); }
 /* Dev only (drafts never reach a build): a reminder it still has TODOs. */
 .timeline-entry[data-draft] { opacity: 0.55; }
-
-.timeline-when {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--fg-faint);
-  font-variant-numeric: tabular-nums;
-  padding-top: 2px;
+/* Stays in sight while a long story passes. */
+.timeline-head { position: sticky; left: 0; width: max-content; min-width: var(--col); }
+.timeline-when { margin: 0; font-family: var(--font-mono); font-size: 12px; line-height: 1.6; color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+.timeline-name { display: flex; align-items: center; gap: 14px; margin-top: 16px; }
+.timeline-mark { display: grid; place-items: center; box-sizing: border-box; flex: none; width: 48px; height: 48px; border: 1px solid var(--rule); color: var(--fg-muted); }
+.timeline-mark img { width: 22px; height: 22px; object-fit: contain; }
+.timeline-mark svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.dark .timeline-mark .on-light, html:not(.dark) .timeline-mark .on-dark { display: none; }
+.timeline-entry h3 { margin: 0; font-size: 22px; font-weight: 400; line-height: 1.2; letter-spacing: -0.01em; white-space: nowrap; }
+.timeline-as { margin: 2px 0 0; font-size: 14px; line-height: 1.5; color: var(--fg-faint); }
+.timeline-text { display: grid; grid-auto-flow: column; grid-auto-columns: var(--col); justify-content: start; gap: var(--gap); margin-top: 18px; }
+.timeline-text > div { scroll-snap-align: start; }
+.timeline-text p { margin: 0; font-size: 15px; line-height: 1.65; color: var(--fg-muted); text-wrap: pretty; }
+.timeline-text .links { margin-top: 14px; }
+@media print {
+  .journey-arrows { display: none; }
+  .timeline { display: block; overflow: visible; mask-image: none; }
+  .timeline-text { display: block; }
 }
 
-.timeline-entry .label { margin: 0; line-height: 1.6; }
-
-.timeline-entry h3 {
-  font-family: var(--font-sans);
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  margin: 2px 0 0;
+@media screen and (min-width: 1180px) {
+  .about-intro { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--gutter); }
+  .about-intro h1 { font-size: 64px; }
 }
-
-.timeline-entry p:not(.label, .timeline-when) {
-  margin: 8px 0 0;
-  max-width: 62ch;
-  font-size: 15px;
-  color: var(--fg-muted);
+@media (max-width: 640px) {
+  .about-intro h1 { font-size: 42px; }
+  .timeline { --col: 280px; }
+  .timeline-head { width: var(--col); min-height: 107px; } /* room for a two-line title, so every story starts level */
+  .timeline-entry h3 { font-size: 20px; white-space: normal; }
+  .timeline-name { gap: 12px; }
 }
-
-.timeline-entry .links { margin-top: 10px; }
 
 /* --------------------------------------------------------------- link preview */
 
@@ -1818,7 +1892,7 @@ html.viewer-lock { overflow: hidden; }
 }
 
 @media (max-width: 640px) {
-  .series-cards { grid-template-columns: 1fr; }
+  .browse-tags { grid-template-columns: 1fr; }
   /* The month above its posts. */
   .archive .month { grid-template-columns: 1fr; row-gap: 4px; }
   .archive .post-list.compact .post-item { grid-template-columns: 28px 1fr; gap: 10px; }
@@ -1827,13 +1901,12 @@ html.viewer-lock { overflow: hidden; }
 @media (max-width: 600px) {
   :root { --page-top: 48px; }
   .site-nav { gap: 14px; }
-  .intro-map { width: 200px; height: 126px; }
-  .intro-card h1 { font-size: 34px; }
-  .intro-card .intro-card-foot { margin-top: 18px; padding-bottom: 20px; }
-  .article-head h1 { font-size: 27px; }
+  .article-head h1 { font-size: 34px; }
+  /* On a line of its own here, so from the left. */
+  .series-menu { margin-left: 0; }
+  .series-menu-panel { right: auto; left: 0; }
   .resume-head h1 { font-size: 34px; }
-  .prose h2 { font-size: 22px; }
-  .timeline-entry { grid-template-columns: 1fr; gap: 3px; }
+  .prose h2 { font-size: 25px; }
   .skills { gap: 10px; }
   .skills > div { grid-template-columns: 1fr; gap: 0; }
   .post-item {
@@ -1844,11 +1917,11 @@ html.viewer-lock { overflow: hidden; }
   .home .post-item { grid-template-columns: 52px 1fr; gap: 12px; }
   .home .start-here .post-item .aside { font-size: 22px; }
   .site-footer .wrap { flex-direction: column; align-items: flex-start; gap: 8px; }
-  .post-nav { grid-template-columns: 1fr; gap: 20px; }
-  .post-nav-newer { grid-column: auto; text-align: left; }
   .standfirst { font-size: 17px; }
-  .series-box-nav { grid-template-columns: 1fr; gap: 16px; }
-  .series-box-next { grid-column: auto; text-align: left; }
+  .series-pager { gap: 6px; }
+  .pager-step { padding: 8px 6px; }
+  /* Nothing hovers here, and the last ones reached past the edge. */
+  .pager-page::after { display: none; }
   /* Long lines are the norm on a phone: fade the edge so it reads as scrollable. */
   .prose pre {
     tab-size: 2;
@@ -1860,7 +1933,8 @@ html.viewer-lock { overflow: hidden; }
 /* From 721px a row reaches out the gutter to the column's edges for its
    hover fill; its content stays where it was. */
 @media screen and (min-width: 721px) {
-  /* The fill stops a pixel short of the edges (once drawn as lines, now
+  /* A row reaches the edges for its hover fill; its rule stays on the text.
+     The fill stops a pixel short of the edges (once drawn as lines, now
      gone; kept so the hover is as it was). */
   .post-list:not(.compact) li {
     margin-inline: calc(-1 * var(--gutter));
@@ -1917,12 +1991,8 @@ html.viewer-lock { overflow: hidden; }
   view-transition-name: none;
   isolation: isolate;
 }
-/* The theme icon is the one exception: its own group, so it can turn. The
-   group stays put at the new state, already turned, so both pictures turn
-   in from where the icon was, together, and crossfade like the page:
-   always on top of each other, so the icon never shows twice. Its group
-   paints above the root, but it's inside the header, over everything
-   anyway. */
+/* The theme icon is the one exception: its own group, which stays put, so
+   the sun can shrink and turn away as the moon grows and turns in, and back. */
 .theme-switching .theme-toggle svg { view-transition-name: theme-icon; }
 .theme-switching::view-transition-group(theme-icon) { animation: none; }
 .theme-switching::view-transition-old(theme-icon),
@@ -1931,24 +2001,10 @@ html.viewer-lock { overflow: hidden; }
   animation-duration: 320ms;
   animation-timing-function: var(--ease-out);
 }
-.theme-switching::view-transition-old(theme-icon) { animation-name: theme-icon-to-light, theme-icon-out; }
-.theme-switching::view-transition-new(theme-icon) { animation-name: theme-icon-to-light, theme-icon-in; }
-.theme-switching.dark::view-transition-old(theme-icon) { animation-name: theme-icon-to-dark, theme-icon-out; }
-.theme-switching.dark::view-transition-new(theme-icon) { animation-name: theme-icon-to-dark, theme-icon-in; }
-/* Clockwise into dark, back into light, as the transition below. */
-@keyframes theme-icon-to-dark  { from { transform: rotate(-180deg); } }
-@keyframes theme-icon-to-light { from { transform: rotate(180deg); } }
-@keyframes theme-icon-out { to   { opacity: 0; } }
-@keyframes theme-icon-in  { from { opacity: 0; } }
-/* Without view transitions the icon turns by its own transform transition,
-   which the hold above would stop. .theme-crossfade marks a switch that
-   does have one, where the group turns it instead. */
-@media (prefers-reduced-motion: no-preference) {
-  .theme-switching:not(.theme-crossfade) .theme-toggle svg {
-    transition: transform 320ms var(--ease-out) !important;
-  }
-}
-
+.theme-switching::view-transition-old(theme-icon) { animation-name: theme-icon-out; }
+.theme-switching::view-transition-new(theme-icon) { animation-name: theme-icon-in; }
+@keyframes theme-icon-out { to   { opacity: 0; transform: rotate(75deg) scale(0.4); } }
+@keyframes theme-icon-in  { from { opacity: 0; transform: rotate(-75deg) scale(0.4); } }
 /* Reduced motion: nothing moves or fades. One switch for the whole site
    (admin too), so a new transition can't forget it. Durations go to
    0.01ms rather than 0, so scripts waiting on transitionend still hear
@@ -2020,19 +2076,22 @@ html.viewer-lock { overflow: hidden; }
     --link: var(--accent);
     --hairline: #d9dbe1;
     --rule: var(--hairline); /* full strength on paper */
+    --rule-row: var(--rule); /* one weight of rule on paper */
+    /* The printed resume predates the accent and the serif and
+       keeps its own look: labels and the wordmark's ".dev" in grey. */
+    --accent: var(--fg-faint);
   }
 
   /* Plain white paper, painted by the body alone as it always was (a
      background on <html> too shifts the PDF's edges). */
   html { background: none; }
   body { background: var(--bg); }
-  /* Static Inter where /resume loads it (Base.astro's printFont): a
+  /* Static Geist where /resume loads it (Base.astro's printFont): a
      variable font would go into the PDF as unnamed Type 3 glyphs. */
-  :root { --font-sans: var(--font-inter-print, var(--font-inter)); }
+  :root { --font-sans: var(--font-geist-print, var(--font-geist)); }
   body { font-size: 10pt; line-height: 1.45; }
-  .site-header, .site-footer, .skip-link, .pdf-button, .intro-map, .contents, .viewer-open, body::before { display: none; }
+  .site-header, .site-footer, .skip-link, .pdf-button, .hero-banner, .contents, .viewer-open, body::before { display: none; }
   .wrap { max-width: none; padding: 0; }
-  .intro-card { margin-inline: 0; padding-inline: 0; } /* no gutter to reach into on paper */
   a { text-decoration: none; }
 
   .resume { padding-top: 0; }

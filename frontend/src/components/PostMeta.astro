@@ -1,0 +1,21 @@
+---
+// A post's date and read time, each with its icon, under a homepage cover.
+import { formatDate, isoDate } from "../lib/api";
+
+interface Props { date: string; minutes: number }
+const { date, minutes } = Astro.props;
+// Tabler Icons v3 (outline: calendar, clock), MIT, as in ContactIcon.astro.
+const CALENDAR = ["M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12", "M16 3v4", "M8 3v4", "M4 11h16"];
+const CLOCK = ["M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0", "M12 7v5l3 3"];
+---
+
+<small class="post-meta">
+  <span><svg viewBox="0 0 24 24" aria-hidden="true">{CALENDAR.map((d) => <path d={d} />)}</svg><time datetime={isoDate(date)}>{formatDate(date)}</time></span>
+  <span><svg viewBox="0 0 24 24" aria-hidden="true">{CLOCK.map((d) => <path d={d} />)}</svg>{minutes} min read</span>
+</small>
+
+<style>
+  small { display: flex; flex-wrap: wrap; gap: 4px 14px; font-family: var(--font-mono); font-size: 12px; line-height: 1.4; color: var(--fg-faint); }
+  span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  svg { flex: none; width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+</style>

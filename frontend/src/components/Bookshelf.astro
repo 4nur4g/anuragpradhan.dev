@@ -1,0 +1,147 @@
+---
+// A shelf of books, one per post, standing by topic (lib/bookshelf.ts). One
+// book is always open, showing its cover; pointing at or tabbing to another
+// opens that one instead, so the shelf's width never changes. A book is a
+// link to its post. On touch the first tap opens it and the second follows.
+import { ART_H, ART_W, BOOK_GAP, COVER_W, GROUP_GAP, INK, type Shelf } from "../lib/bookshelf";
+
+interface Props {
+  shelf: Shelf;
+  /** The book that's open to begin with. */
+  open: string;
+}
+const { shelf, open } = Astro.props;
+---
+
+<div class="shelf" style={`--cover: ${COVER_W}px; --group-gap: ${GROUP_GAP}px; --book-gap: ${BOOK_GAP}px; --ink: ${INK}`}>
+  <ul class="shelf-row" style={`min-width: ${shelf.width}px`}>
+    {shelf.groups.map((g) => (
+      <li class="shelf-group">
+        <ul class="shelf-books">
+          {g.books.map((b) => (
+            <li>
+              <a
+                class:list={["book", "noise", { "is-open": b.post.slug === open }]}
+                href={`/blog/${b.post.slug}`}
+                data-book={b.post.slug}
+                aria-label={b.post.title}
+                style={`--spine: ${b.width}px; --tall: ${b.height}px; --paper: ${b.paper}`}
+              >
+                <span class="book-spine" aria-hidden="true"><span><span>{b.post.title}</span></span></span>
+                <span class="book-cover" aria-hidden="true">
+                  <span class="book-face">
+                    <span class="book-topic">{g.label}</span>
+                    <svg class="book-art" viewBox={`0 0 ${ART_W} ${ART_H}`} preserveAspectRatio="xMinYMin meet">
+                      {b.art.map((d) => <path d={d} />)}
+                    </svg>
+                    <span class="book-title">{b.post.title}</span>
+                    <span class="book-author">Anurag Pradhan</span>
+                  </span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+        <span class="shelf-label">{g.label}</span>
+      </li>
+    ))}
+  </ul>
+</div>
+
+<style>
+  .shelf { overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--gutter)); padding: 4px var(--gutter) 0; }
+  .shelf-row, .shelf-books { display: flex; align-items: flex-end; margin: 0; padding: 0; list-style: none; }
+  .shelf-row { gap: 0; align-items: flex-end; width: max-content; }
+  .shelf-group { flex: none; display: flex; flex-direction: column; }
+  .shelf-group + .shelf-group .shelf-books { padding-left: var(--group-gap); }
+  .shelf-group + .shelf-group .shelf-label { left: var(--group-gap); }
+  /* The board runs unbroken under every topic. */
+  .shelf-books { border-bottom: 1px solid var(--control); }
+  /* Two lines kept for it; out of the flow so a long name never widens a
+     narrow topic. */
+  .shelf-group { position: relative; padding-bottom: 42px; }
+  .shelf-label {
+    position: absolute;
+    left: 0;
+    right: -22px; /* into the gap, for a long name over two thin books */
+    bottom: 0;
+    height: 34px;
+    font-size: 10.5px;
+    line-height: 1.35;
+    color: var(--fg-muted);
+  }
+
+  /* Opening, a book turns: its spine narrows out of sight as the cover comes
+     round from the same edge. --turn runs 0 (spine) to 1 (cover) and the two
+     faces share it, so while one book opens and another closes the rest of
+     the shelf only slides across, never stretches. */
+  @property --turn { syntax: "<number>"; inherits: true; initial-value: 0; }
+  .book { position: relative; display: flex; height: var(--tall); margin-right: var(--book-gap); color: var(--ink); background: var(--paper); text-decoration: none; overflow: hidden; --turn: 0; transition: --turn 460ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .book.is-open { --turn: 1; }
+  .book:hover { color: var(--ink); text-decoration: none; }
+  .book:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .book-spine { flex: none; width: calc(var(--spine) * (1 - var(--turn))); overflow: hidden; }
+  .book-spine > span {
+    display: flex;
+    align-items: center;
+    width: var(--spine);
+    height: 100%;
+    padding: 14px 0;
+    writing-mode: vertical-rl;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1;
+    transform: scaleX(calc(1 - var(--turn)));
+    transform-origin: 0 0;
+  }
+  .book-spine > span > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-height: 100%; }
+  .book-cover { flex: none; width: calc(var(--cover) * var(--turn)); overflow: hidden; }
+  .book-face {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: var(--cover);
+    height: 100%;
+    padding: 18px 16px 14px;
+    transform: scaleX(var(--turn));
+    transform-origin: 0 0;
+  }
+  /* The drawing at the top, the topic running up beside it; the title and
+     the author's line stand on the foot, however long the title is. */
+  .book-topic { position: absolute; top: 18px; right: 14px; writing-mode: vertical-rl; transform: rotate(180deg); font-family: var(--font-mono); font-size: 9.5px; font-weight: 500; line-height: 1; letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap; }
+  .book-art { flex: none; width: 116px; height: 97px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linejoin: round; stroke-linecap: round; overflow: visible; opacity: 0.6; }
+  .book-art :global(path) { vector-effect: non-scaling-stroke; }
+  .book-title { margin-top: auto; font-family: var(--font-mono); font-size: 13.5px; font-weight: 500; line-height: 1.22; letter-spacing: -0.02em; text-transform: uppercase; text-wrap: balance; }
+  .book-author { margin-top: 12px; padding-top: 10px; border-top: 1px dotted currentColor; font-size: 8px; font-weight: 600; line-height: 1.2; text-align: right; }
+
+  @media (prefers-reduced-motion: reduce) { .book { transition: none; } }
+</style>
+
+<script>
+  const books = () => [...document.querySelectorAll<HTMLElement>("[data-book].book")];
+  const open = (slug: string | undefined) => {
+    const all = books();
+    if (!slug || !all.some((b) => b.dataset.book === slug)) return;
+    for (const b of all) b.classList.toggle("is-open", b.dataset.book === slug);
+  };
+  const at = (e: Event) => (e.target instanceof Element ? e.target.closest<HTMLElement>("[data-book]") : null);
+
+  // Books, and the titles in the list below, open their book. Delegated from
+  // the document, so it binds once and outlives client-side navigations.
+  // On a move, not on entering: a book sliding under a still pointer stays shut.
+  document.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") open(at(e)?.dataset.book); });
+  document.addEventListener("focusin", (e) => {
+    const b = at(e);
+    if (b?.matches(":focus-visible")) open(b.dataset.book);
+  });
+  // Capture: ahead of ClientRouter, which would follow the link.
+  let touch = false;
+  document.addEventListener("pointerdown", (e) => { touch = e.pointerType !== "mouse"; }, true);
+  document.addEventListener("click", (e) => {
+    const b = at(e);
+    if (!touch || !b?.classList.contains("book") || b.classList.contains("is-open")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    open(b.dataset.book);
+  }, true);
+</script>

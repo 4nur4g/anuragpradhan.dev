@@ -1,0 +1,49 @@
+---
+// Every post as a book on one shelf, then the same posts as a plain list by
+// topic: the shelf to browse, the list to find.
+import Bookshelf from "../../components/Bookshelf.astro";
+import Base from "../../layouts/Base.astro";
+import { formatDate, isoDate, listPosts, listTags } from "../../lib/api";
+import { buildShelf } from "../../lib/bookshelf";
+
+const [posts, tags] = await Promise.all([listPosts(), listTags()]);
+const shelf = buildShelf(posts, tags);
+---
+
+<Base title="Writings" description="Everything written here, as books on a shelf, by topic." wide>
+  <article class="article wrap">
+    <header class="article-head writings-head"><h1>Writings</h1></header>
+    {posts.length > 0 ? (
+      <>
+        <Bookshelf shelf={shelf} open={posts[0].slug} />
+        <div class="writings-list">
+          {shelf.groups.map((g) => (
+            <section>
+              <h2>{g.label}</h2>
+              <ul>
+                {g.books.map(({ post }) => (
+                  <li>
+                    <a href={`/blog/${post.slug}`} data-book={post.slug}>{post.title}</a>
+                    <time datetime={isoDate(post.published_at)}>{formatDate(post.published_at)}</time>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      </>
+    ) : <p class="empty">Nothing published yet.</p>}
+  </article>
+</Base>
+
+<style>
+  .writings-list { margin-top: 56px; columns: 2; column-gap: calc(3 * var(--gutter)); }
+  .writings-list section { break-inside: avoid; padding-bottom: 40px; }
+  .writings-list h2 { margin: 0 0 10px; font-size: 23px; font-weight: 400; }
+  .writings-list ul { margin: 0; padding: 0; list-style: none; }
+  .writings-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; padding: 5px 0; }
+  .writings-list a { font-size: 15px; line-height: 1.45; color: var(--fg); text-decoration: none; }
+  .writings-list a:hover { color: var(--accent); }
+  .writings-list time { flex: none; font-family: var(--font-mono); font-size: 12px; color: var(--fg-faint); }
+  @media (max-width: 1179px) { .writings-list { columns: 1; margin-top: 40px; } }
+</style>

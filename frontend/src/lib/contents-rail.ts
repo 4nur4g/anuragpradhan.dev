@@ -69,6 +69,19 @@ export function bindContents(doc: Document = document): () => void {
 
   const links = [...box.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')];
   const heads = links.map((a) => doc.getElementById(decodeURIComponent(a.hash.slice(1))));
+  /** The outline's dashes, one per link (the wide screen's rail at rest). */
+  const ticks = [...box.querySelectorAll<HTMLElement>(".contents-tick")];
+
+  // Opening the outline's panel brings the current item into its view,
+  // centred, when the list is taller than the panel.
+  const reveal = () => {
+    const a = links[current];
+    if (!a || list.scrollHeight <= list.clientHeight) return;
+    const top = a.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
+    list.scrollTop = top - list.clientHeight / 2 + a.offsetHeight / 2;
+  };
+  on(box, "mouseenter", reveal);
+  on(box, "focusin", reveal);
 
   const bar = doc.createElement("span");
   bar.className = "contents-indicator";
@@ -110,6 +123,7 @@ export function bindContents(doc: Document = document): () => void {
     const first = current === -1;
     current = i;
     links.forEach((a, j) => (j === i ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
+    ticks.forEach((t, j) => t.classList.toggle("is-current", j === i));
     place(!first); // appearing, it's placed, not flown in from the top
   };
 
