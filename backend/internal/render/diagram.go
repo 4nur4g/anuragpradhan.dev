@@ -44,7 +44,8 @@ import (
 // API's browser, internal/drawqueue). Nothing redraws on deploy.
 //
 // "2": the blue-ink palette (December 2026).
-const DiagramStyle = "2"
+// "3": the redesign's palette, warm paper and the banner's blue (December 2026).
+const DiagramStyle = "3"
 
 // MaxSVGBytes caps one stored drawing.
 const MaxSVGBytes = 512 << 10
