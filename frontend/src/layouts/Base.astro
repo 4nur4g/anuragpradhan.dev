@@ -7,6 +7,7 @@ import AdminStyles from "../components/AdminStyles.astro";
 import { cacheAtEdge, PAGE } from "../lib/cache";
 import "../styles/global.css";
 import "../styles/code.css";
+import "../styles/command-menu.css";
 
 interface Props {
   title?: string;
@@ -28,7 +29,7 @@ interface Props {
   /** Keep this response out of every cache: it's missing something that
    *  will be back shortly (see the homepage's contact links). */
   uncached?: boolean;
-  /** The printed resume's body face (static Inter, global.css @media
+  /** The printed resume's body face (static Geist, global.css @media
    *  print). Declared, not downloaded, on screen; preloaded when the PDF
    *  printer asks, so it's there before the page is printed. */
   printFont?: boolean;
@@ -94,18 +95,15 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
     {/* "<" escaped so a title can't close the script tag. */}
     {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, "\\u003c")} />}
 
-    <Font cssVariable="--font-inter" preload />
-    {/* Newsreader 500 sets every title; 600 (prose h2/h3) loads on use. */}
-    {/* The printer gets 600 up front too: the resume's name and section heads. */}
-    <Font cssVariable="--font-newsreader" preload={printing ? true : [{ weight: 500 }]} />
+    <Font cssVariable="--font-geist" preload />
+    {/* Every page has a title in it. */}
+    <Font cssVariable="--font-geist-serif" preload />
     {/* Mono 400 and 500 set the header and the labels on every page; 700
         (code's bold) loads on use. */}
     <Font cssVariable="--font-geist-mono" preload={[{ weight: 400 }, { weight: 500 }]} />
-    {/* The standfirst's italic: fetched only by pages that use it. */}
-    <Font cssVariable="--font-newsreader-italic" />
     {/* Preloaded for the printer only: on screen, @media print rules don't
         fetch their fonts, so they'd still be loading at print time. */}
-    {printFont && <Font cssVariable="--font-inter-print" preload={printing} />}
+    {printFont && <Font cssVariable="--font-geist-print" preload={printing} />}
 
     {/* Theme before first paint, and again after every client-side swap (the
         swap replaces <html>'s attributes, which would drop .dark). */}
@@ -145,15 +143,21 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
 
     {!bare && <header class="site-header" transition:persist>
       <div class="wrap">
-        <a class="wordmark" href="/">anuragpradhan<span class="slash">.dev</span></a>
+        <a class="wordmark" href="/" aria-label="anuragpradhan.dev">anurag<span class="rest">pradhan<span class="slash">.dev</span></span></a>
         <nav class="site-nav" aria-label="Main">
+          <a href="/writings" aria-current={current("/writings")}>writings</a>
           <a href="/about" aria-current={current("/about")}>about</a>
           <a href="/resume" aria-current={current("/resume")}>resume</a>
+          <button class="search-button" type="button" aria-label="Search" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" /><path d="M21 21l-6 -6" /></svg>
+            <kbd aria-hidden="true"><span>⌘</span><span>K</span></kbd>
+          </button>
           <button class="theme-toggle" type="button" aria-label="Switch colour theme">
-            {/* Half-filled circle: one icon for both directions. */}
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-              <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.25" />
-              <path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor" />
+            {/* The theme you're in: a sun or a moon (global.css shows one).
+                Tabler Icons v3 outline, MIT, as in ContactIcon.astro. */}
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <g class="sun"><path d="M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" /><path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7" /></g>
+              <path class="moon" d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
             </svg>
           </button>
         </nav>
@@ -217,7 +221,7 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
         // Switching the theme crossfades the whole page, as one picture,
         // and turns the icon (global.css, .theme-switching) where view
         // transitions exist; elsewhere the colours change at once and the
-        // icon turns by a transition. Under reduced motion nothing moves.
+        // icon just changes. Under reduced motion nothing moves.
         const switchTheme = () => {
           const dark = document.documentElement.classList.toggle("dark");
           try { localStorage.setItem("theme", dark ? "dark" : "light"); } catch {}
@@ -236,13 +240,7 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
             requestAnimationFrame(() => requestAnimationFrame(done));
             return;
           }
-          // .theme-crossfade: the icon turns as its own group, not by its
-          // transform transition (global.css).
-          root.classList.add("theme-crossfade");
-          document.startViewTransition(switchTheme).finished.finally(() => {
-            done();
-            root.classList.remove("theme-crossfade");
-          });
+          document.startViewTransition(switchTheme).finished.finally(done);
         });
 
         // A copy button in each code block's header. The header and its
@@ -412,6 +410,12 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
         document.addEventListener("astro:page-load", refresh);
         refresh();
       })();
+    </script>
+
+    {/* ⌘K (lib/command-menu.ts). Bundled, so it binds once. */}
+    <script>
+      import { bindCommandMenu } from "../lib/command-menu";
+      bindCommandMenu();
     </script>
 
     {/* The contents rail (lib/contents-rail.ts): bundled, so it runs once,

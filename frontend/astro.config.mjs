@@ -65,38 +65,26 @@ export default defineConfig({
 
   // Self-hosted at build time, with metric-matched fallbacks to avoid layout shift.
   fonts: [
+    // Geist (Vercel, OFL), the sans of the site's one family: everything
+    // that isn't a headline, a label or code.
     {
       provider: fontProviders.google(),
-      name: "Inter",
-      cssVariable: "--font-inter",
+      name: "Geist",
+      cssVariable: "--font-geist",
       weights: [400, 500, 600],
-      // Upright only: the provider otherwise adds three italic files (~150 KB)
-      // that every page preloads. Rare <em> gets a synthesized slant.
+      // Upright only, as rare <em> gets a synthesized slant.
       styles: ["normal"],
       subsets: ["latin"],
       fallbacks: ["ui-sans-serif", "system-ui", "sans-serif"],
     },
-    // Fontsource, not Google: it serves each weight as its own static file
-    // (~23 KB), where Google sends one ~58 KB variable file for both. Only
-    // 500 is preloaded (Base.astro); 600 sets the prose's h2 and h3, which
-    // sit below the title, so it loads with the page.
+    // Geist Serif for headlines. It's drawn in one weight, 400, so headings
+    // stand out by size; global.css keeps browsers from faking a bold.
     {
       provider: fontProviders.fontsource(),
-      name: "Newsreader",
-      cssVariable: "--font-newsreader",
-      weights: [500, 600],
-      styles: ["normal"],
-      subsets: ["latin"],
-      fallbacks: ["Georgia", "ui-serif", "serif"],
-    },
-    // The standfirst's italic: one face, not preloaded, so only pages with a
-    // standfirst (posts, series, tags) download it.
-    {
-      provider: fontProviders.fontsource(),
-      name: "Newsreader",
-      cssVariable: "--font-newsreader-italic",
+      name: "Geist Serif",
+      cssVariable: "--font-geist-serif",
       weights: [400],
-      styles: ["italic"],
+      styles: ["normal"],
       subsets: ["latin"],
       fallbacks: ["Georgia", "ui-serif", "serif"],
     },
@@ -121,16 +109,16 @@ export default defineConfig({
         ],
       },
     },
-    // Inter again, as static per-weight files, for the printed resume only
+    // Geist again, as static per-weight files, for the printed resume only
     // (global.css, @media print). Chrome's PDF writer can't subset a
-    // variable font, so the variable Inter above goes into resume.pdf as
+    // variable font, so the variable Geist above goes into resume.pdf as
     // unnamed Type 3 glyph drawings; static files embed as named TrueType
     // fonts, which PDF readers and resume parsers handle better. Loaded on
     // /resume alone (Base.astro's printFont), so screens never fetch it.
     {
       provider: fontProviders.fontsource(),
-      name: "Inter",
-      cssVariable: "--font-inter-print",
+      name: "Geist Sans",
+      cssVariable: "--font-geist-print",
       weights: [400, 500, 600],
       styles: ["normal"],
       subsets: ["latin"],

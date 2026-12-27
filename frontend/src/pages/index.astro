@@ -1,9 +1,14 @@
 ---
 import ContactIcon from "../components/ContactIcon.astro";
+import TagIcon from "../components/TagIcon.astro";
+import LatestCovers from "../components/LatestCovers.astro";
+import SeriesCovers from "../components/SeriesCovers.astro";
+import { buildShelf } from "../lib/bookshelf";
+import { profiles } from "../lib/profiles";
 import PostList from "../components/PostList.astro";
 import Base from "../layouts/Base.astro";
-import { formatDate, getHome, getResume, isoDate, listAll, listPosts, listTags, type AdminPost, type Post } from "../lib/api";
-import { byMonth, latestPost, splitMonths, startHereLayout, tagsByCount, topTopics } from "../lib/reader";
+import { getHome, getResume, listAll, listPosts, listTags, type AdminPost, type Post } from "../lib/api";
+import { byMonth, splitMonths, tagsByCount } from "../lib/reader";
 import { SITE_URL } from "astro:env/server";
 
 // An admin also sees drafts and scheduled posts, each with an edit link.
@@ -11,7 +16,7 @@ const admin = Astro.locals.admin;
 // The contact links are the resume's. If the API can't give it (mid-deploy,
 // the site can be up before the API has the resume routes), the page still
 // renders, without the links and uncached, so they're back on the next load.
-// Start here, series and tags only ever show what's on the site. Each section
+// Series and tags only ever show what's on the site. Each section
 // hides itself when it's empty, so with nothing curated the page is the intro
 // and the list.
 const [posts, links, home, tags] = await Promise.all([
@@ -24,22 +29,21 @@ const [posts, links, home, tags] = await Promise.all([
   listTags(),
 ]);
 const months = byMonth<Post | AdminPost>(posts);
+// The homepage's order: under the intro, the newest post as one large cover
+// and the next four two across; the series three
+// across; the months in
+// two columns, which below 1180px simply follow one another.
+// Published posts only, even for an admin: the five newest, and each one's
+// book on the Writings shelf for its cover, so a draft doesn't shift the colours.
+const published = admin ? await listPosts() : posts as Post[];
+const latest = published.slice(0, 5);
+const books = new Map(buildShelf(published, tags).groups.flatMap((g) => g.books.map((b) => [b.post.slug, b])));
 // With nothing curated above it, the list sits right under the intro with no
 // visible heading, as it always has.
-const curated = home.start_here.length > 0 || home.series.length > 0;
-// The wide homepage (global.css, body.wide) only. Beside the intro, the
-// newest post and the most used topics; Start here as a lead and a list, or
-// in two or three columns when that ends closer (startHereLayout); the series three
-// across, an "all series" link filling a short last row; the months in
-// two columns. Below 1180px the panel and the link are hidden and the
-// columns simply follow one another, so the narrow page is as it was.
-const latest = latestPost<Post | AdminPost>(posts);
-// Six, not more: two lines in the panel, so Latest ends about where the
-// intro does rather than running a line past it.
-const topics = topTopics(tags, 6);
-const start = startHereLayout(home.start_here.length);
-const seriesGap = (3 - (home.series.length % 3)) % 3;
+const curated = latest.length > 0 || home.series.length > 0;
 const columns = splitMonths(months);
+const email = links?.find((l) => l.href.startsWith("mailto:"));
+const social = (links ?? []).filter((l) => l !== email);
 
 // Who the site is about, for search engines. sameAs mirrors the rel="me" links.
 const person = {
@@ -57,116 +61,104 @@ const person = {
   <div class="home">
   {/* The longer version lives on /about. Classes are an h-card
       (indieweb.org/h-card), so readers and tools can tell who the site is. */}
-  <section class:list={["hero wrap", { "with-latest": latest }]}>
-    {/* The intro: name and one line, contact links along the bottom. */}
-    <div class="intro-card h-card">
-      <canvas class="intro-map" aria-hidden="true"></canvas>
-      <h1 class="p-name">Anurag Pradhan</h1>
-      <p class="p-note">
-        I build real-time editors and the AI agents that work inside them, currently
-        at <a class="p-org" href="https://clueso.io">Clueso</a>. This is where I write down the
-        problems that were harder than they looked.
-      </p>
-
+  <div class="hero-banner" aria-hidden="true"><canvas class="hero-canvas"></canvas></div>
+  <section class="profile wrap h-card">
+    <header class="profile-head">
+      {/* Two layers of one photo, the person cut out in front and the flowers
+          filled in behind, so they can move apart as it tilts (lib/hero-banner.ts, tiltPhoto). */}
+      <div class="profile-tilt">
+        <div class="profile-photo">
+          <data class="u-photo" value="/profiles/x.jpg"></data>
+          <img class="back" src="/profiles/x-back.jpg" alt="" width="100" height="100" />
+          <img class="front" src="/profiles/x-front.png" alt="" width="100" height="100" />
+        </div>
+      </div>
+      <div class="profile-who">
+        <h1 class="p-name">Anurag Pradhan</h1>
+        <p class="profile-role">
+          <span class="p-job-title">Software Developer</span> at <a class="p-org" href="https://clueso.io"><img class="on-light" src="/logos/clueso-light.svg" alt="" width="15" height="15" /><img class="on-dark" src="/logos/clueso-dark.svg" alt="" width="15" height="15" />Clueso</a>
+        </p>
+        <p class="profile-place">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" /><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0" /></svg>
+          Bengaluru, India
+        </p>
+      </div>
+      <div class="profile-now">
+        <p class="profile-status">Open to work</p>
+      </div>
+    </header>
+    <p class="profile-bio p-note">
+      I build real-time editors and the AI agents that work inside them.{" "}<br />
+      This is where I write down the problems that were harder than they looked.
+    </p>
+    <div class="profile-actions">
+      {email && <a class="profile-hello u-email" href={email.href}>Say hello <span aria-hidden="true">↗</span></a>}
       {/* Same contact links as /resume, as icons: they're the resume's links.
           rel="me" tells other sites these profiles are mine. */}
-      <ul class="links contact-icons intro-card-foot">
-        {(links ?? []).map((l) => (
-          <li>
-            {l.href.startsWith("mailto:")
-              ? <a class="u-email" href={l.href} aria-label={l.name} title={l.name}><ContactIcon label={l.label} /></a>
-              : <a rel="me" href={l.href} aria-label={l.name} title={l.name}><ContactIcon label={l.label} /></a>}
-          </li>
-        ))}
+      <ul class="links contact-icons">
+        {email && <li><a href={email.href} aria-label={email.name} title={email.name}><ContactIcon label={email.label} /></a></li>}
+        {social.map((l) => {
+          const p = profiles[l.label];
+          return (
+            <li class:list={{ "has-profile": p }}>
+              {p
+                  ? <a rel="me" href={l.href} aria-label={l.name} aria-describedby={`profile-${l.label}`}><ContactIcon label={l.label} /></a>
+                  : <a rel="me" href={l.href} aria-label={l.name} title={l.name}><ContactIcon label={l.label} /></a>}
+              {/* The hover card (styles: "profile card" in global.css). It
+                  stays open while the pointer is on it; the icon is the link. */}
+              {p && (
+                <div class="profile-card" id={`profile-${l.label}`} role="tooltip">
+                  <span class="profile-card-head">
+                    <img class="profile-card-avatar" src={p.avatar} alt="" width="56" height="56" loading="lazy" decoding="async" />
+                    <span class="profile-card-who">
+                      <span class="profile-card-name">{p.name}</span>
+                      <span class="profile-card-handle">{p.handle}</span>
+                    </span>
+                    <span class="profile-card-network"><ContactIcon label={l.label} /></span>
+                  </span>
+                  <span class="profile-card-bio">{p.bio}</span>
+                  {p.stats.length > 0 && (
+                    <span class="profile-card-stats">
+                      {p.stats.map((s) => (
+                        <span><strong>{s.value}</strong> {s.label}</span>
+                      ))}
+                    </span>
+                  )}
+                  {p.meta && <span class="profile-card-meta">{p.meta}</span>}
+                </div>
+              )}
+            </li>
+          );
+        })}
       </ul>
-
-      {/* Wide screens only: what's new, and what the site is about. */}
-      {latest && (
-        <aside class="latest" aria-labelledby="latest">
-          <h2 class="label" id="latest">Latest</h2>
-          <a class="latest-post" href={`/blog/${latest.slug}`}>{latest.title}</a>
-          <p class="latest-meta">
-            <time datetime={isoDate(latest.published_at!)}>{formatDate(latest.published_at!)}</time>
-            <span aria-hidden="true">·</span>
-            <span>{latest.reading_time} min read</span>
-          </p>
-          {topics.shown.length > 0 && (
-            <div class="latest-topics" data-no-preview>
-              <h3 class="label">Topics</h3>
-              <p>
-                {topics.shown.map((t) => <a href={`/tags/${t.slug}`}>{t.label}</a>)}
-                {topics.more && <a class="latest-more" href="/tags">all topics →</a>}
-              </p>
-            </div>
-          )}
-        </aside>
-      )}
+      <a class="profile-resume" href="/resume">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3v4a1 1 0 0 0 1 1h4" /><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2" /><path d="M9 9h1M9 13h6M9 17h6" /></svg>
+        Resume
+      </a>
     </div>
   </section>
 
-  {home.start_here.length > 0 && (
-    <section class="section wrap start-here" aria-labelledby="start-here">
-      <div class="section-head"><h2 class="label" id="start-here">Start here</h2></div>
-      <ol class={`post-list start-${start.kind}`} style={`--rows: ${start.rows}`}>
-        {home.start_here.map((p, i) => {
-          // The first row of each column is unruled, as a list's first is.
-          const top = { lead: i === 1, columns: i === start.rows, across: i > 0 && i < 3 }[start.kind];
-          const lead = start.kind === "lead" && i === 0;
-          return (
-          <li class:list={{ "col-top": top, "start-lead": lead }}>
-            <a class="post-item" href={`/blog/${p.slug}`}>
-              <span class="aside" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
-              <span>
-                <span class="title">{p.title}</span>
-                {p.description && <span class="excerpt clamp">{p.description}</span>}
-                {lead && p.published_at && (
-                  <span class="lead-meta">
-                    <time datetime={isoDate(p.published_at)}>{formatDate(p.published_at)}</time>
-                    <span aria-hidden="true"> · </span>
-                    <span>{p.reading_time} min read</span>
-                  </span>
-                )}
-              </span>
-            </a>
-          </li>
-          );
-        })}
-      </ol>
+  {latest.length > 0 && (
+    <section class="section wrap latest" aria-labelledby="latest">
+      <div class="section-head"><h2 class="label" id="latest">Latest</h2></div>
+      <LatestCovers posts={latest} books={books} />
     </section>
   )}
 
   {home.series.length > 0 && (
-    <section class:list={["section wrap series", { "with-more": seriesGap > 0 }]} aria-labelledby="series">
+    <section class="section wrap series" aria-labelledby="series">
       <div class="section-head">
         <h2 class="label" id="series">Series</h2>
         <a href="/series">all series →</a>
       </div>
-      {/* Cards, not rows: a series is a collection to browse, not one more
-          post. Its length is a count in words, so a long series takes no
-          more room than a short one. */}
-      <ul class="series-cards">
-        {home.series.map((s) => (
-          <li>
-            <a class="series-card" href={`/series/${s.slug}`}>
-              <h3 class="series-card-title">{s.title}</h3>
-              {s.description && <p class="series-card-text">{s.description}</p>}
-              <span class="series-card-count">{s.count} {s.count === 1 ? "part" : "parts"}</span>
-            </a>
-          </li>
-        ))}
-        {seriesGap > 0 && (
-          <li class="series-more" style={`--span: ${seriesGap}`}>
-            <a class="series-more-link" href="/series">all series →</a>
-          </li>
-        )}
-      </ul>
+      <SeriesCovers series={home.series} />
     </section>
   )}
 
   {/* A quiet archive: every post under its month (with the year when it
       isn't this one), the day beside each title. */}
   <section class:list={["section wrap archive", { "section-flush": !curated }]} aria-labelledby="writing">
-    <div class:list={["section-head", { "visually-hidden": !curated }]}><h2 class="label" id="writing">All writing</h2></div>
+    <div class:list={["section-head", { "visually-hidden": !curated }]}><h2 class="label" id="writing">All writing</h2><a href="/writings">bookshelf →</a></div>
     {posts.length > 0 ? (
       <div class="archive-cols">
         {columns.filter((c) => c.length > 0).map((column) => (
@@ -184,10 +176,10 @@ const person = {
   </section>
 
   {tags.length > 0 && (
-    <section class:list={["wrap", { "tags-in-latest": latest && topics.shown.length > 0 }]}>
+    <section class="wrap">
       <p class="browse-tags" data-no-preview>
         <span>Browse by tag:</span>
-        {tagsByCount(tags).map((t) => <a href={`/tags/${t.slug}`}>{t.label}</a>)}
+        <span>{tagsByCount(tags).map((t) => <a class="tag-chip" href={`/tags/${t.slug}`}><TagIcon slug={t.slug} />{t.label}</a>)}</span>
       </p>
     </section>
   )}
@@ -195,6 +187,6 @@ const person = {
 </Base>
 
 <script>
-  import { bindIntroMap } from "../lib/intro-map";
-  bindIntroMap();
+  import { bindHero } from "../lib/hero-banner";
+  bindHero();
 </script>

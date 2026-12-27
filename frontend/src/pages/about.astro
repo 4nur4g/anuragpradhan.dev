@@ -1,43 +1,55 @@
 ---
+import LatestCovers from "../components/LatestCovers.astro";
 import Base from "../layouts/Base.astro";
-import { journey } from "../lib/journey";
+import { listPosts, listTags } from "../lib/api";
+import { buildShelf } from "../lib/bookshelf";
+import { journey, journeyIcons } from "../lib/journey";
 
 // Draft entries are visible while editing (`pnpm dev`) and nowhere else.
 const entries = journey.entries.filter((e) => import.meta.env.DEV || !e.draft);
 
 // Three things worth knowing first, each with the post that tells it.
 const highlights = [
-  { text: "Moved about 379,000 guides to a patch-based format in one night", href: "/blog/migrating-every-guide" },
-  { text: "Built the real-time layer: Redis Streams into a Go WebSocket service", href: "/blog/building-a-streaming-layer" },
-  { text: "Cut opening a new project from about 90 seconds to seconds", href: "/blog/opening-the-editor-before-the-project-is-ready" },
+  { text: "Moved about 379,000 guides to a patch-based format in one night", slug: "migrating-every-guide" },
+  { text: "Built the real-time layer: Redis Streams into a Go WebSocket service", slug: "building-a-streaming-layer" },
+  { text: "Cut opening a new project from about 90 seconds to seconds", slug: "opening-the-editor-before-the-project-is-ready" },
 ];
+// Their covers are the posts'. Without the API, or one of the posts, the page
+// still stands: the highlights are then plain links.
+const [posts, tags] = await Promise.all([listPosts(), listTags()]).catch((err) => {
+  console.error("about: no posts, so no covers:", err);
+  return [[], []] as [Awaited<ReturnType<typeof listPosts>>, Awaited<ReturnType<typeof listTags>>];
+});
+const covered = highlights.flatMap((h) => posts.find((p) => p.slug === h.slug) ?? []);
+const books = new Map(buildShelf(posts, tags).groups.flatMap((g) => g.books.map((b) => [b.post.slug, b])));
 ---
 
-<Base title="About" description="About Anurag Pradhan: what I work on, and how I got here.">
-  <article class="about wrap">
+<Base title="About" description="About Anurag Pradhan: what I work on, and how I got here." wide uncached={posts.length === 0}>
+  <article class="about home wrap">
     {/* DRAFT COPY — written for review; edit freely. */}
-    <header class="intro-card">
-      <canvas class="intro-map" aria-hidden="true"></canvas>
+    <header class="about-intro">
       <h1>About</h1>
-      <p data-previews>
-        I'm a software engineer at <a href="https://clueso.io">Clueso</a>. I work wherever the
-        problem is: Python and Go services, React, a Chrome extension, and the infrastructure under
-        all of it.
-      </p>
-      <p class="subdued" data-previews>
-        Before software, I spent two years preparing for India's civil services, and I'm still a
-        generalist. This site is where I write down the problems that were harder than they looked.
-      </p>
-      {/* The resume is in the nav too; here it sits beside its PDF. */}
-      <div class="resume-actions intro-card-foot">
-        <a class="entry-link" href="/resume"><span class="screen-only">resume</span></a>
-        <a
-          class="pdf-button"
-          href="/resume.pdf"
-          download="Anurag-Pradhan-Resume.pdf"
-          data-astro-reload
-          data-astro-prefetch="false"
-        >resume.pdf</a>
+      <div>
+        <p data-previews>
+          I'm a software engineer at <a href="https://clueso.io">Clueso</a>. I work wherever the
+          problem is: Python and Go services, React, a Chrome extension, and the infrastructure under
+          all of it.
+        </p>
+        <p class="subdued" data-previews>
+          Before software, I spent two years preparing for India's civil services, and I'm still a
+          generalist. This site is where I write down the problems that were harder than they looked.
+        </p>
+        {/* The resume is in the nav too; here it sits beside its PDF. */}
+        <div class="about-actions">
+          <a
+            class="pdf-button"
+            href="/resume.pdf"
+            download="Anurag-Pradhan-Resume.pdf"
+            data-astro-reload
+            data-astro-prefetch="false"
+          >resume.pdf</a>
+          <a class="entry-link" href="/resume"><span class="screen-only">resume</span></a>
+        </div>
       </div>
     </header>
 
@@ -45,29 +57,45 @@ const highlights = [
       <div class="section-head">
         <h2 class="label">Highlights</h2>
       </div>
-      <ul class="highlights">
-        {highlights.map((h) => <li><a href={h.href}>{h.text}</a></li>)}
-      </ul>
+      {covered.length === highlights.length
+        ? <LatestCovers posts={covered} books={books} titles={Object.fromEntries(highlights.map((h) => [h.slug, h.text]))} even />
+        : <ul class="highlights">{highlights.map((h) => <li><a href={`/blog/${h.slug}`}>{h.text}</a></li>)}</ul>}
     </section>
 
     <section class="section">
       <div class="section-head">
         <h2 class="label">Journey</h2>
+        <div class="journey-arrows">
+          <button type="button" aria-label="Later"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h14M5 12l6 6M5 12l6 -6" /></svg></button>
+          <button type="button" aria-label="Earlier"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h14M13 18l6 -6M13 6l6 6" /></svg></button>
+        </div>
       </div>
-      <p class="journey-intro" data-previews>{journey.intro}</p>
-      <ol class="timeline">
+      {/* Scrolls sideways (lib/journey-scroll.ts), back in time. Focusable, so
+          the arrow keys scroll it too. */}
+      <ol class="timeline" tabindex="0" aria-label="Journey, newest first">
         {entries.map((e) => (
           <li class="timeline-entry" data-draft={e.draft ? "" : undefined}>
-            <p class="timeline-when">{e.when}</p>
-            <div>
-              <p class="label">{e.kind}</p>
-              <h3>{e.title}</h3>
-              {e.text.map((t) => <p data-previews>{t}</p>)}
-              {e.links && (
-                <ul class="links">
-                  {e.links.map((l) => <li><a class="entry-link" href={l.href}><span class="screen-only">{l.label}</span></a></li>)}
-                </ul>
-              )}
+            <div class="timeline-head">
+              <p class="timeline-when">{e.when}</p>
+              <div class="timeline-name">
+                <span class="timeline-mark" aria-hidden="true">
+                  {typeof e.logo === "string" && <img src={`/logos/${e.logo}`} alt="" width="20" height="20" />}
+                  {typeof e.logo === "object" && <><img class="on-light" src={`/logos/${e.logo.light}`} alt="" width="20" height="20" /><img class="on-dark" src={`/logos/${e.logo.dark}`} alt="" width="20" height="20" /></>}
+                  {e.icon && <svg viewBox="0 0 24 24" width="20" height="20">{journeyIcons[e.icon].map((d) => <path d={d} />)}</svg>}
+                </span>
+                <div>
+                  <h3>{e.title}</h3>
+                  <p class="timeline-as">{e.as}</p>
+                </div>
+              </div>
+            </div>
+            <div class="timeline-text" data-previews>
+              {e.text.map((p, i) => (
+                <div>
+                  <p>{p}</p>
+                  {e.links && i === e.text.length - 1 && <ul class="links">{e.links.map((l) => <li><a href={l.href}>{l.label}</a></li>)}</ul>}
+                </div>
+              ))}
             </div>
           </li>
         ))}
@@ -77,6 +105,6 @@ const highlights = [
 </Base>
 
 <script>
-  import { bindIntroMap } from "../lib/intro-map";
-  bindIntroMap();
+  import { bindJourney } from "../lib/journey-scroll";
+  bindJourney();
 </script>
