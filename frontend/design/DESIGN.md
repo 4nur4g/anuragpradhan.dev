@@ -65,7 +65,7 @@ focus ring and (as a tint) text selection. Body text, headings, dates and the na
 - each book's cloth (`CLOTHS`, `lib/bookshelf.ts`), with the ink `#1e1c22` drawn on it, the
   same in both themes;
 - the series covers' gradients (`SKIES`, `components/SeriesCovers.astro`);
-- the "Open to work" dot, green `#2f9e64` (`#4cc988` in dark);
+- the "Open to conversations" dot, green `#2f9e64` (`#4cc988` in dark);
 - a fine noise over every cover (`.noise`, 22%, `hard-light`).
 
 **Corners are square everywhere**: cards, menus, chips, buttons, covers, code. The one rounded
@@ -194,7 +194,7 @@ open.
 2. **Profile** (an h-card): a 100px photo (76px on a phone) with the site's one rounded corner,
    in two layers (the person cut out over the flowers) that tilt apart toward a mouse pointer
    (`tiltPhoto`; not on touch or under reduced motion). Beside it the name (h1), "Software
-   Developer at Clueso" with Clueso's logo, and the place; at right, "Open to work" after a
+   Developer at Clueso" with Clueso's logo, and the place; at right, "Open to conversations" after a
    blinking green square. Then a two-line bio, and a row of actions: **Say hello ↗** (a
    bordered button that fills with the ink on hover), the contact icons (Tabler outline,
    in 40px targets, `rel="me"`), and **Resume** after a hairline. Hovering or focusing a social
@@ -481,7 +481,7 @@ disclosure's height.
   frame under reduced motion or without WebGL.
 - **The profile photo** tilts toward a mouse pointer, its two layers parting (500ms out,
   140ms while following).
-- **"Open to work"**: its square blinks, every 1.6s.
+- **"Open to conversations"**: its square blinks, every 1.6s.
 - **Covers:** hover or focus plays the cover's drawing once, 1.9s, each in its own way (the
   globe turns, the hourglass flips), still at both ends. Titles turn the accent in 120ms.
 - **Series covers:** the arrow under the cover slides 4px; the cover stays put.
