@@ -568,8 +568,7 @@ h1 { letter-spacing: -0.02em; }
 }
 .post-item:hover { color: var(--fg); text-decoration: none; }
 
-.post-item time,
-.post-item .aside {
+.post-item time {
   font-family: var(--font-mono);
   font-size: 13px;
   color: var(--fg-faint);
@@ -589,14 +588,6 @@ h1 { letter-spacing: -0.02em; }
   transition: color var(--dur-1) var(--ease-out);
 }
 .post-item:hover .title { color: var(--accent); }
-
-.post-item .excerpt {
-  display: block;
-  font-size: 14px;
-  color: var(--fg-muted);
-  font-weight: 400;
-  margin-top: 2px;
-}
 
 /* The homepage: a narrower first column ("01", "08" fit in it), so titles
    rarely wrap. */

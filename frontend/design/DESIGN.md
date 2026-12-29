@@ -109,7 +109,8 @@ loaded; rare `<em>` gets a synthesized slant.
 | Prose h2, after an accent `§` | Geist Serif | 28px (25px phone) / 1.25 | 400 |
 | Prose h3 | Geist Serif | 22px / 1.35 | 400 |
 | Latest's lead cover title | Geist Serif | 32px (27px phone) | 400 |
-| Cover titles (Latest, Related) | Geist Serif | 19px (17px phone); Related 18px | 400 |
+| Cover titles (Latest, Related, four on a series or tag page) | Geist Serif | 19px (17px phone); Related 18px | 400 |
+| Cover titles three across (Highlights, a series' or tag's posts) | Geist Serif | 24px from 1180px, 19px below (17px phone) | 400 |
 | Series cover title | Geist Serif | 28px, on the cover | 400 |
 | Journey entry title | Geist Serif | 22px (20px phone) | 400 |
 | Topic names (Tags), admin form section titles | Geist Serif | 22px | 400 |
@@ -280,7 +281,9 @@ parts", the first word linking to the index), the h1 and the standfirst; beside 
 its homepage cover has (`skyFor`, by its place in the homepage's order) with its name in 28px
 serif and "N PARTS" in mono. Then **Parts**: the posts in order as covers three across
 (`LatestCovers`, `even`), "PART 2" in faint mono over each title; on a phone, his list form,
-the cover beside the words.
+the cover beside the words. Exactly four parts would leave one alone on a second row, so four
+go `four` across from 1180px, in the four equal columns and 19px titles of the homepage's
+Latest, and two across from 641px.
 
 **Tags** (`/tags`): on the wide column, the title and standfirst, then the topics in a grid,
 three across from 1180px, two from 641px, one on a phone. A topic is the About journey's
@@ -290,7 +293,7 @@ the name and icon turn the accent.
 
 **A tag** (`/tags/[slug]`): on the wide column, the meta line ("Tag · 7 posts"), the h1 beside
 its 48px icon tile, the standfirst, then its posts as covers three across (`LatestCovers`,
-`even`), newest first.
+`even`), newest first; exactly four go four across, as a series' parts do.
 
 **About** (`pages/about.astro`) — on the wide column. From 1180px the intro is two halves: the
 64px "About" on the left; the bio, the PDF button and "→ resume" on the right. Then

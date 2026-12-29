@@ -34,7 +34,7 @@ const tagged = [...(tag?.posts ?? [])].sort((a, b) => b.published_at.localeCompa
       </header>
       <section aria-labelledby="posts">
         <h2 class="visually-hidden" id="posts">Posts</h2>
-        <LatestCovers posts={tagged} books={books} even />
+        <LatestCovers posts={tagged} books={books} even four={tagged.length === 4} />
       </section>
     </article>
   </Base>

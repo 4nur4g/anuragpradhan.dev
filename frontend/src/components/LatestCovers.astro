@@ -6,17 +6,18 @@
 // three across, each under its own words (`titles`) in place of the post's.
 // Related posts, at the end of a post, are `small`: the same in its column.
 // A series page numbers its parts: `kickers`, a quiet mono line over each
-// title ("Part 2").
+// title ("Part 2"). A series or tag page with exactly four posts sets them
+// `four` across from 1180px, so none is left alone on a second row.
 import PostMeta from "./PostMeta.astro";
 import type { Post } from "../lib/api";
 import { artBox, INK, type Book } from "../lib/bookshelf";
 
-interface Props { posts: Post[]; books: Map<string, Book>; even?: boolean; small?: boolean; titles?: Record<string, string>; kickers?: Record<string, string> }
-const { posts, books, even = false, small = false, titles = {}, kickers = {} } = Astro.props;
+interface Props { posts: Post[]; books: Map<string, Book>; even?: boolean; small?: boolean; titles?: Record<string, string>; kickers?: Record<string, string>; four?: boolean }
+const { posts, books, even = false, small = false, titles = {}, kickers = {}, four = false } = Astro.props;
 const rows = Math.max(1, Math.ceil((posts.length - 1) / 2));
 ---
 
-<ol class:list={["latest-covers", { even, small }]} style={`--rows: ${rows}; --ink: ${INK}`}>
+<ol class:list={["latest-covers", { even, small, four }]} style={`--rows: ${rows}; --ink: ${INK}`}>
   {posts.map((p, i) => {
     const book = books.get(p.slug);
     return (
@@ -70,6 +71,13 @@ const rows = Math.max(1, Math.ceil((posts.length - 1) / 2));
   }
   .even { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   @media (min-width: 1180px) { .even h3 { font-size: 24px; line-height: 1.2; } }
+  /* Four, even: two across on a tablet; from 1180px the four columns and
+     19px titles of the homepage's Latest. */
+  @media (min-width: 641px) { .even.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1180px) {
+    .even.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .even.four h3 { font-size: 19px; line-height: 1.25; }
+  }
   /* In a post's column there's room for the date, not the read time too. */
   @media (min-width: 641px) {
     .even.small h3 { margin-top: 14px; font-size: 18px; line-height: 1.25; }

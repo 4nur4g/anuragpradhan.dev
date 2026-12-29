@@ -7,7 +7,7 @@ interface Props {
   posts: (Post | AdminPost)[];
   /** Admin mode: drafts and scheduled posts are labelled, and every row gets an edit link. */
   admin?: boolean;
-  /** The day of the month ("08", under a month heading) and the title alone, no excerpt. */
+  /** The day of the month ("08", under a month heading) in place of the whole date. */
   compact?: boolean;
 }
 
@@ -24,7 +24,6 @@ const { posts, admin = false, compact = false } = Astro.props;
         <span>
           <span class="title">{post.title}</span>
           {admin && "status" in post && <StatusTag status={visibility(post)} />}
-          {!compact && post.description && <span class="excerpt">{post.description}</span>}
         </span>
       </a>
     );

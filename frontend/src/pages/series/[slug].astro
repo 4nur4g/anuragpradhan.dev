@@ -46,6 +46,7 @@ const count = `${parts.length} ${parts.length === 1 ? "part" : "parts"}`;
           books={books}
           kickers={Object.fromEntries(parts.map((p) => [p.slug, `Part ${p.part}`]))}
           even
+          four={parts.length === 4}
         />
       </section>
     </article>
