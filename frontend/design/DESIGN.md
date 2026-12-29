@@ -3,7 +3,10 @@
 This describes the site as the code draws it: Kamal's redesign (December 2026), merged in #15.
 The live implementation is [`../src/styles/global.css`](../src/styles/global.css) and the
 components' own `<style>` blocks. When this document and the code disagree, the code wins and
-this document should be corrected. [`boat-dev-design-notes.md`](./boat-dev-design-notes.md) and
+this document should be corrected. Kamal drew the homepage, Writings, a post, About, the search
+menu, the header and the footer. The resume, Series, Tags, a series or tag page, Not found,
+login, the MCP sign-in and the admin came later: they extend his redesign with his components
+and measurements, but he didn't draw them. [`boat-dev-design-notes.md`](./boat-dev-design-notes.md) and
 [`mockups/`](./mockups/) are kept as the original references; the site has moved on from both.
 
 **Principle:** documentation written by someone with taste, not a landing page. Content first,
@@ -64,7 +67,8 @@ focus ring and (as a tint) text selection. Body text, headings, dates and the na
   (`lib/hero-banner.ts`), brightened 1.55× on the dark page;
 - each book's cloth (`CLOTHS`, `lib/bookshelf.ts`), with the ink `#1e1c22` drawn on it, the
   same in both themes;
-- the series covers' gradients (`SKIES`, `components/SeriesCovers.astro`);
+- the series covers' gradients (`SKIES`, `lib/skies.ts`), on the homepage's covers and each
+  series page's;
 - the "Open to conversations" dot, green `#2f9e64` (`#4cc988` in dark);
 - a fine noise over every cover (`.noise`, 22%, `hard-light`).
 
@@ -89,9 +93,8 @@ One family, self-hosted by Astro's Fonts API (`astro.config.mjs`) with metric-ma
 | Face | Source | For | Loaded |
 |---|---|---|---|
 | Geist Serif 400 | Fontsource | every headline | preloaded, every page |
-| Geist 400–600 (variable, upright) | Google | everything you read | preloaded, every page |
+| Geist 400–600 (variable, upright) | Google | everything you read, and the printed resume | preloaded, every page |
 | Geist Mono 400, 500, 700 | our subset (`src/assets/fonts/geist-mono/`) | dates, labels, nav, the wordmark (500), code (700 for the syntax theme's bold) | 400 and 500 preloaded; 700 on use |
-| Geist Sans 400, 500, 600 (static) | Fontsource | the printed resume | `/resume` only; preloaded only for the PDF printer |
 
 **Geist Serif has one weight**, so headlines stand out by size, not weight. `html` sets
 `font-synthesis-weight: none`, so a browser never fakes a bold serif. Geist has no italics
@@ -100,16 +103,18 @@ loaded; rare `<em>` gets a synthesized slant.
 | Role | Family | Size | Weight |
 |---|---|---|---|
 | Homepage name (h1) | Geist Serif | 42px (31px phone) / 1 | 400 |
-| About title | Geist Serif | 50px; 64px from 1180px; 42px phone | 400 |
+| About, resume and Not found titles | Geist Serif | 50px; 64px from 1180px; 42px phone | 400 |
 | Post title (h1) | Geist Serif | 45px (34px phone) / 1.12 | 400 |
-| Page title (h1: Writings, Series, Tags) | Geist Serif | 45px / 1.12 | 400 |
+| Page title (h1: Writings, Series, Tags, a series or tag; admin, login, MCP sign-in, the editor's title) | Geist Serif | 45px (34px phone) / 1.12 | 400 |
 | Prose h2, after an accent `§` | Geist Serif | 28px (25px phone) / 1.25 | 400 |
 | Prose h3 | Geist Serif | 22px / 1.35 | 400 |
 | Latest's lead cover title | Geist Serif | 32px (27px phone) | 400 |
-| Cover titles (Latest, Related) | Geist Serif | 19px (17px phone); Related 18px | 400 |
+| Cover titles (Latest, Related, four on a series or tag page) | Geist Serif | 19px (17px phone); Related 18px | 400 |
+| Cover titles three across (Highlights, a series' or tag's posts) | Geist Serif | 24px from 1180px, 19px below (17px phone) | 400 |
 | Series cover title | Geist Serif | 28px, on the cover | 400 |
 | Journey entry title | Geist Serif | 22px (20px phone) | 400 |
-| Post-list titles (series, tags) | Geist Serif | 19px / 1.35 | 400 |
+| Topic names (Tags), admin form section titles | Geist Serif | 22px | 400 |
+| Resume role and project titles | Geist | 16px | 600 |
 | Standfirst | Geist | 18px (17px phone) / 1.55, `--fg-muted` | 400 |
 | Body, prose | Geist | **17px / 1.7** | 400 |
 | Archive titles (All writing) | Geist | 15px / 1.45 | 400 |
@@ -138,10 +143,12 @@ syntax theme (`code.css`).
 ## 3. Layout
 
 - **Two widths.** One column, `--measure-read`: 640px with 24px gutters (592px of text). The
-  homepage, a post page, Writings and About take Base's `wide` prop, and from 1180px
-  `body.wide` sets `--measure` to `--measure-home`, **1120px** (1072px inside the gutters);
-  the header's and footer's content follow it. Below 1180px `wide` changes nothing. Series,
-  tags, the resume and 404 keep the 640px column.
+  homepage, a post page, Writings, About, the resume, Series, Tags, a series or tag page, Not
+  found and the admin's All posts take Base's `wide` prop, and from 1180px `body.wide` sets
+  `--measure` to `--measure-home`, **1120px** (1072px inside the gutters); the header's and
+  footer's content follow it. Below 1180px `wide` changes nothing. Login, the MCP sign-in and
+  the admin's other pages keep the 640px column, and the editor's writing column stays as wide
+  as a post.
 - **A post from 1180px** is a grid on the wide column: the contents in the left track,
   sticky, and the post itself (meta line, cover, title, body, end) in a 640px track on the
   right, 56px from it.
@@ -264,12 +271,29 @@ plain list by topic, two columns from 1180px, titles with their dates.
   the posts sharing the most tags, newest first among equals, never the post's own series
   (`related`, `lib/reader.ts`).
 
-**Series and tag pages** keep the 640px column: a mono meta line ("Series · 4 parts", "Tag · 7
-posts", the first word linking to the index), the h1, the standfirst, then post-list rows.
-`/series` and `/tags` list every series or tag the same way. A **post-list row** is a 104px
-first column (the date, "Part 2" or "4 posts" in 13px faint mono) and the title in 19px serif
-with a 14px muted excerpt; the whole row is the link, and on hover the title turns the accent
-and a row with an excerpt fills with `--surface` out to the column's edges.
+**Series** (`/series`): on the wide column, the title as on Writings, the standfirst, then
+every series as the homepage's covers (`SeriesCovers`), in the homepage's order, so each keeps
+its gradient.
+
+**A series** (`/series/[slug]`): on the wide column. The intro: a mono meta line ("Series · 4
+parts", the first word linking to the index), the h1 and the standfirst; beside them from
+1180px (two halves, as About's), under them below, the series' own cover, 3:2, in the gradient
+its homepage cover has (`skyFor`, by its place in the homepage's order) with its name in 28px
+serif and "N PARTS" in mono. Then **Parts**: the posts in order as covers three across
+(`LatestCovers`, `even`), "PART 2" in faint mono over each title; on a phone, his list form,
+the cover beside the words. Exactly four parts would leave one alone on a second row, so four
+go `four` across from 1180px, in the four equal columns and 19px titles of the homepage's
+Latest, and two across from 641px.
+
+**Tags** (`/tags`): on the wide column, the title and standfirst, then the topics in a grid,
+three across from 1180px, two from 641px, one on a phone. A topic is the About journey's
+48px bordered tile holding its Tabler icon, the name (22px serif, an h2) with its count in 12px
+faint mono under it, and its description muted below. The whole topic is the link; on hover
+the name and icon turn the accent.
+
+**A tag** (`/tags/[slug]`): on the wide column, the meta line ("Tag · 7 posts"), the h1 beside
+its 48px icon tile, the standfirst, then its posts as covers three across (`LatestCovers`,
+`even`), newest first; exactly four go four across, as a series' parts do.
 
 **About** (`pages/about.astro`) — on the wide column. From 1180px the intro is two halves: the
 64px "About" on the left; the bio, the PDF button and "→ resume" on the right. Then
@@ -285,11 +309,25 @@ the section head (Later, Earlier) step through it, and the list is focusable, so
 scroll it. The right edge fades while there's more. An entry marked `draft: true` shows,
 dimmed, only in `pnpm dev`. In print the timeline is a plain column.
 
-**Resume** (`/resume`) — the 640px column: name (44px, 34px phone), the contact links as mono
-words (the PDF needs the URLs written out), the PDF button, then education, experience,
-projects and skills. A school's 40px logo sits beside its entry. See §5 for print.
+**Resume** (`/resume`): on the wide column. From 1180px the head is two halves, as About's:
+the name at About's title size on the left; the tagline, the contact links as mono words and
+the PDF button on the right. Below it the body takes the paper's two columns, the resume's
+`layout.main` on the left (the wider, 1.35 to 1) and `layout.side` on the right; the head
+shares those tracks, so the tagline starts where the side column does. Under 1180px it's one
+column in `layout.screen`'s order. Section labels are the accent mono labels. A role's title
+stays in the bold sans (in the light serif it would be quieter than the bold leads of its
+bullets), with its dates at its right in faint mono and the place after them; on a phone the
+dates go under the title. A project's link sits at the right of its title, named from its URL
+(`github` for GitHub, otherwise the host, as `spintalk.tv`), and its stack follows its bullets
+as small square outlined chips. Skill areas are the ink, their lists muted. A school's 40px
+logo sits beside its entry. `?draft` (an admin's draft, with a notice) and `?draft=embed` (the
+editor's narrow preview) still render, as do a draft role's tags. See §5 for print.
 
-**404** — "Not found", links home, to series and to tags, and the five newest posts.
+**Not found** (404 and any unknown post, series or tag): on the wide column. From 1180px the
+intro is two halves, as About's: "Not found" at About's title size on the left; a line and
+links home, to writings, series and tags on the right. Then **Newest**: the three newest posts
+as covers (`LatestCovers`, `even`). With the API down, the 404 still renders without them (an
+unknown slug can't: its page has to ask the API whether the slug exists).
 
 **Footer** — 12px mono, `--fg-faint`: the copyright at left, `rss` and `github` at right in
 `--fg-muted`, in 40px-tall tap targets. Stacks under 600px.
@@ -376,21 +414,32 @@ Reduced motion: nothing fades or eases. The expand control isn't printed.
 Printing gives a plain, light A4 page (`@page`: A4, 11mm 16mm 12mm), whatever theme the screen
 shows. The print tokens are the light theme's on plain white: text and headings `#111111`,
 `--fg-muted` `#54514b`, `--fg-faint` `#605c55`, links the accent `#3454b0` (clickable in a
-PDF), rules `#d6d1c4` at full strength. Section labels and the wordmark's `.dev` print in
-`--fg-faint` (print sets `--accent` to it), so the blue marks only what can be clicked. Every
-ink is over 6.6:1 on white and holds in black and white.
+PDF), rules `#d6d1c4` at full strength. Labels print in `--fg-faint` (print sets `--accent` to
+it), so the blue marks only what can be clicked, except on the resume, whose section labels and
+`.dev` are the blue. Every ink is over 6.6:1 on white and holds in black and white.
 
-The header, footer, banner, contents, PDF button and expand controls aren't printed. The
-resume prints in two columns: the masthead (the wordmark, and "resume · updated" with the
-date) and the name across the top, experience on the left, education, skills and projects on the right, at 10pt. The name is
-the display serif at 22pt; section heads are 8pt uppercase mono labels, unruled, as on screen.
-A school's logo prints at 32px beside its entry; paper is light, so the dark theme's white disc
-never prints.
+The header, footer, banner, contents, PDF button and expand controls aren't printed.
 
-The printed Geist is a second, static copy (`--font-geist-print`), loaded on `/resume` only and
-preloaded when the printer asks (`?print=`): Chrome's PDF writer can't subset a variable font,
-so the screen's variable Geist would go into the PDF as unnamed Type 3 glyphs. The API prints
-each published resume version this way to `resume.pdf` (`backend/internal/resume/print.go`).
+**The resume** is one A4 page at 10pt. The head runs across the top: the name in the display
+serif at 30pt, weight 400, then `.dev` after it, smaller and spaced, in the blue. That `.dev`
+is drawn, an inline SVG path (`components/resume/DevMark.astro`) inside a link to the resume's
+`site`, so it is neither selectable nor extracted as text; it isn't shown on screen. Under the
+name the tagline on one line, then the contacts in a row, muted with a hairline underline. The
+body is the screen's two columns, 1.35 to 1 and 7mm apart: `layout.main` (experience) on the
+left, `layout.side` (education, skills, projects) on the right. Section heads are 8pt uppercase
+mono labels in the blue, unruled, 7mm apart. A role's title (10.5pt bold sans) has its short
+dates at its right in 7pt mono and no place; education prints years only, then the place. A
+project's link sits at the right of its title with no arrow, and its stack follows its 9pt
+bullets as 6.5pt square outlined tags. Each skill area runs inline into its list, the area dark
+and the list muted. A school's logo prints at 32px beside its entry; paper is light, so the dark
+theme's white disc never prints.
+
+The resume prints in the screen's variable Geist. Chrome's PDF writer can't subset a variable
+font, so the text goes into the PDF as Type 3 glyphs; a static copy of Geist Sans printed that
+way too and, worse, macOS's PDFKit then split its words when searching or copying ("Softwar / e
+Enginee / r", 1 of 8 test phrases found), where the variable face gives 8 of 8. So there's no
+separate print font. The API prints each published resume version through `/resume?print=`
+(a token signed with the admin token) to `resume.pdf` (`backend/internal/resume/print.go`).
 
 ## 6. Metadata and SEO
 
@@ -494,8 +543,8 @@ disclosure's height.
 - **Navigation:** the 120ms crossfade, and the header's slide between widths (§8).
 - **Disclosures:** the contents box below 1180px opens by its height in 220ms and closes in
   150ms (`interpolate-size`), instant where unsupported.
-- **Admin:** toasts and notices fade and rise in; save status crossfades; buttons give a pixel
-  while pressed.
+- **Admin:** toasts and notices fade and rise in; save status crossfades; a button fills with
+  the ink on hover, as "Say hello" does, and gives a pixel while pressed.
 
 **Reduced motion** (`prefers-reduced-motion: reduce`) is one switch at the end of `global.css`:
 every transition and animation runs in 0.01ms (so `transitionend` still fires), loops stop,

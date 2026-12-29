@@ -19,7 +19,7 @@ export interface Resume {
   schema_version: 2;
   name: string;
   /**
-   * Where the live version lives; the PDF masthead links here.
+   * Where the live version lives; the PDF's ".dev" after the name links here.
    */
   site: string;
   tagline: string;
@@ -65,7 +65,7 @@ export interface Link {
   print: string;
 }
 /**
- * Which sections appear, and where. On paper there are two columns, main and side; on screen there is one, in screen order. A section left out of all three lists is hidden.
+ * Which sections appear, and where. On paper, and on a screen from 1180px wide, there are two columns, main and side; on a narrower screen there is one, in screen order. A section left out of all three lists is hidden.
  *
  * This interface was referenced by `Resume`'s JSON-Schema
  * via the `definition` "Layout".
@@ -80,7 +80,7 @@ export interface Layout {
    */
   side: SectionKey[];
   /**
-   * Every section in main and side, each once, in the order a phone or browser shows them.
+   * Every section in main and side, each once, in the order a phone or a narrow window shows them.
    *
    * @maxItems 4
    */
@@ -118,7 +118,7 @@ export interface Role {
 export interface Project {
   name: string;
   /**
-   * The repository, shown as a "→ github" link beside the name.
+   * The repository or the site, linked beside the name as "github" for a GitHub address and as its hostname otherwise.
    */
   url?: string;
   /**

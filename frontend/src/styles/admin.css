@@ -24,16 +24,8 @@
 /* `hidden` always hides, whatever display a component sets. */
 [hidden] { display: none !important; }
 
-/* The small uppercase label: fields, table headings, panel sections. Not
-   inside an SVG: mermaid drawings use "label" for their own text. */
-.label:not(svg *) {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 400;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--fg-faint);
-}
+/* Labels are the site's own (global.css, .label: 12px accent mono,
+   uppercase), on fields, table heads and panel sections alike. */
 
 /* A control that's only text: bar links, tools, "edit", close buttons. */
 .quiet {
@@ -64,14 +56,15 @@
   cursor: pointer;
   text-decoration: none;
 }
-.button:hover { border-color: var(--fg-faint); text-decoration: none; color: var(--fg); }
+/* Hovered, it fills with the ink, as the homepage's "Say hello" does. */
+.button:hover:not(:disabled) { background: var(--fg-heading); border-color: var(--fg-heading); color: var(--bg); text-decoration: none; }
 /* Pressed: it gives a pixel, and its border darkens, for as long as it's
    held. */
-.button, .move { transition: transform var(--dur-press) var(--ease-out), border-color var(--dur-press) var(--ease-out), opacity var(--dur-press) var(--ease-out); }
+.button, .move { transition: transform var(--dur-press) var(--ease-out), border-color var(--dur-press) var(--ease-out), opacity var(--dur-press) var(--ease-out), background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out); }
 .button:active:not(:disabled, [aria-busy="true"]),
 .move:active:not(:disabled) { transform: translateY(1px); border-color: var(--fg-muted); }
 .button.primary { background: var(--fg-heading); color: var(--bg); border-color: var(--fg-heading); }
-.button.primary:hover { opacity: 0.85; color: var(--bg); }
+.button.primary:hover:not(:disabled) { opacity: 0.85; }
 .button:disabled { opacity: 0.5; cursor: not-allowed; }
 /* Working: says so in its label (publishing…), and pulses. */
 .button[aria-busy="true"] { opacity: 1; cursor: progress; animation: busy 1.2s ease-in-out infinite; }
@@ -283,6 +276,13 @@
 @media (max-width: 480px) { .admin-bar .wrap { flex-wrap: wrap; gap: 4px 14px; padding-block: 8px; } }
 .admin-bar form { margin: 0; display: flex; }
 
+/* ----------------------------------------------------------- page titles */
+/* The redesign's page title (Writings, Series, Tags): the serif at 45px,
+   34px on a phone. Admin pages, /login and the MCP sign-in. */
+.hero h1 { margin: 16px 0 0; font-size: 45px; font-weight: 400; line-height: 1.12; letter-spacing: -0.02em; }
+@media (max-width: 600px) { .hero h1 { font-size: 34px; } }
+.hero h1 + .notice { margin-top: 24px; }
+
 /* ------------------------------------------------------------ post lists */
 .admin-row { display: flex; align-items: baseline; gap: 12px; }
 .admin-row .post-item { flex: 1; }
@@ -295,7 +295,8 @@
 .post-notice { margin-bottom: 24px; font-family: var(--font-mono); font-size: 12px; }
 
 /* ----------------------------------------------------------------- login */
-.login-form { display: grid; gap: 16px; max-width: 320px; margin-top: 24px; }
+.login-form { display: grid; gap: 20px; max-width: 320px; margin-top: 32px; }
+.login-form .field { gap: 8px; }
 .login-form .button { justify-self: start; }
 
 /* ---------------------------------------------------------------- editor */
@@ -367,14 +368,15 @@
   background: none;
   color: var(--fg-heading);
   font-family: var(--font-display);
-  font-size: 44px;
-  font-weight: 500;
-  line-height: 1.1;
-  letter-spacing: -0.01em;
+  font-size: 45px;
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
 }
 .editor-title:focus { outline: none; }
 .editor-title::placeholder { color: var(--fg-faint); opacity: 0.6; }
-@media (max-width: 640px) { .editor-title { font-size: 30px; } }
+/* A post's title: 45px, 34px on a phone (global.css, .article-head h1). */
+@media (max-width: 600px) { .editor-title, .editor-preview-title { font-size: 34px; } }
 
 .editor-meta {
   display: flex;
@@ -424,9 +426,10 @@
 }
 .editor-preview-title {
   font-family: var(--font-display);
-  font-size: 44px;
-  font-weight: 500;
-  line-height: 1.1;
+  font-size: 45px;
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
   margin: 0 0 32px;
   color: var(--fg-heading);
 }
@@ -486,16 +489,11 @@
 
 /* -------------------------------------------------------------- post table */
 .admin-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 24px; }
-.admin-table th {
-  text-align: left;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 400;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--fg-faint);
-  padding: 6px 8px 6px 0;
-}
+/* Heads are the site's labels (th.label); titles in the ink turn the
+   accent on hover, as a cover's or the archive's do. */
+.admin-table th { text-align: left; white-space: nowrap; padding: 6px 8px 6px 0; }
+.admin-table td > a:first-child { color: var(--fg-heading); text-decoration: none; transition: color var(--dur-1) var(--ease-out); }
+.admin-table td > a:first-child:hover { color: var(--accent); }
 .admin-table td { padding: 10px 8px 10px 0; border-top: 1px solid var(--rule); vertical-align: baseline; }
 .admin-table td:last-child { text-align: right; padding-right: 0; }
 .admin-table .mono { font-family: var(--font-mono); font-size: 12px; color: var(--fg-muted); white-space: nowrap; }
@@ -505,6 +503,25 @@
   .admin-table { width: calc(100% + 2 * var(--gutter)); margin-inline: calc(-1 * var(--gutter)); }
   .admin-table :is(th, td):first-child { padding-left: var(--gutter); }
   .admin-table :is(th, td):last-child { padding-right: var(--gutter); }
+}
+/* On a phone four columns leave the title a strip. Each row is a line
+   instead: the title across the column, then the date, the edited line
+   and "edit" on one quiet mono line under it. The heads stay for screen
+   readers only. */
+@media (max-width: 640px) {
+  .admin-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .admin-table tbody { display: block; }
+  .admin-table tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 0; padding: 12px 0; border-top: 1px solid var(--rule); }
+  .admin-table td { display: block; padding: 0; border-top: 0; }
+  .admin-table td:first-child { flex: 1 0 100%; }
+  .admin-table td:last-child { text-align: left; }
+  .admin-table td.mono + td.mono::before { content: "·"; content: "·" / ""; margin-inline: 8px; color: var(--fg-faint); }
+}
+/* At 320px the longest line ("Sep 24, 2026 · Dec 29, 2026 · cli · edit")
+   needs the stack chips' 11px to stay one line. */
+@media (max-width: 359px) {
+  .admin-table .mono { font-size: 11px; }
+  .admin-table td.mono + td.mono::before { margin-inline: 6px; }
 }
 
 /* --------------------------------------------------------- resume editor */
@@ -562,8 +579,8 @@
   gap: 8px;
   margin: 0 0 14px;
   font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 600;
+  font-size: 22px;
+  font-weight: 400;
   letter-spacing: -0.01em;
   color: var(--fg-heading);
 }
@@ -863,14 +880,18 @@ fieldset.field > legend { padding: 0; margin-bottom: 6px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { position: relative; display: inline-flex; cursor: pointer; }
 .editor-chips .chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+/* The homepage's tag chips (global.css, .tag-chip): a square at 60% of
+   --control, filled with --surface on hover. */
 .chip span {
-  font-family: var(--font-mono);
-  font-size: 12px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.3;
   padding: 4px 10px;
-  border: 1px solid var(--rule);
+  border: 1px solid color-mix(in srgb, var(--control) 60%, transparent);
   color: var(--fg-muted);
+  transition: border-color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
 }
-.chip:hover span { border-color: var(--fg-faint); color: var(--fg); }
+.chip:hover span { border-color: var(--control); background: var(--surface); color: var(--fg-heading); }
 .chip input:checked + span { background: var(--fg-heading); border-color: var(--fg-heading); color: var(--bg); }
 .chip input:focus-visible + span { outline: 1.5px solid var(--link); outline-offset: 2px; }
 .chip.unlisted span { border-style: dashed; }

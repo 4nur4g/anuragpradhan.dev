@@ -23,16 +23,12 @@ interface Props {
   adminStyles?: boolean;
   /** Just the page: no header, admin bar or footer (the editor). */
   bare?: boolean;
-  /** The homepage: from 1180px its column widens to the home measure
-   *  (global.css, body.wide), for browsing rather than reading. */
+  /** From 1180px the column widens to the home measure (global.css,
+   *  body.wide), for browsing rather than reading. */
   wide?: boolean;
   /** Keep this response out of every cache: it's missing something that
    *  will be back shortly (see the homepage's contact links). */
   uncached?: boolean;
-  /** The printed resume's body face (static Geist, global.css @media
-   *  print). Declared, not downloaded, on screen; preloaded when the PDF
-   *  printer asks, so it's there before the page is printed. */
-  printFont?: boolean;
 }
 
 const SITE_NAME = "Anurag Pradhan";
@@ -46,11 +42,8 @@ const {
   bare,
   wide,
   uncached,
-  printFont,
 } = Astro.props;
 const admin = Astro.locals.admin;
-// The resume printer's request (src/lib/print.ts).
-const printing = Astro.locals.printVersion !== undefined;
 
 const fullTitle = title ? `${title} — ${SITE_NAME}` : SITE_NAME;
 const canonical = new URL(Astro.url.pathname, SITE_URL).href;
@@ -101,9 +94,6 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
     {/* Mono 400 and 500 set the header and the labels on every page; 700
         (code's bold) loads on use. */}
     <Font cssVariable="--font-geist-mono" preload={[{ weight: 400 }, { weight: 500 }]} />
-    {/* Preloaded for the printer only: on screen, @media print rules don't
-        fetch their fonts, so they'd still be loading at print time. */}
-    {printFont && <Font cssVariable="--font-geist-print" preload={printing} />}
 
     {/* Theme before first paint, and again after every client-side swap (the
         swap replaces <html>'s attributes, which would drop .dark). */}

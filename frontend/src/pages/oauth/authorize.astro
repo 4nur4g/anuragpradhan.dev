@@ -105,10 +105,17 @@ if (post && check.ok && form) {
 </Base>
 
 <style>
+  /* The standfirst under a page title (global.css). */
   .oauth-lede {
+    margin: 14px 0 0;
     max-width: 34rem;
+    font-size: 17px;
+    line-height: 1.55;
     color: var(--fg-muted);
+    text-wrap: pretty;
   }
+  .oauth-lede + :global(.notice),
+  :global(.notice) + .oauth-lede { margin-top: 20px; }
   .oauth-actions {
     display: flex;
     gap: 0.75rem;

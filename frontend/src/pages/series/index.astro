@@ -1,31 +1,27 @@
 ---
+import SeriesCovers from "../../components/SeriesCovers.astro";
 import Base from "../../layouts/Base.astro";
 import { getHome } from "../../lib/api";
 
-// In homepage order; only series with a part on the site.
+// In homepage order, so each series keeps its homepage cover's gradient;
+// only series with a part on the site.
 const { series } = await getHome();
 ---
 
-<Base title="Series" description="Posts that go together, in the order to read them.">
+<Base title="Series" description="Posts that go together, in the order to read them." wide>
   <article class="article wrap">
     <header class="article-head">
       <h1>Series</h1>
       <p class="standfirst">Posts that go together, in the order to read them.</p>
     </header>
-    {series.length > 0 ? (
-      <ul class="post-list">
-        {series.map((s) => (
-          <li>
-            <a class="post-item" href={`/series/${s.slug}`}>
-              <span class="aside">{s.count} {s.count === 1 ? "post" : "posts"}</span>
-              <span>
-                <span class="title">{s.title}</span>
-                {s.description && <span class="excerpt">{s.description}</span>}
-              </span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    ) : <p class="empty">No series yet.</p>}
+    {series.length > 0
+      ? (
+        <section aria-labelledby="all-series">
+          {/* The covers' names are h3s, as under the homepage's "Series" label. */}
+          <h2 class="visually-hidden" id="all-series">All series</h2>
+          <SeriesCovers series={series} />
+        </section>
+      )
+      : <p class="empty">No series yet.</p>}
   </article>
 </Base>

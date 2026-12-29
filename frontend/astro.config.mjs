@@ -66,7 +66,10 @@ export default defineConfig({
   // Self-hosted at build time, with metric-matched fallbacks to avoid layout shift.
   fonts: [
     // Geist (Vercel, OFL), the sans of the site's one family: everything
-    // that isn't a headline, a label or code.
+    // that isn't a headline, a label or code. It prints resume.pdf too:
+    // Chrome embeds this variable face as unnamed Type 3 glyphs, as it did
+    // a static copy we used to load for print, and of the two only this one
+    // gives macOS PDFKit whole words back when it reads the text out.
     {
       provider: fontProviders.google(),
       name: "Geist",
@@ -108,21 +111,6 @@ export default defineConfig({
           { weight: 700, style: "normal", src: ["./src/assets/fonts/geist-mono/GeistMono-700.woff2"] },
         ],
       },
-    },
-    // Geist again, as static per-weight files, for the printed resume only
-    // (global.css, @media print). Chrome's PDF writer can't subset a
-    // variable font, so the variable Geist above goes into resume.pdf as
-    // unnamed Type 3 glyph drawings; static files embed as named TrueType
-    // fonts, which PDF readers and resume parsers handle better. Loaded on
-    // /resume alone (Base.astro's printFont), so screens never fetch it.
-    {
-      provider: fontProviders.fontsource(),
-      name: "Geist Sans",
-      cssVariable: "--font-geist-print",
-      weights: [400, 500, 600],
-      styles: ["normal"],
-      subsets: ["latin"],
-      fallbacks: ["ui-sans-serif", "system-ui", "sans-serif"],
     },
   ],
 });

@@ -1,26 +1,37 @@
 ---
 // Shared by the 404 route and by post, series and tag pages whose slug
-// doesn't exist. Offers the newest posts, and the ways to browse the rest.
-import { listPosts } from "../lib/api";
-import PostList from "./PostList.astro";
+// doesn't exist; each puts it in a `wide` Base. As About's intro from
+// 1180px: the title on the left, the words and the links on the right.
+// Then the newest posts as covers.
+import { listPosts, listTags } from "../lib/api";
+import { buildShelf } from "../lib/bookshelf";
+import LatestCovers from "./LatestCovers.astro";
 
-// A 404 must still render if the API is down.
-const newest = (await listPosts().catch(() => [])).slice(0, 5);
+// A 404 must still render if the API is down: then it's the words and
+// the links alone.
+const [posts, tags] = await Promise.all([listPosts(), listTags()]).catch(() => [[], []] as [Awaited<ReturnType<typeof listPosts>>, Awaited<ReturnType<typeof listTags>>]);
+const newest = posts.slice(0, 3);
+const books = new Map(buildShelf(posts, tags).groups.flatMap((g) => g.books.map((b) => [b.post.slug, b])));
 ---
 
-<section class="hero wrap">
-  <h1>Not found</h1>
-  <p class="subdued">There's nothing at this address. It may have moved, or never existed.</p>
-  <ul class="links">
-    <li><a href="/">home</a></li>
-    <li><a href="/series">series</a></li>
-    <li><a href="/tags">tags</a></li>
-  </ul>
-</section>
+<div class="about home wrap">
+  <header class="about-intro">
+    <h1>Not found</h1>
+    <div>
+      <p>There's nothing at this address. It may have moved, or never existed.</p>
+      <ul class="links">
+        <li><a href="/">home</a></li>
+        <li><a href="/writings">writings</a></li>
+        <li><a href="/series">series</a></li>
+        <li><a href="/tags">tags</a></li>
+      </ul>
+    </div>
+  </header>
 
-{newest.length > 0 && (
-  <section class="section wrap" aria-labelledby="newest">
-    <div class="section-head"><h2 class="label" id="newest">Newest</h2></div>
-    <PostList posts={newest} />
-  </section>
-)}
+  {newest.length > 0 && (
+    <section class="section" aria-labelledby="newest">
+      <div class="section-head"><h2 class="label" id="newest">Newest</h2></div>
+      <LatestCovers posts={newest} books={books} even />
+    </section>
+  )}
+</div>

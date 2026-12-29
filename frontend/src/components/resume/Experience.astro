@@ -9,11 +9,16 @@ interface Props {
 const { items } = Astro.props;
 ---
 
+{/* The dates at the right of the role, and the place beside them on
+    screen; paper leaves the place out (global.css, .resume-place). On a
+    phone the dates go under the role. */}
 {items.map((role) => (
   <div class="resume-entry">
-    <h3>{role.title}, {role.org}{role.draft && <StatusTag status="draft" />}</h3>
+    <div class="entry-title">
+      <h3>{role.title}, {role.org}{role.draft && <StatusTag status="draft" />}</h3>
+      <p class="resume-when">{role.start} – {role.end}<span class="resume-place"> · {role.location}</span></p>
+    </div>
     {role.org_note && <p class="org-note">{role.org_note}</p>}
-    <p class="resume-meta">{role.start} – {role.end} · {role.location}</p>
     <Bullets items={role.bullets} />
   </div>
 ))}

@@ -1,5 +1,6 @@
 ---
 import type { Project } from "../../lib/resume";
+import { linkText } from "../../lib/resume-view";
 import Bullets from "./Bullets.astro";
 
 interface Props {
@@ -8,18 +9,19 @@ interface Props {
 const { items } = Astro.props;
 ---
 
+{/* The link at the right of the name, in words from its address; the
+    stack as small square tags after the bullets. */}
 {items.map((p) => (
   <div class="resume-entry">
     <div class="entry-title">
       <h3>{p.name}</h3>
-      {p.url && (
-        <a class="entry-link" href={p.url}>
-          <span class="screen-only">github</span>
-          <span class="print-only">{p.url.replace(/^https:\/\//, "")}</span>
-        </a>
-      )}
+      {p.url && <a class="entry-link" href={p.url}>{linkText(p.url)}</a>}
     </div>
-    <p class="resume-meta">{p.stack.join(" · ")}</p>
     <Bullets items={p.bullets} />
+    {p.stack.length > 0 && (
+      <ul class="resume-stack" aria-label="Stack">
+        {p.stack.map((s) => <li>{s}</li>)}
+      </ul>
+    )}
   </div>
 ))}

@@ -99,15 +99,15 @@ func (j *Education) UnmarshalJSON(value []byte) error {
 	return nil
 }
 
-// Which sections appear, and where. On paper there are two columns, main and side;
-// on screen there is one, in screen order. A section left out of all three lists
-// is hidden.
+// Which sections appear, and where. On paper, and on a screen from 1180px wide,
+// there are two columns, main and side; on a narrower screen there is one, in
+// screen order. A section left out of all three lists is hidden.
 type Layout struct {
 	// Main corresponds to the JSON schema field "main".
 	Main []SectionKey `json:"main"`
 
-	// Every section in main and side, each once, in the order a phone or browser
-	// shows them.
+	// Every section in main and side, each once, in the order a phone or a narrow
+	// window shows them.
 	Screen []SectionKey `json:"screen"`
 
 	// Side corresponds to the JSON schema field "side".
@@ -222,7 +222,8 @@ type Project struct {
 	// Stack corresponds to the JSON schema field "stack".
 	Stack []string `json:"stack"`
 
-	// The repository, shown as a "→ github" link beside the name.
+	// The repository or the site, linked beside the name as "github" for a GitHub
+	// address and as its hostname otherwise.
 	URL *string `json:"url,omitempty,omitzero"`
 }
 
@@ -298,7 +299,7 @@ type Resume struct {
 	// markdown, not {lead, text}.
 	SchemaVersion ResumeSchemaVersion `json:"schema_version"`
 
-	// Where the live version lives; the PDF masthead links here.
+	// Where the live version lives; the PDF's ".dev" after the name links here.
 	Site string `json:"site"`
 
 	// Skills corresponds to the JSON schema field "skills".
