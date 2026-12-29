@@ -13,6 +13,9 @@ const diagramNotes = {
   errors: "Some diagrams don't parse and show as code. Open the post to see why.",
   failed: "The API's browser kept failing. Open the post to draw them here.",
 };
+// The table's roles restate its own: under 641px its rows are set as lines
+// (admin.css), and a browser may drop a table's semantics when its display
+// changes.
 ---
 
 <Base title="All posts" wide>
@@ -22,14 +25,14 @@ const diagramNotes = {
       <a class="button primary" href="/admin/new">new post</a>
     </div>
     {posts.length === 0 ? <p class="subdued">Nothing yet.</p> : (
-      <table class="admin-table">
-        <thead>
-          <tr><th class="label">Title</th><th class="label">Date</th><th class="label">Edited</th><th></th></tr>
+      <table class="admin-table" role="table">
+        <thead role="rowgroup">
+          <tr role="row"><th role="columnheader" class="label">Title</th><th role="columnheader" class="label">Date</th><th role="columnheader" class="label">Edited</th><th role="columnheader"></th></tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {posts.map((p) => (
-            <tr>
-              <td>
+            <tr role="row">
+              <td role="cell">
                 <a href={`/blog/${p.slug}`}>{p.title}</a>
                 <StatusTag status={visibility(p)} />
                 {p.diagrams && (
@@ -38,9 +41,9 @@ const diagramNotes = {
                   </span>
                 )}
               </td>
-              <td class="mono">{p.published_at ? formatDate(p.published_at) : "undated"}</td>
-              <td class="mono" title={`revision ${p.revision}`}>{formatDate(p.updated_at)} · {p.edited_via}</td>
-              <td class="mono"><a class="quiet" href={`/admin/edit/${p.slug}`}>edit</a></td>
+              <td role="cell" class="mono">{p.published_at ? formatDate(p.published_at) : "undated"}</td>
+              <td role="cell" class="mono" title={`revision ${p.revision}`}>{formatDate(p.updated_at)} · {p.edited_via}</td>
+              <td role="cell" class="mono"><a class="quiet" href={`/admin/edit/${p.slug}`}>edit</a></td>
             </tr>
           ))}
         </tbody>

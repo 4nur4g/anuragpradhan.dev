@@ -504,6 +504,25 @@
   .admin-table :is(th, td):first-child { padding-left: var(--gutter); }
   .admin-table :is(th, td):last-child { padding-right: var(--gutter); }
 }
+/* On a phone four columns leave the title a strip. Each row is a line
+   instead: the title across the column, then the date, the edited line
+   and "edit" on one quiet mono line under it. The heads stay for screen
+   readers only. */
+@media (max-width: 640px) {
+  .admin-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .admin-table tbody { display: block; }
+  .admin-table tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 0; padding: 12px 0; border-top: 1px solid var(--rule); }
+  .admin-table td { display: block; padding: 0; border-top: 0; }
+  .admin-table td:first-child { flex: 1 0 100%; }
+  .admin-table td:last-child { text-align: left; }
+  .admin-table td.mono + td.mono::before { content: "·"; content: "·" / ""; margin-inline: 8px; color: var(--fg-faint); }
+}
+/* At 320px the longest line ("Sep 24, 2026 · Dec 29, 2026 · cli · edit")
+   needs the stack chips' 11px to stay one line. */
+@media (max-width: 359px) {
+  .admin-table .mono { font-size: 11px; }
+  .admin-table td.mono + td.mono::before { margin-inline: 6px; }
+}
 
 /* --------------------------------------------------------- resume editor */
 /* pages/admin/resume: the form beside a live preview of the draft. */
