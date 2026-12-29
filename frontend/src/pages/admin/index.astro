@@ -1,5 +1,6 @@
 ---
 // Every post, drafts and scheduled ones included. Admin only (src/middleware.ts).
+// On the wide column from 1180px: the table has four columns to fit.
 import StatusTag from "../../components/admin/StatusTag.astro";
 import Base from "../../layouts/Base.astro";
 import { formatDate, listAll, visibility } from "../../lib/api";
@@ -14,7 +15,7 @@ const diagramNotes = {
 };
 ---
 
-<Base title="All posts">
+<Base title="All posts" wide>
   <section class="hero wrap">
     <div class="admin-head">
       <h1>All posts</h1>
