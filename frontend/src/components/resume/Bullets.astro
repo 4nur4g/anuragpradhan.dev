@@ -14,7 +14,7 @@ const items = (Astro.props.items as (string | Old)[]).map((b) =>
 ---
 
 {items.length > 0 && (
-  <ul>
+  <ul class="resume-bullets">
     {items.map((b) => <li><Inline text={b} /></li>)}
   </ul>
 )}

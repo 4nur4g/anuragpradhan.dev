@@ -1583,15 +1583,19 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
 
 /* --------------------------------------------------------------- resume */
 
+/* On the wide column. From 1180px the head is two parts, as About's intro:
+   the name on the left; the tagline, the contact links and the PDF on the
+   right. Under it the paper's two columns, main and side, on the same two
+   tracks, so the side column starts where the tagline does. Below 1180px
+   it's one column. */
 .resume { padding-top: var(--page-top); }
 
-.resume-head h1 {
-  font-size: 44px;
-  font-weight: 500;
-  margin: 0 0 20px;
-}
-.resume-head p { margin: 0; max-width: 62ch; }
+.resume-head h1 { margin: 0 0 16px; font-size: 50px; font-weight: 400; line-height: 1; letter-spacing: -0.02em; }
+.resume-head p { margin: 0; max-width: 62ch; font-size: 16px; line-height: 1.65; text-wrap: pretty; }
 .resume-head .subdued { color: var(--fg-muted); }
+.resume-dev svg { overflow: visible; }
+/* An admin's draft notice, above the head. */
+.resume > .notice { margin: 0 0 32px; }
 
 .resume-actions {
   display: flex;
@@ -1599,7 +1603,7 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
   align-items: baseline;
   justify-content: space-between;
   gap: 16px;
-  margin-top: 28px;
+  margin-top: 24px;
 }
 .resume-actions .links { margin: 0; }
 
@@ -1613,10 +1617,10 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
 }
 .pdf-button:hover { color: var(--fg); border-color: var(--fg-faint); text-decoration: none; }
 
-/* Screen: one column. The column wrappers dissolve and each section's
+/* One column: the column wrappers dissolve and each section's
    --screen-order (its place in the resume's layout.screen, set inline by
-   components/resume/Section.astro) sets the reading order. Print (below)
-   turns the wrappers into two columns. */
+   components/resume/Section.astro) sets the reading order. From 1180px,
+   and on paper (below), the wrappers are the two columns. */
 .resume-body { display: flex; flex-direction: column; }
 .resume-main, .resume-side { display: contents; }
 .resume-section { order: var(--screen-order, 0); }
@@ -1637,6 +1641,8 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
 .resume-section > h2 + .resume-entry { padding-top: 14px; }
 .resume-entry:last-child { padding-bottom: 0; }
 
+/* Role titles stay in the bold sans: in the light serif they'd be quieter
+   than the bold leads of the bullets under them. */
 .resume-entry h3 {
   font-family: var(--font-sans);
   font-size: 16px;
@@ -1644,12 +1650,16 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
   letter-spacing: -0.01em;
   margin: 0;
 }
+/* A role's dates, or a project's link, at the right of its title. */
 .entry-title {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 16px;
+  gap: 4px 16px;
 }
+.entry-title h3 { min-width: 0; }
+.resume-when { flex: none; margin: 0 0 0 auto; }
 .entry-link {
   flex-shrink: 0;
   font-family: var(--font-mono);
@@ -1679,25 +1689,39 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
   background: #fff;
 }
 
-.resume-meta {
-  margin: 4px 0 0;
+.resume-meta,
+.resume-when {
   font-family: var(--font-mono);
   font-size: 12px;
   color: var(--fg-faint);
   font-variant-numeric: tabular-nums;
 }
+.resume-meta { margin: 4px 0 0; }
 
-.resume-entry ul {
+.resume-bullets {
   margin: 12px 0 0;
   padding-left: 20px;
   list-style-type: square;
   font-size: 15px;
 }
-.resume-entry li { padding-left: 4px; }
-.resume-entry li + li { margin-top: 6px; }
-.resume-entry li::marker { color: var(--fg-faint); font-size: 0.85em; }
+.resume-bullets li { padding-left: 4px; }
+.resume-bullets li + li { margin-top: 6px; }
+.resume-bullets li::marker { color: var(--fg-faint); font-size: 0.85em; }
 .resume-entry strong { font-weight: 600; color: var(--fg-heading); }
 
+/* A project's stack: small square boxes after its bullets, like the
+   homepage's tag chips without their icons. */
+.resume-stack { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; }
+.resume-stack li {
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--control) 60%, transparent);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--fg-muted);
+}
+
+/* Each area in the ink, its list muted. */
 .skills {
   display: grid;
   gap: 8px;
@@ -1709,13 +1733,20 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
   grid-template-columns: 112px 1fr;
   gap: 16px;
 }
-.skills dt {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--fg-muted);
-  padding-top: 2px;
+.skills dt { font-weight: 600; color: var(--fg-heading); }
+.skills dd { margin: 0; color: var(--fg-muted); }
+
+@media screen and (min-width: 1180px) {
+  .resume-head,
+  .resume-body { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); column-gap: calc(2 * var(--gutter)); }
+  .resume-head { align-items: start; }
+  .resume-head h1 { margin: 0; font-size: 64px; }
+  .resume-body { align-items: start; }
+  .resume-main, .resume-side { display: block; }
 }
-.skills dd { margin: 0; }
+@media (max-width: 640px) {
+  .resume-head h1 { font-size: 42px; }
+}
 
 /* --------------------------------------------------------------- about */
 
@@ -1905,10 +1936,12 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
   /* On a line of its own here, so from the left. */
   .series-menu { margin-left: 0; }
   .series-menu-panel { right: auto; left: 0; }
-  .resume-head h1 { font-size: 34px; }
   .prose h2 { font-size: 25px; }
   .skills { gap: 10px; }
   .skills > div { grid-template-columns: 1fr; gap: 0; }
+  /* The dates under the role. */
+  .entry-title:has(.resume-when) { display: block; }
+  .resume-when { margin-top: 4px; }
   .post-item {
     grid-template-columns: 1fr;
     gap: 3px;
@@ -1959,8 +1992,7 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
    (Fixed at 640 instead, the homepage's wordmark would sit 240px in from
    its text.) Between pages of one width nothing moves. Named only while
    ClientRouter navigates (it marks <html>), since a name makes its own
-   layer, which renders text a shade differently; and only in the header,
-   since /resume has a wordmark of its own. */
+   layer, which renders text a shade differently. */
 [data-astro-transition] .site-header .wordmark { view-transition-name: header-wordmark; }
 [data-astro-transition] .site-header .site-nav { view-transition-name: header-nav; }
 ::view-transition-group(header-wordmark),
@@ -2053,7 +2085,6 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
 /* --------------------------------------------------------------- print */
 
 .print-only { display: none; }
-.pdf-masthead { display: none; }
 
 /* Printing gives a plain, light, A4 document: no site chrome, black text,
    two columns. Each published version is printed this way to resume.pdf
@@ -2064,9 +2095,9 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
   /* Paper is the site's light theme whatever the screen was showing, on
      plain white: near-black text, the warm greys for secondary text, and
      the one accent, the banner's blue, on links, which stay clickable in a
-     PDF. Labels and the wordmark's ".dev" print in the faint grey, as the
-     redesign's printed resume does, so the blue marks only what can be
-     clicked. Every ink is over 6:1 on white and holds in black and white. */
+     PDF. Labels and the wordmark's ".dev" print in the faint grey; the
+     resume's own labels and ".dev" are the blue (below). Every ink is over
+     6:1 on white and holds in black and white. */
   :root, .dark {
     --bg: #ffffff;
     --fg: #111111;
@@ -2081,74 +2112,70 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
   }
 
   /* Plain white paper, painted by the body alone as it always was (a
-     background on <html> too shifts the PDF's edges). */
+     background on <html> too shifts the PDF's edges). The text is the
+     screen's variable Geist. */
   html { background: none; }
   body { background: var(--bg); }
-  /* Static Geist where /resume loads it (Base.astro's printFont): a
-     variable font would go into the PDF as unnamed Type 3 glyphs. */
-  :root { --font-sans: var(--font-geist-print, var(--font-geist)); }
   body { font-size: 10pt; line-height: 1.45; }
   .site-header, .site-footer, .skip-link, .pdf-button, .hero-banner, .contents, .viewer-open, body::before { display: none; }
   .wrap { max-width: none; padding: 0; }
   a { text-decoration: none; }
-
-  .resume { padding-top: 0; }
-
-  .pdf-masthead {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    padding-bottom: 2mm;
-    margin-bottom: 5mm;
-    font-family: var(--font-mono);
-    font-size: 7.5pt;
-    letter-spacing: 0.02em;
-    color: var(--fg-faint);
-  }
-  .pdf-masthead .wordmark { font-size: 8.5pt; }
-
-  /* The screen resume's type roles, scaled for 10pt paper: the name in
-     the display serif (Geist Serif), and the section heads as the screen's
-     mono labels, in the faint grey (--accent above), unruled as on screen:
-     space and the uppercase set them apart. */
-  .resume-head h1 {
-    font-family: var(--font-display);
-    font-size: 22pt;
-    font-weight: 500;
-    letter-spacing: -0.01em;
-    line-height: 1.25;
-    margin-bottom: 4px;
-  }
-  .resume-actions { margin-top: 8px; }
   .links { gap: 4px 12px; flex-wrap: nowrap; }
   .links a { font-size: 8pt; color: var(--link); white-space: nowrap; }
   .screen-only { display: none; }
   .print-only { display: inline; }
 
+  /* The resume. The head: the name in the display serif, light and large,
+     with the site's ".dev" after it in the blue; the tagline on one line;
+     the contacts in a row, quiet and underlined. */
+  .resume { padding-top: 0; }
+  .resume-head h1 {
+    font-family: var(--font-display);
+    font-size: 30pt;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    line-height: 1.15;
+    margin: 0 0 6px;
+  }
+  .resume-dev { margin-left: 0.22em; color: var(--link); }
+  .resume-head p { max-width: none; font-size: inherit; line-height: inherit; }
+  .resume-actions { margin-top: 8px; }
+  .resume-head .links { gap: 4px 16px; }
+  .resume-head .links a {
+    color: var(--fg-muted);
+    text-decoration: underline;
+    text-decoration-color: var(--hairline);
+    text-underline-offset: 3px;
+  }
+
   /* Experience on the left; education, skills and projects on the right. */
   .resume-body {
     display: grid;
-    grid-template-columns: 1.35fr 1fr;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
     gap: 0 7mm;
     align-items: start;
-    margin-top: 4mm;
+    margin-top: 9mm;
   }
   .resume-main, .resume-side { display: block; }
 
+  /* Section heads are the screen's mono labels in the blue, unruled as on
+     screen: space and the uppercase set them apart. */
   .resume-section { margin-top: 0; }
-  .resume-section + .resume-section { margin-top: 5mm; }
+  .resume-section + .resume-section { margin-top: 7mm; }
   .resume-section > h2.label {
     font-family: var(--font-mono);
     font-size: 8pt;
     font-weight: 400;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--accent);
+    color: var(--link);
     line-height: 1.2;
     padding-bottom: 4px;
     break-after: avoid;
   }
   .resume-entry { padding: 6px 0; break-inside: avoid; }
+  .resume-experience .resume-entry + .resume-entry { padding-top: 13px; }
+  .resume-projects .resume-entry + .resume-entry { padding-top: 25px; }
   /* A school's logo prints too, smaller than on screen, beside the entry's
      two lines. Paper is always light, so the dark theme's white disc never
      prints: the logo sits on the page as drawn. Entries without one print
@@ -2161,17 +2188,25 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
   .resume-entry h3 { font-size: 10.5pt; }
   .resume-entry .org-note { font-size: 9pt; margin-top: 1px; }
   .resume-meta { font-size: 8pt; margin-top: 1px; }
-  .resume-entry ul { margin-top: 3px; padding-left: 14px; font-size: 9pt; line-height: 1.4; }
-  .resume-entry li { padding-left: 2px; }
-  .resume-entry li + li { margin-top: 2px; }
+  .resume-bullets { margin-top: 4px; padding-left: 14px; font-size: 9pt; line-height: 1.5; }
+  .resume-bullets li { padding-left: 2px; }
+  .resume-bullets li + li { margin-top: 3px; }
+  .resume-entry strong { font-weight: 500; }
 
-  /* The side column is narrow: the project link goes under its title, and
-     each skill area runs inline into its list. */
-  .entry-title { display: block; }
-  .entry-link { display: block; font-size: 7pt; color: var(--link); white-space: nowrap; }
-  .entry-link .print-only::before { content: '→'; margin-right: 4px; color: var(--fg-faint); }
-  .skills { margin-top: 5px; gap: 3px; font-size: 9pt; line-height: 1.4; }
+  /* A role's dates (no place) and a project's link at the right of the
+     title, on its line. */
+  .entry-title { flex-wrap: nowrap; gap: 2mm; }
+  .resume-projects .entry-title { gap: 3mm; }
+  .resume-when { font-size: 7pt; }
+  .resume-place { display: none; }
+  .entry-link { font-size: 7.5pt; color: var(--link); white-space: nowrap; }
+
+  .resume-stack { gap: 4px; margin-top: 5px; }
+  .resume-stack li { padding: 2.5px 5px; border: 0.5pt solid var(--hairline); font-size: 6.5pt; line-height: 1; }
+
+  /* The side column is narrow: each skill area runs inline into its list. */
+  .skills { margin-top: 5px; gap: 4px; font-size: 9pt; line-height: 1.4; }
   .skills > div { display: block; }
   .skills dt, .skills dd { display: inline; }
-  .skills dt { font-size: 7.5pt; padding-top: 0; margin-right: 4px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .skills dt { margin-right: 5px; }
 }

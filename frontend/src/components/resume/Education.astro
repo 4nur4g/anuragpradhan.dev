@@ -1,5 +1,6 @@
 ---
 import type { Education } from "../../lib/resume";
+import { yearOf } from "../../lib/resume-view";
 
 interface Props {
   items: Education[];
@@ -10,13 +11,13 @@ const { items } = Astro.props;
 {/* A school's logo, when the entry has one, sits to the left of its two
     lines: 40px on screen, 32px in resume.pdf (global.css). The heading
     already names the school, so the image says nothing a screen reader
-    needs: alt="". */}
+    needs: alt="". Paper gives the years alone. */}
 {items.map((e) => (
   <div class:list={["resume-entry", { "has-logo": e.logo }]}>
     {e.logo && <img class="resume-logo" src={e.logo} alt="" width="40" height="40" decoding="async" />}
     <div class="resume-entry-text">
       <h3>{e.degree}, {e.school}</h3>
-      <p class="resume-meta">{e.start} – {e.end} · {e.location}</p>
+      <p class="resume-meta"><span class="screen-only">{e.start} – {e.end}</span><span class="print-only">{yearOf(e.start)} – {yearOf(e.end)}</span> · {e.location}</p>
     </div>
   </div>
 ))}

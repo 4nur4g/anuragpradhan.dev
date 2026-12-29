@@ -432,11 +432,11 @@ export function buildForm(holder: HTMLElement, root: Schema, value: Obj, onChang
         h("div", { class: "rf-layout-col" }, h("span", { class: "rf-label" }, title),
           ...(l[key].length ? l[key].map((s, i) => h("div", { class: "rf-chip" }, h("span", { class: "rf-chip-name" }, labelFor(s)), chooser(s, key), arrows(key, i, l[key].length))) : [h("span", { class: "hint" }, "Empty")]));
       const parts: (HTMLElement | false)[] = [
-        h("div", { class: "rf-layout-part" }, h("p", { class: "rf-layout-title" }, "On the PDF", h("span", { class: "hint" }, " · two columns")),
+        h("div", { class: "rf-layout-part" }, h("p", { class: "rf-layout-title" }, "On the PDF", h("span", { class: "hint" }, " · two columns, as on a wide screen")),
           h("div", { class: "rf-layout-cols" }, column("main", "Main column"), column("side", "Side column"))),
         hiddenOnes.length > 0 && h("div", { class: "rf-layout-part" }, h("p", { class: "rf-layout-title" }, "Hidden", h("span", { class: "hint" }, " · not shown anywhere")),
           ...hiddenOnes.map((s) => h("div", { class: "rf-chip" }, h("span", { class: "rf-chip-name" }, labelFor(s)), chooser(s, "hidden")))),
-        h("div", { class: "rf-layout-part" }, h("p", { class: "rf-layout-title" }, "On screen", h("span", { class: "hint" }, " · one column, top to bottom")),
+        h("div", { class: "rf-layout-part" }, h("p", { class: "rf-layout-title" }, "On a narrow screen", h("span", { class: "hint" }, " · one column, top to bottom")),
           ...l.screen.map((s, i) => h("div", { class: "rf-chip" }, h("span", { class: "rf-chip-name" }, labelFor(s)), arrows("screen", i, l.screen.length)))),
       ];
       el.replaceChildren(...parts.filter((p) => p !== false));

@@ -1,5 +1,6 @@
 ---
 import Notice from "../components/admin/Notice.astro";
+import DevMark from "../components/resume/DevMark.astro";
 import Section from "../components/resume/Section.astro";
 import Base from "../layouts/Base.astro";
 import { getResume, getResumeDraft, getResumeVersion } from "../lib/api";
@@ -17,49 +18,42 @@ const embedded = draft !== undefined && Astro.url.searchParams.get("draft") === 
 const printing = Astro.locals.printVersion ? await getResumeVersion(Astro.locals.printVersion) : undefined;
 if (printing) printing.resume.experience = printing.resume.experience.filter((r) => !r.draft);
 
-const { resume, published_at } = draft
-  ? { resume: draft.resume, published_at: draft.updated_at }
-  : (printing ?? (await getResume(admin)));
-
-// The PDF's date: when this version was published, not when it was printed.
-const updated = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" }).format(
-  new Date(published_at),
-);
+const { resume } = draft ?? printing ?? (await getResume(admin));
 ---
 
-<Base title="Resume" description={`Resume of ${resume.name}: experience, projects, and skills.`} bare={embedded} printFont>
+<Base title="Resume" description={`Resume of ${resume.name}: experience, projects, and skills.`} bare={embedded} wide>
   <article class="resume wrap">
     {draft && !embedded && <Notice class="screen-only">Draft, revision {draft.revision}: readers don't see this until you publish it.</Notice>}
-    {/* Paper only: the site header in miniature, so the PDF reads as part of
-        the site and points back to the live version. */}
-    <div class="pdf-masthead">
-      <a class="wordmark" href={`${resume.site}/resume`}>anuragpradhan<span class="slash">.dev</span></a>
-      <span>resume · updated {updated}</span>
-    </div>
+    {/* From 1180px two halves, as About's intro: the name on the left; what
+        it is, the contact links and the PDF on the right. On paper the
+        name's ".dev" links to the live site (DevMark.astro). */}
     <header class="resume-head">
-      <h1>{resume.name}</h1>
-      <p class="subdued">{resume.tagline}</p>
-      <div class="resume-actions">
-        <ul class="links">
-          {resume.links.map((l) => (
-            <li><a href={l.href}><span class="screen-only">{l.label}</span><span class="print-only">{l.print}</span></a></li>
-          ))}
-        </ul>
-        {/* This page, printed to PDF each time a version is published
-            (backend/internal/resume/print.go); pages/resume.pdf.ts serves it. */}
-        <a
-          class="pdf-button"
-          href="/resume.pdf"
-          download={`${resume.name.replaceAll(" ", "-")}-Resume.pdf`}
-          data-astro-reload
-          data-astro-prefetch="false"
-        >resume.pdf</a>
+      <h1>{resume.name}<a class="resume-dev print-only" href={resume.site}><DevMark /></a></h1>
+      <div class="resume-intro">
+        <p class="subdued">{resume.tagline}</p>
+        <div class="resume-actions">
+          <ul class="links">
+            {resume.links.map((l) => (
+              <li><a href={l.href}><span class="screen-only">{l.label}</span><span class="print-only">{l.print}</span></a></li>
+            ))}
+          </ul>
+          {/* This page, printed to PDF each time a version is published
+              (backend/internal/resume/print.go); pages/resume.pdf.ts serves it. */}
+          <a
+            class="pdf-button"
+            href="/resume.pdf"
+            download={`${resume.name.replaceAll(" ", "-")}-Resume.pdf`}
+            data-astro-reload
+            data-astro-prefetch="false"
+          >resume.pdf</a>
+        </div>
       </div>
     </header>
 
-    {/* Two columns on paper (main | side), like a printed resume; one
-        column on screen, in layout.screen order (see .resume-section in
-        global.css). Which section goes where is data: resume.layout. */}
+    {/* Two columns from 1180px and on paper (main | side), like a printed
+        resume; one column below that, in layout.screen order (see
+        .resume-section in global.css). Which section goes where is data:
+        resume.layout. */}
     <div class="resume-body">
       <div class="resume-main">
         {resume.layout.main.map((section) => <Section section={section} resume={resume} />)}
