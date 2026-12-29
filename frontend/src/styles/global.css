@@ -507,7 +507,7 @@ h1 { letter-spacing: -0.02em; }
 
 /* --------------------------------------------------------------- sections */
 
-/* Same gap as between resume sections on /resume. */
+/* 40px above a section's label. */
 .section { padding-top: 40px; }
 /* Zones: a rule across the column between one section and the next. The first section's boundary is the
    intro card's rule. On the homepage a section is the column's width
@@ -589,15 +589,6 @@ h1 { letter-spacing: -0.02em; }
   transition: color var(--dur-1) var(--ease-out);
 }
 .post-item:hover .title { color: var(--accent); }
-/* A row with an excerpt is a card-sized target: the whole row lights up,
-   out to the column's edges. The archive's index rows only change colour,
-   and admin rows keep room for their edit link. */
-.post-list:not(.compact) li > .post-item {
-  margin-inline: calc(-1 * var(--gutter));
-  padding-inline: var(--gutter);
-  transition: background-color var(--dur-1) var(--ease-out);
-}
-.post-list:not(.compact) li > .post-item:hover { background: var(--surface); }
 
 .post-item .excerpt {
   display: block;

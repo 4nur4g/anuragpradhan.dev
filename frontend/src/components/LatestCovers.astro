@@ -5,12 +5,14 @@
 // reads below. /about shows its highlights the same way, `even`: no large one,
 // three across, each under its own words (`titles`) in place of the post's.
 // Related posts, at the end of a post, are `small`: the same in its column.
+// A series page numbers its parts: `kickers`, a quiet mono line over each
+// title ("Part 2").
 import PostMeta from "./PostMeta.astro";
 import type { Post } from "../lib/api";
 import { artBox, INK, type Book } from "../lib/bookshelf";
 
-interface Props { posts: Post[]; books: Map<string, Book>; even?: boolean; small?: boolean; titles?: Record<string, string> }
-const { posts, books, even = false, small = false, titles = {} } = Astro.props;
+interface Props { posts: Post[]; books: Map<string, Book>; even?: boolean; small?: boolean; titles?: Record<string, string>; kickers?: Record<string, string> }
+const { posts, books, even = false, small = false, titles = {}, kickers = {} } = Astro.props;
 const rows = Math.max(1, Math.ceil((posts.length - 1) / 2));
 ---
 
@@ -25,6 +27,7 @@ const rows = Math.max(1, Math.ceil((posts.length - 1) / 2));
               <svg viewBox={artBox(book.art)} class="art" data-drawing={book.drawing}>{book.art.map((d) => <path d={d} />)}</svg>
             )}
           </span>
+          {kickers[p.slug] && <span class="kicker">{kickers[p.slug]}</span>}
           {/* A hyphenated word stays on one line. */}
           <h3>{(titles[p.slug] ?? p.title).split(/(\S+-\S+)/).map((t, k) => (k % 2 ? <span class="word">{t}</span> : t))}</h3>
           {i === 0 && !even && p.description && <p>{p.description}</p>}
@@ -53,6 +56,8 @@ const rows = Math.max(1, Math.ceil((posts.length - 1) / 2));
   p { margin: 10px 0 0; max-width: 52ch; font-size: 16px; line-height: 1.55; color: var(--fg-muted); text-wrap: pretty; }
 
   a :global(.post-meta) { margin-top: auto; padding-top: 10px; }
+  .kicker { margin-top: 16px; font-family: var(--font-mono); font-size: 12px; line-height: 1.4; letter-spacing: 0.02em; text-transform: uppercase; color: var(--fg-faint); }
+  .kicker + h3 { margin-top: 6px; }
 
   /* Four equal columns: the lead takes two of them and every row, so its
      cover is as wide as the two beside it and the gap between. It's as
@@ -76,6 +81,10 @@ const rows = Math.max(1, Math.ceil((posts.length - 1) / 2));
     .even a { display: grid; grid-template-columns: 96px 1fr; grid-template-rows: auto 1fr; column-gap: 16px; }
     .even .cover { grid-row: span 2; align-self: start; }
     .even h3 { margin-top: 0; }
+    .even a:has(.kicker) { grid-template-rows: auto auto 1fr; }
+    .even a:has(.kicker) .cover { grid-row: span 3; }
+    .even .kicker { margin-top: 0; }
+    .even .kicker + h3 { margin-top: 4px; }
   }
   @media (max-width: 640px) {
     .latest-covers { gap: 36px 16px; }

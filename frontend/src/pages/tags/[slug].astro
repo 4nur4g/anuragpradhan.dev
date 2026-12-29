@@ -1,16 +1,23 @@
 ---
+import LatestCovers from "../../components/LatestCovers.astro";
 import NotFound from "../../components/NotFound.astro";
-import PostList from "../../components/PostList.astro";
+import TagIcon from "../../components/TagIcon.astro";
 import Base from "../../layouts/Base.astro";
-import { getTag } from "../../lib/api";
+import { getTag, listPosts, listTags } from "../../lib/api";
+import { buildShelf } from "../../lib/bookshelf";
 
 // Undefined for a tag that isn't on the list or on no post on the site.
 const tag = await getTag(Astro.params.slug ?? "");
 if (!tag) Astro.response.status = 404;
+
+// Its posts as covers, newest first, each its book from the Writings shelf.
+const [posts, tags] = tag ? await Promise.all([listPosts(), listTags()]) : [[], []];
+const books = new Map(buildShelf(posts, tags).groups.flatMap((g) => g.books.map((b) => [b.post.slug, b])));
+const tagged = [...(tag?.posts ?? [])].sort((a, b) => b.published_at.localeCompare(a.published_at));
 ---
 
 {tag ? (
-  <Base title={tag.label} description={tag.description || `Posts tagged ${tag.label}.`}>
+  <Base title={tag.label} description={tag.description || `Posts tagged ${tag.label}.`} wide>
     <article class="article wrap">
       <header class="article-head">
         <div class="article-meta">
@@ -18,14 +25,27 @@ if (!tag) Astro.response.status = 404;
           <span class="dot" aria-hidden="true">·</span>
           <span>{tag.count} {tag.count === 1 ? "post" : "posts"}</span>
         </div>
-        <h1>{tag.label}</h1>
+        {/* The topic's icon in its tile, as on /tags, beside the title. */}
+        <div class="tag-title">
+          <span class="tag-mark"><TagIcon slug={tag.slug} size={20} stroke={1.5} /></span>
+          <h1>{tag.label}</h1>
+        </div>
         {tag.description && <p class="standfirst">{tag.description}</p>}
       </header>
-      <PostList posts={tag.posts} />
+      <section aria-labelledby="posts">
+        <h2 class="visually-hidden" id="posts">Posts</h2>
+        <LatestCovers posts={tagged} books={books} even />
+      </section>
     </article>
   </Base>
 ) : (
-  <Base title="Not found">
+  <Base title="Not found" wide>
     <NotFound />
   </Base>
 )}
+
+<style>
+  .tag-title { display: flex; align-items: center; gap: 18px; margin-top: 26px; }
+  .tag-title h1 { margin: 0; }
+  .tag-mark { display: grid; place-items: center; box-sizing: border-box; flex: none; width: 48px; height: 48px; border: 1px solid var(--rule); }
+</style>
