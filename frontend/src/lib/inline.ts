@@ -30,6 +30,3 @@ export function parseInline(source: string): Token[] {
   text(source.slice(at));
   return tokens;
 }
-
-/** The text alone, markers dropped: for titles and counts. */
-export const plainText = (source: string) => parseInline(source).map((t) => t.text).join("");

@@ -111,7 +111,6 @@ const { place, startHere } = curation;
         value={values.slug}
         readonly={!isNew}
         autocomplete="off"
-        data-slug
       />
       <span slot="hint" class="hint" data-slug-hint>{isNew ? "Follows the title until you edit it. Fixed after the first save." : "Fixed: the post's address."}</span>
     </Field>
@@ -141,7 +140,7 @@ const { place, startHere } = curation;
         <input name="tags" value={values.tags} placeholder="go, infra" autocomplete="off" />
       </Field>
     )}
-    <fieldset class="field editor-series" data-series>
+    <fieldset class="field editor-series">
       <legend class="label">Series</legend>
       {isNew ? (
         <span class="hint">Save the post first to put it in a series.</span>

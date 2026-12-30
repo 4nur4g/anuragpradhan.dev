@@ -742,9 +742,9 @@
 .curation-title { font-size: 15px; font-weight: 500; color: var(--fg-heading); text-decoration: none; }
 .curation-title:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .curation-meta { display: block; margin-top: 2px; font-family: var(--font-mono); font-size: 12px; color: var(--fg-faint); }
-/* Start here: the description as the homepage's list shows it. */
+/* Start here: the description. */
 .curation-excerpt { display: block; margin-top: 2px; font-size: 14px; color: var(--fg-muted); }
-/* One line, cut with an ellipsis, as the homepage's Start here shows it;
+/* One line, cut with an ellipsis;
    except the note that there's no description, which is for the editor. */
 .start-here-list .curation-excerpt:not(.missing) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .start-here-list .curation-title { font-size: 17px; }
