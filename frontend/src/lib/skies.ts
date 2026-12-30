@@ -1,7 +1,8 @@
 // The covers' gradients (components/CoverArt.astro), top to foot: soft
 // mixes of the bookshelf's own light colours. Series and topics take them
-// by their place on their index page (Covers.astro, most written about
-// first), and keep that one on their own page.
+// by their place on their index page (Covers.astro: series in the owner's
+// order, topics most written about first), and keep that one on their own
+// page.
 export const SKIES = [
   "#aec2fe 22%, #d7c8ff 52%, #ffb7d3 78%, #ffc292",
   "#e2f0ff 18%, #ffedea 46%, #ffc292 74%, #ffa9b0",

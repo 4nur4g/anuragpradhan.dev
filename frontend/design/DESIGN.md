@@ -324,8 +324,10 @@ grouping; it isn't linked anywhere.
 
 **Series** (`/series`) and **Topics** (`/topics`) are the same kind of page, on the wide
 column: the page title, the standfirst, then every series or topic as a cover (`Covers`, each
-a `CoverArt`) on one grid, three across from 1180px, two from 641px, one on a phone, most
-written about first (series by parts, topics by posts; equals keep the homepage's order). A
+a `CoverArt`) on one grid, three across from 1180px, two from 641px, one on a phone, series
+in the owner's order, set in the admin and the same as the homepage's Series view
+(`seriesCovers`, never sorted: a test holds it), topics most written about first (equals keep
+the homepage's order). A
 cover is 3:2, a soft gradient under the books' noise and ink, its name in 28px serif (an h3,
 under a hidden h2) and its count in mono ("5 PARTS", "12 POSTS"); a topic's also carries its
 Tabler icon (`TagIcon`), 22px, quietly at the foot on the right in the cover's ink. What it's

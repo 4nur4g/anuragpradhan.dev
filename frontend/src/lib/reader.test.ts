@@ -1,7 +1,8 @@
 // node --test src/lib/reader.test.ts (pnpm test)
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { feedHTML, related, seriesByCount, showContents, showContentsRail, tagLabel, tagsByCount } from "./reader.ts";
+import { skyFor } from "./skies.ts";
+import { feedHTML, related, seriesCovers, seriesSky, showContents, showContentsRail, tagLabel, tagsByCount } from "./reader.ts";
 
 const post = (slug: string, published_at: string, tags: string[] = []) => ({ slug, published_at, tags });
 
@@ -96,9 +97,13 @@ test("feed HTML keeps only the light drawing of a diagram", () => {
   }
 });
 
-test("series come most parts first, equals in the order given", () => {
-  const got = seriesByCount([
-    { slug: "a", count: 4 }, { slug: "b", count: 4 }, { slug: "c", count: 5 }, { slug: "d", count: 2 }, { slug: "e", count: 2 },
-  ]).map((s) => s.slug);
-  assert.deepEqual(got, ["c", "a", "b", "d", "e"]);
+test("series keep the owner's order, whatever their parts, and their gradients follow it", () => {
+  const series = [
+    { slug: "patch-engine", count: 2 }, { slug: "the-cutover", count: 5 }, { slug: "director", count: 1 },
+    { slug: "agent-code-tool", count: 4 }, { slug: "screen-recordings", count: 3 }, { slug: "sixth", count: 6 },
+  ].map((s) => ({ ...s, title: s.slug, description: "" }));
+  assert.deepEqual(seriesCovers(series).map((c) => c.href), series.map((s) => `/series/${s.slug}`));
+  series.forEach((s, i) => assert.equal(seriesSky(series, s.slug), skyFor(i), s.slug));
+  assert.equal(seriesSky(series, "gone"), skyFor(0));
+  assert.equal(seriesCovers(series)[2].count, "1 part");
 });

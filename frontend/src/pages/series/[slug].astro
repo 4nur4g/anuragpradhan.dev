@@ -5,8 +5,7 @@ import NotFound from "../../components/NotFound.astro";
 import Base from "../../layouts/Base.astro";
 import { getHome, getSeries, listPosts, listTags } from "../../lib/api";
 import { buildShelf } from "../../lib/bookshelf";
-import { seriesByCount } from "../../lib/reader";
-import { skyFor } from "../../lib/skies";
+import { seriesSky } from "../../lib/reader";
 
 // Parts on the site only, numbered from 1 without gaps.
 const series = await getSeries(Astro.params.slug ?? "");
@@ -15,7 +14,7 @@ if (!series) Astro.response.status = 404;
 // Its cover is its cover on /series: the gradient for its place there. Each
 // part's cover is its book from the shelf.
 const [home, posts, tags] = series ? await Promise.all([getHome(), listPosts(), listTags()]) : [undefined, [], []];
-const sky = skyFor(seriesByCount(home?.series ?? []).findIndex((s) => s.slug === series?.slug));
+const sky = seriesSky(home?.series ?? [], series?.slug);
 const books = new Map(buildShelf(posts, tags).groups.flatMap((g) => g.books.map((b) => [b.post.slug, b])));
 const parts = series?.posts ?? [];
 const count = `${parts.length} ${parts.length === 1 ? "part" : "parts"}`;
