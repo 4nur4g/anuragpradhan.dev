@@ -7,11 +7,10 @@ import { search, type Entry } from "./search";
 // while the input keeps the focus. Styles in styles/command-menu.css.
 
 const PAGES: Entry[] = [
-  { kind: "page", title: "Home", href: "/" },
-  { kind: "page", title: "Writings", href: "/writings", text: "blog posts bookshelf archive" },
+  { kind: "page", title: "Home", href: "/", text: "blog posts bookshelf latest archive writings" },
   { kind: "page", title: "Series", href: "/series" },
   { kind: "page", title: "Topics", href: "/tags", text: "tags" },
-  { kind: "page", title: "About", href: "/about", text: "journey highlights bio" },
+  { kind: "page", title: "About", href: "/about", text: "journey bio contact" },
   { kind: "page", title: "Resume", href: "/resume", text: "cv work experience jobs hire" },
 ];
 const THEME: Entry = { kind: "action", title: "Switch theme", href: "theme", text: "dark light mode colour color" };

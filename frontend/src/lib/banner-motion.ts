@@ -1,4 +1,4 @@
-// The homepage banner, alive: the contour map hero-banner.ts draws, worked
+// About's banner, alive: the contour map hero-banner.ts draws, worked
 // out on the graphics card so the ground can move. It shifts a little by
 // itself, a hill rises under the pointer, its rings opening round it, and a
 // click sends a ripple out across the map.

@@ -1,192 +1,170 @@
 ---
-import ContactIcon from "../components/ContactIcon.astro";
-import TagIcon from "../components/TagIcon.astro";
-import LatestCovers from "../components/LatestCovers.astro";
-import SeriesCovers from "../components/SeriesCovers.astro";
-import { buildShelf } from "../lib/bookshelf";
-import { profiles } from "../lib/profiles";
-import PostList from "../components/PostList.astro";
+// The homepage: a short head, then every post as a book on one shelf with
+// the same posts listed under it, stood one of three ways (lib/shelf-views.ts):
+// Latest (the homepage itself), Series (/?by=series) and Topics
+// (/?by=topics). Each is a real page, so it works without script, can be
+// shared and survives a reload; with script the switch swaps the shelf and
+// the list in place (lib/view-switch.ts). Every view's canonical is "/".
+import Bookshelf from "../components/Bookshelf.astro";
+import StatusTag from "../components/admin/StatusTag.astro";
 import Base from "../layouts/Base.astro";
-import { getHome, getResume, listAll, listPosts, listTags, type AdminPost, type Post } from "../lib/api";
-import { byMonth, splitMonths, tagsByCount } from "../lib/reader";
+import {
+  adminListSeries, formatDate, getHome, getResume, getSeries, isoDate, listAll, listPosts, listTags, visibility,
+  type AdminPost, type Post,
+} from "../lib/api";
+import { buildShelf, newestFirst } from "../lib/bookshelf";
+import { person, profileLinks } from "../lib/person";
+import { arrange, viewOf, VIEWS, type SeriesIn } from "../lib/shelf-views";
 import { SITE_URL } from "astro:env/server";
 
-// An admin also sees drafts and scheduled posts, each with an edit link.
+// An admin also sees drafts and scheduled posts in the list, each with its
+// status and an edit link. The shelf is published posts only, for everyone.
 const admin = Astro.locals.admin;
-// The contact links are the resume's. If the API can't give it (mid-deploy,
-// the site can be up before the API has the resume routes), the page still
-// renders, without the links and uncached, so they're back on the next load.
-// Series and tags only ever show what's on the site. Each section
-// hides itself when it's empty, so with nothing curated the page is the intro
-// and the list.
-const [posts, links, home, tags] = await Promise.all([
-  admin ? listAll() : listPosts(),
+const view = viewOf(Astro.url.searchParams.get("by"));
+
+// The resume's contact links are the rel="me" links and the JSON-LD's
+// sameAs. If the API can't give it (mid-deploy, the site can be up before
+// the API has the resume routes), the page still renders, without them and
+// uncached, so they're back on the next load.
+const [published, everything, tags, links] = await Promise.all([
+  listPosts(),
+  admin ? listAll() : undefined,
+  listTags(),
   getResume(admin).then(
     (v) => v.resume.links,
-    (err) => (console.error("homepage: no resume, so no contact links:", err), undefined),
+    (err) => (console.error("homepage: no resume, so no rel=me links:", err), undefined),
   ),
-  getHome(),
-  listTags(),
 ]);
-const months = byMonth<Post | AdminPost>(posts);
-// The homepage's order: under the intro, the newest post as one large cover
-// and the next four two across; the series three
-// across; the months in
-// two columns, which below 1180px simply follow one another.
-// Published posts only, even for an admin: the five newest, and each one's
-// book on the Writings shelf for its cover, so a draft doesn't shift the colours.
-const published = admin ? await listPosts() : posts as Post[];
-const latest = published.slice(0, 5);
-const books = new Map(buildShelf(published, tags).groups.flatMap((g) => g.books.map((b) => [b.post.slug, b])));
-// With nothing curated above it, the list sits right under the intro with no
-// visible heading, as it always has.
-const curated = latest.length > 0 || home.series.length > 0;
-const columns = splitMonths(months);
-const email = links?.find((l) => l.href.startsWith("mailto:"));
-const social = (links ?? []).filter((l) => l !== email);
+const posts: (Post | AdminPost)[] = everything ?? published;
 
-// Who the site is about, for search engines. sameAs mirrors the rel="me" links.
-const person = {
-  "@context": "https://schema.org",
-  "@type": "Person",
-  name: "Anurag Pradhan",
-  url: new URL("/", SITE_URL).href,
-  jobTitle: "Software Engineer",
-  worksFor: { "@type": "Organization", name: "Clueso", url: "https://clueso.io" },
-  sameAs: (links ?? []).filter((l) => !l.href.startsWith("mailto:")).map((l) => l.href),
-};
+// Only Series needs the series: in homepage order, each with its parts in
+// order. An admin's include drafts, as the list does.
+const series: SeriesIn[] = view !== "series" ? [] : admin
+  ? (await adminListSeries()).map((s) => ({ slug: s.slug, title: s.title, posts: s.posts }))
+  : await getHome().then(({ series }) => Promise.all(series.map((s) => getSeries(s.slug))))
+      .then((all) => all.flatMap((s) => (s ? [{ slug: s.slug, title: s.title, posts: s.posts }] : [])));
+
+// The newest book is open in every view.
+const open = [...published].sort(newestFirst)[0]?.slug;
+const { shelf, list } = arrange(view, { shelf: buildShelf(published, tags), posts, series, tags, open });
+const shelved = new Set(shelf.groups.flatMap((g) => g.books.map((b) => b.post.slug)));
+const quiet = { series: { href: "/series", text: "all series" }, topics: { href: "/tags", text: "all topics" }, latest: undefined }[view];
+const heading = { latest: "Every post, newest first", series: "By series", topics: "By topic" }[view];
 ---
 
-<Base jsonLd={person} uncached={!links} wide>
-  <div class="home">
-  {/* The longer version lives on /about. Classes are an h-card
-      (indieweb.org/h-card), so readers and tools can tell who the site is. */}
-  <div class="hero-banner" aria-hidden="true"><canvas class="hero-canvas"></canvas></div>
-  <section class="profile wrap h-card">
-    <header class="profile-head">
-      {/* Two layers of one photo, the person cut out in front and the flowers
-          filled in behind, so they can move apart as it tilts (lib/hero-banner.ts, tiltPhoto). */}
-      <div class="profile-tilt">
-        <div class="profile-photo">
-          <data class="u-photo" value="/profiles/x.jpg"></data>
-          <img class="back" src="/profiles/x-back.jpg" alt="" width="100" height="100" />
-          <img class="front" src="/profiles/x-front.png" alt="" width="100" height="100" />
-        </div>
-      </div>
-      <div class="profile-who">
-        <h1 class="p-name">Anurag Pradhan</h1>
-        <p class="profile-role">
-          <span class="p-job-title">Software Developer</span> at <a class="p-org" href="https://clueso.io"><img class="on-light" src="/logos/clueso-light.svg" alt="" width="15" height="15" /><img class="on-dark" src="/logos/clueso-dark.svg" alt="" width="15" height="15" />Clueso</a>
-        </p>
-        <p class="profile-place">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" /><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0" /></svg>
-          Bengaluru, India
-        </p>
-      </div>
-      <div class="profile-now">
-        <p class="profile-status">Open to conversations</p>
-      </div>
-    </header>
-    <p class="profile-bio p-note">
-      I build real-time editors and the AI agents that work inside them.{" "}<br />
-      This is where I write down the problems that were harder than they looked.
-    </p>
-    <div class="profile-actions">
-      {email && <a class="profile-hello u-email" href={email.href}>Say hello <span aria-hidden="true">↗</span></a>}
-      {/* Same contact links as /resume, as icons: they're the resume's links.
-          rel="me" tells other sites these profiles are mine. */}
-      <ul class="links contact-icons">
-        {email && <li><a href={email.href} aria-label={email.name} title={email.name}><ContactIcon label={email.label} /></a></li>}
-        {social.map((l) => {
-          const p = profiles[l.label];
-          return (
-            <li class:list={{ "has-profile": p }}>
-              {p
-                  ? <a rel="me" href={l.href} aria-label={l.name} aria-describedby={`profile-${l.label}`}><ContactIcon label={l.label} /></a>
-                  : <a rel="me" href={l.href} aria-label={l.name} title={l.name}><ContactIcon label={l.label} /></a>}
-              {/* The hover card (styles: "profile card" in global.css). It
-                  stays open while the pointer is on it; the icon is the link. */}
-              {p && (
-                <div class="profile-card" id={`profile-${l.label}`} role="tooltip">
-                  <span class="profile-card-head">
-                    <img class="profile-card-avatar" src={p.avatar} alt="" width="56" height="56" loading="lazy" decoding="async" />
-                    <span class="profile-card-who">
-                      <span class="profile-card-name">{p.name}</span>
-                      <span class="profile-card-handle">{p.handle}</span>
-                    </span>
-                    <span class="profile-card-network"><ContactIcon label={l.label} /></span>
-                  </span>
-                  <span class="profile-card-bio">{p.bio}</span>
-                  {p.stats.length > 0 && (
-                    <span class="profile-card-stats">
-                      {p.stats.map((s) => (
-                        <span><strong>{s.value}</strong> {s.label}</span>
-                      ))}
-                    </span>
-                  )}
-                  {p.meta && <span class="profile-card-meta">{p.meta}</span>}
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      <a class="profile-resume" href="/resume">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3v4a1 1 0 0 0 1 1h4" /><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2" /><path d="M9 9h1M9 13h6M9 17h6" /></svg>
-        Resume
-      </a>
-    </div>
-  </section>
-
-  {latest.length > 0 && (
-    <section class="section wrap latest" aria-labelledby="latest">
-      <div class="section-head"><h2 class="label" id="latest">Latest</h2></div>
-      <LatestCovers posts={latest} books={books} />
-    </section>
-  )}
-
-  {home.series.length > 0 && (
-    <section class="section wrap series" aria-labelledby="series">
-      <div class="section-head">
-        <h2 class="label" id="series">Series</h2>
-        <a href="/series">all series →</a>
-      </div>
-      <SeriesCovers series={home.series} />
-    </section>
-  )}
-
-  {/* A quiet archive: every post under its month (with the year when it
-      isn't this one), the day beside each title. */}
-  <section class:list={["section wrap archive", { "section-flush": !curated }]} aria-labelledby="writing">
-    <div class:list={["section-head", { "visually-hidden": !curated }]}><h2 class="label" id="writing">All writing</h2><a href="/writings">bookshelf →</a></div>
-    {posts.length > 0 ? (
-      <div class="archive-cols">
-        {columns.filter((c) => c.length > 0).map((column) => (
-          <div class="archive-col">
-            {column.map(({ key, label, posts }) => (
-              <div class="month">
-                <h3 class="label">{label}</h3>
-                <PostList posts={posts} admin={admin} compact />
-              </div>
-            ))}
-          </div>
-        ))}
-      </div>
-    ) : <p class="empty">Nothing published yet.</p>}
-  </section>
-
-  {tags.length > 0 && (
-    <section class="wrap">
-      <p class="browse-tags" data-no-preview>
-        <span>Browse by tag:</span>
-        <span>{tagsByCount(tags).map((t) => <a class="tag-chip" href={`/tags/${t.slug}`}><TagIcon slug={t.slug} />{t.label}</a>)}</span>
+<Base jsonLd={person(SITE_URL, links)} uncached={!links} wide>
+  {profileLinks(links).map((l) => <link slot="head" rel="me" href={l.href} />)}
+  <div class="home shelf-home wrap">
+    <header class="shelf-intro">
+      <h1>Anurag Pradhan</h1>
+      <p>
+        I build real-time editors and the AI agents that work inside them, at Clueso. This is where I write down
+        the problems that were harder than they looked. <a href="/about">More about me&nbsp;→</a>
       </p>
-    </section>
-  )}
+    </header>
+
+    {/* Replaced whole by the switch (lib/view-switch.ts). */}
+    <div class="views" data-views>
+      {list.length > 0 ? (
+        <>
+          <div class="view-head">
+            <nav class="view-switch" aria-label="Arrange the posts">
+              {VIEWS.map((v) => (
+                <a href={v.href} data-view={v.view} aria-current={v.view === view ? "page" : undefined}>{v.label}</a>
+              ))}
+            </nav>
+            {quiet && <a class="view-more" href={quiet.href}>{quiet.text}&nbsp;→</a>}
+          </div>
+
+          {open && <Bookshelf shelf={shelf} open={open} />}
+
+          <section class:list={["shelf-list", `by-${view}`]} aria-labelledby="shelf-list-heading">
+            <h2 class="visually-hidden" id="shelf-list-heading">{heading}</h2>
+            {list.map((g) => (
+              <section class:list={["shelf-list-group", { "has-topics": g.topics }]}>
+                {(g.topics ?? [{ slug: g.slug, label: "", posts: g.posts }]).map((t, i) => (
+                  <div class="shelf-list-topic">
+                    {i === 0 && g.label && <h3>{g.label}</h3>}
+                    {t.label && <h4 class="label">{t.label}</h4>}
+                    <ul>
+                      {t.posts.map((p) => (
+                        <li>
+                          <span class="shelf-list-title">
+                            <a href={`/blog/${p.slug}`} data-book={shelved.has(p.slug) ? p.slug : undefined}>{p.title}</a>
+                            {admin && "status" in p && <StatusTag status={visibility(p)} />}
+                          </span>
+                          {p.published_at ? <time datetime={isoDate(p.published_at)}>{formatDate(p.published_at)}</time> : <time>undated</time>}
+                          {admin && <a class="quiet shelf-list-edit" href={`/admin/edit/${p.slug}`}>edit</a>}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </section>
+            ))}
+          </section>
+        </>
+      ) : <p class="empty">Nothing published yet.</p>}
+    </div>
   </div>
 </Base>
 
 <script>
-  import { bindHero } from "../lib/hero-banner";
-  bindHero();
+  import { bindViewSwitch } from "../lib/view-switch";
+  bindViewSwitch();
 </script>
+
+<style>
+  .shelf-home { padding-top: var(--page-top); }
+  .shelf-intro { max-width: 640px; }
+  .shelf-intro h1 { margin: 0; font-size: 42px; line-height: 1; letter-spacing: -0.02em; }
+  .shelf-intro p { margin: 16px 0 0; font-size: 18px; line-height: 1.55; color: var(--fg-muted); text-wrap: pretty; }
+
+  /* The switch: three links in one box, the current one filled, as the
+     journey's arrows are boxed. */
+  .view-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin: 40px 0 36px; }
+  .view-switch { display: flex; border: 1px solid var(--rule); }
+  .view-switch a {
+    padding: 9px 14px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--fg-muted);
+    text-decoration: none;
+    transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+  }
+  .view-switch a + a { border-left: 1px solid var(--rule); }
+  .view-switch a:hover { background: var(--surface); color: var(--fg-heading); text-decoration: none; }
+  .view-switch a[aria-current] { background: var(--surface); color: var(--accent); }
+  .view-switch a:focus-visible { outline-offset: -2px; }
+  .view-more { white-space: nowrap; font-family: var(--font-mono); font-size: 12px; color: var(--fg-muted); text-decoration: none; }
+  .view-more:hover { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+
+  /* The list under the shelf, grouped as the shelf is: two columns from
+     1180px, a group never split across them. */
+  .shelf-list { margin-top: 56px; columns: 2; column-gap: calc(3 * var(--gutter)); }
+  .shelf-list-group { break-inside: avoid; padding-bottom: 40px; }
+  /* Latest is one long group, and Standalone a long one: those run on
+     into the second column. */
+  .by-latest :is(.shelf-list-group, .shelf-list-topic), .shelf-list-group.has-topics { break-inside: auto; }
+  /* A group's heading sits inside its first topic, so a column never
+     ends on a heading alone. */
+  .shelf-list-topic { break-inside: avoid; }
+  .shelf-list-topic + .shelf-list-topic { padding-top: 20px; }
+  .shelf-list h3 { margin: 0 0 10px; font-size: 23px; font-weight: 400; line-height: 1.25; }
+  .shelf-list h4 { margin: 6px 0 4px; }
+  .shelf-list ul { margin: 0; padding: 0; list-style: none; }
+  .shelf-list li { display: flex; align-items: baseline; gap: 20px; padding: 5px 0; }
+  .shelf-list-title { flex: 1; min-width: 0; }
+  .shelf-list-title a { font-size: 15px; line-height: 1.45; color: var(--fg); text-decoration: none; transition: color var(--dur-1) var(--ease-out); }
+  .shelf-list-title a:hover { color: var(--accent); }
+  .shelf-list time { flex: none; font-family: var(--font-mono); font-size: 12px; color: var(--fg-faint); font-variant-numeric: tabular-nums; }
+  .shelf-list-edit { flex: none; font-size: 12px; }
+  .shelf-list :global(.status-tag) { margin-left: 8px; }
+  @media (max-width: 1179px) { .shelf-list { columns: 1; margin-top: 40px; } }
+  @media (max-width: 640px) {
+    .shelf-intro h1 { font-size: 31px; }
+    .shelf-intro p { font-size: 17px; }
+    .view-head { margin: 32px 0 28px; }
+  }
+</style>
