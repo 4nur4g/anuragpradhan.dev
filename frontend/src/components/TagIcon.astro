@@ -1,16 +1,16 @@
 ---
 // Line icons for the topic tags, keyed by tag slug, drawn like the contact
 // icons (ContactIcon.astro): Tabler Icons outline paths, MIT, Copyright (c)
-// 2020-2026 Paweł Kuna, on a 24px grid shown at 14px. A tag without an icon
-// of its own gets a hash. In a 48px tile (/topics, as About's journey draws
-// its logos) it's `size` 20 with a 1.5 stroke.
+// 2020-2026 Paweł Kuna, on a 24px grid. A tag without an icon of its own
+// gets a hash. On a topic's cover (CoverArt.astro) it's `size` 22 with a
+// 1.5 stroke, in the cover's ink.
 interface Props {
   slug: string;
   size?: number;
   stroke?: number;
 }
 
-const { slug, size = 14, stroke = 1.75 } = Astro.props;
+const { slug, size = 22, stroke = 1.5 } = Astro.props;
 
 const paths: Record<string, string[]> = {
   // robot

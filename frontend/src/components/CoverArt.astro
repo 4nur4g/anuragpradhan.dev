@@ -23,7 +23,7 @@ const Name = heading ? "h3" : "span";
 <span class="cover-art noise" style={`--sky: ${sky}; --ink: ${INK}`} aria-hidden={heading ? undefined : "true"}>
   <Name class="cover-art-name">{title}</Name>
   <span class="cover-art-count">{count}</span>
-  {icon && <span class="cover-art-icon"><TagIcon slug={icon} size={22} stroke={1.5} /></span>}
+  {icon && <span class="cover-art-icon"><TagIcon slug={icon} /></span>}
 </span>
 
 <style>
@@ -40,5 +40,4 @@ const Name = heading ? "h3" : "span";
   .cover-art-name { margin: 0; font-family: var(--font-display); font-size: 28px; font-weight: 400; line-height: 1.14; letter-spacing: -0.015em; color: inherit; text-wrap: balance; }
   .cover-art-count { margin-top: 10px; font-family: var(--font-mono); font-size: 12px; line-height: 1.4; letter-spacing: 0.02em; text-transform: uppercase; }
   .cover-art-icon { position: absolute; right: 20px; bottom: 18px; display: flex; }
-  .cover-art-icon :global(.tag-icon) { color: inherit; }
 </style>

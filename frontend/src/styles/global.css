@@ -549,9 +549,6 @@ h1 { letter-spacing: -0.02em; }
   body.wide { --measure: var(--measure-home); }
 }
 
-/* A topic's icon (TagIcon.astro), on Tags and a tag's page. */
-.tag-icon { flex: none; color: var(--fg-faint); transition: color var(--dur-1) var(--ease-out); }
-
 /* --------------------------------------------------------------- noise */
 
 /* Fine, even noise over the book covers (shelf and post page): one tile of
@@ -1336,11 +1333,11 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
 
 /* --------------------------------------------------------------- resume */
 
-/* One reading column at every width, centred under the wide header and
+/* Below 860px, one reading column, centred under the wide header and
    footer (the page keeps Base's `wide`, so the header doesn't move between
    pages): the name, the tagline, then the contacts and the PDF, then the
-   sections in layout.screen order. Paper has its own two columns (print,
-   below), which this doesn't touch. */
+   sections in layout.screen order. From 860px, and on paper, it's the
+   printed page instead (print, below). */
 .resume { padding-top: var(--page-top); }
 @media screen { .resume { --measure: var(--measure-read); } }
 
@@ -1374,7 +1371,7 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
 /* One column: the column wrappers dissolve and each section's
    --screen-order (its place in the resume's layout.screen, set inline by
    components/resume/Section.astro) sets the reading order. On paper
-   (below) the wrappers are the two columns. */
+   (below), and on the wide screen, the wrappers are the two columns. */
 .resume-body { display: flex; flex-direction: column; }
 .resume-main, .resume-side { display: contents; }
 .resume-section { order: var(--screen-order, 0); }
@@ -1810,7 +1807,7 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
   html { background: none; }
   body { background: var(--bg); }
   body { font-size: 10pt; line-height: 1.45; }
-  .site-header, .site-footer, .skip-link, .pdf-button, .hero-banner, .contents, .viewer-open, body::before { display: none; }
+  .site-header, .site-footer, .skip-link, .pdf-button, .hero-banner, .contents, .viewer-open { display: none; }
   .wrap { max-width: none; padding: 0; }
   a { text-decoration: none; }
   .links { gap: 4px 12px; flex-wrap: nowrap; }
