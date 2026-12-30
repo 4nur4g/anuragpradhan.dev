@@ -1,11 +1,12 @@
 ---
-import SeriesCovers from "../../components/SeriesCovers.astro";
+import Covers from "../../components/Covers.astro";
 import Base from "../../layouts/Base.astro";
 import { getHome } from "../../lib/api";
+import { seriesByCount } from "../../lib/reader";
 
-// In homepage order, so each series keeps its homepage cover's gradient;
-// only series with a part on the site.
-const { series } = await getHome();
+// Only series with a part on the site, most parts first. A series keeps the
+// gradient of its place here on its own page.
+const series = seriesByCount((await getHome()).series);
 ---
 
 <Base title="Series" description="Posts that go together, in the order to read them." wide>
@@ -17,9 +18,14 @@ const { series } = await getHome();
     {series.length > 0
       ? (
         <section aria-labelledby="all-series">
-          {/* The covers' names are h3s, as under the homepage's "Series" label. */}
+          {/* The covers' names are h3s. */}
           <h2 class="visually-hidden" id="all-series">All series</h2>
-          <SeriesCovers series={series} />
+          <Covers items={series.map((s) => ({
+            href: `/series/${s.slug}`,
+            title: s.title,
+            count: `${s.count} ${s.count === 1 ? "part" : "parts"}`,
+            description: s.description,
+          }))} />
         </section>
       )
       : <p class="empty">No series yet.</p>}

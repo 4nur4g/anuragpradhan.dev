@@ -1,39 +1,45 @@
 ---
+import CoverArt from "../../components/CoverArt.astro";
 import LatestCovers from "../../components/LatestCovers.astro";
 import NotFound from "../../components/NotFound.astro";
-import TagIcon from "../../components/TagIcon.astro";
 import Base from "../../layouts/Base.astro";
 import { getTag, listPosts, listTags } from "../../lib/api";
 import { buildShelf } from "../../lib/bookshelf";
+import { tagsByCount } from "../../lib/reader";
+import { skyFor } from "../../lib/skies";
 
 // Undefined for a tag that isn't on the list or on no post on the site.
 const tag = await getTag(Astro.params.slug ?? "");
 if (!tag) Astro.response.status = 404;
 
-// Its posts as covers, newest first, each its book from the Writings shelf.
+// Its cover is its cover on /tags: the gradient for its place there. Its
+// posts as covers, newest first, each its book from the shelf.
 const [posts, tags] = tag ? await Promise.all([listPosts(), listTags()]) : [[], []];
+const sky = skyFor(tagsByCount(tags).findIndex((t) => t.slug === tag?.slug));
 const books = new Map(buildShelf(posts, tags).groups.flatMap((g) => g.books.map((b) => [b.post.slug, b])));
 const tagged = [...(tag?.posts ?? [])].sort((a, b) => b.published_at.localeCompare(a.published_at));
+const count = tag ? `${tag.count} ${tag.count === 1 ? "post" : "posts"}` : "";
 ---
 
 {tag ? (
   <Base title={tag.label} description={tag.description || `Posts tagged ${tag.label}.`} wide>
     <article class="article wrap">
-      <header class="article-head">
-        <div class="article-meta">
-          <a href="/tags">Tag</a>
-          <span class="dot" aria-hidden="true">·</span>
-          <span>{tag.count} {tag.count === 1 ? "post" : "posts"}</span>
-        </div>
-        {/* The topic's icon in its tile, as on /tags, beside the title. */}
-        <div class="tag-title">
-          <span class="tag-mark"><TagIcon slug={tag.slug} size={20} stroke={1.5} /></span>
+      {/* As a series' page: what the topic is on the left, its cover on the
+          right from 1180px, then its posts. */}
+      <header class="cover-intro">
+        <div class="article-head">
+          <div class="article-meta">
+            <a href="/tags">Tag</a>
+            <span class="dot" aria-hidden="true">·</span>
+            <span>{count}</span>
+          </div>
           <h1>{tag.label}</h1>
+          {tag.description && <p class="standfirst">{tag.description}</p>}
         </div>
-        {tag.description && <p class="standfirst">{tag.description}</p>}
+        <CoverArt title={tag.label} count={count} sky={sky} icon={tag.slug} />
       </header>
-      <section aria-labelledby="posts">
-        <h2 class="visually-hidden" id="posts">Posts</h2>
+      <section class="section cover-posts" aria-labelledby="posts">
+        <div class="section-head"><h2 class="label" id="posts">Posts</h2></div>
         <LatestCovers posts={tagged} books={books} even four={tagged.length === 4} />
       </section>
     </article>
@@ -43,9 +49,3 @@ const tagged = [...(tag?.posts ?? [])].sort((a, b) => b.published_at.localeCompa
     <NotFound />
   </Base>
 )}
-
-<style>
-  .tag-title { display: flex; align-items: center; gap: 18px; margin-top: 26px; }
-  .tag-title h1 { margin: 0; }
-  .tag-mark { display: grid; place-items: center; box-sizing: border-box; flex: none; width: 48px; height: 48px; border: 1px solid var(--rule); }
-</style>

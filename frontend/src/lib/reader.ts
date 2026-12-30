@@ -31,6 +31,12 @@ export function tagsByCount(tags: Tag[]): Tag[] {
   return [...tags].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 }
 
+/** Series, most parts first; equals keep the order they came in (the
+ *  homepage's), so a series' place, and its cover's gradient, holds still. */
+export function seriesByCount<T extends { count: number }>(series: T[]): T[] {
+  return [...series].sort((a, b) => b.count - a.count);
+}
+
 /** A slug's label from the tag list, or the slug itself if it isn't on it. */
 export function tagLabel(tags: Pick<Tag, "slug" | "label">[], slug: string): string {
   return tags.find((t) => t.slug === slug)?.label || slug;

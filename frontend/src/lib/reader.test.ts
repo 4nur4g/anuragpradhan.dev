@@ -1,7 +1,7 @@
 // node --test src/lib/reader.test.ts (pnpm test)
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { feedHTML, related, showContents, showContentsRail, tagLabel, tagsByCount } from "./reader.ts";
+import { feedHTML, related, seriesByCount, showContents, showContentsRail, tagLabel, tagsByCount } from "./reader.ts";
 
 const post = (slug: string, published_at: string, tags: string[] = []) => ({ slug, published_at, tags });
 
@@ -94,4 +94,11 @@ test("feed HTML keeps only the light drawing of a diagram", () => {
     const out = feedHTML(fig(cap) + "\n<p>after</p>", "https://a.dev/blog/p");
     assert.equal(out, `<figure class="diagram"><div class="diagram-scroll"><div class="diagram-light">${svg("L")}</div></div>${cap}</figure>\n<p>after</p>`);
   }
+});
+
+test("series come most parts first, equals in the order given", () => {
+  const got = seriesByCount([
+    { slug: "a", count: 4 }, { slug: "b", count: 4 }, { slug: "c", count: 5 }, { slug: "d", count: 2 }, { slug: "e", count: 2 },
+  ]).map((s) => s.slug);
+  assert.deepEqual(got, ["c", "a", "b", "d", "e"]);
 });

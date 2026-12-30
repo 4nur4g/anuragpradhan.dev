@@ -568,6 +568,22 @@ h1 { letter-spacing: -0.02em; }
   opacity: 0.22;
 }
 
+/* --------------------------------------------------------------- cover intro */
+
+/* A series' or a topic's own page: the meta line, title and standfirst, and
+   beside them from 1180px its cover (CoverArt.astro), as on its index page;
+   then its posts, as a homepage section follows the last. */
+.cover-intro .article-head { margin-bottom: 40px; }
+.cover-posts { padding-top: 56px; }
+@media screen and (min-width: 1180px) {
+  .cover-intro { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--gutter); align-items: start; }
+  .cover-intro .article-head { margin-bottom: 0; }
+  .cover-posts { padding-top: 88px; }
+}
+@media (max-width: 640px) {
+  .cover-posts { padding-top: 48px; }
+}
+
 /* --------------------------------------------------------------- article */
 
 .article { padding-top: var(--page-top); }
