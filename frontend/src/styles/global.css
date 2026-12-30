@@ -991,7 +991,11 @@ h1 { letter-spacing: -0.02em; }
   .contents::details-content { content-visibility: visible; block-size: auto; }
   .contents summary { padding: 0; pointer-events: none; }
   .contents summary::after, .contents[open] summary::after { content: none; }
-  .contents ol { margin: 16px 0 0; padding: 0; max-height: calc(100vh - 56px - 40px - 88px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; font-size: 15px; line-height: 1.45; }
+  /* No overscroll-behavior here, ever: since Chrome 144 it also applies to a
+     scroller that doesn't overflow, so `contain` on a list that fits made a
+     wheel over the rail move neither the list nor the page. Without it, a long
+     list scrolls and then hands the wheel on to the page. */
+  .contents ol { margin: 16px 0 0; padding: 0; max-height: calc(100vh - 56px - 40px - 88px); overflow-y: auto; scrollbar-width: none; font-size: 15px; line-height: 1.45; }
   .contents li + li { margin-top: 0; }
   .contents .contents-h3 { padding-left: 16px; font-size: 14px; }
   .contents a { display: block; max-width: 300px; padding: 5px 0; color: var(--fg-muted); text-decoration: none; transition: color var(--dur-1) var(--ease-out); }
