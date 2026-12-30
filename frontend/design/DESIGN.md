@@ -105,7 +105,6 @@ loaded; rare `<em>` gets a synthesized slant.
 
 | Role | Family | Size | Weight |
 |---|---|---|---|
-| Homepage name (h1) | Geist Serif | 42px (31px phone) / 1 | 400 |
 | About, resume and Not found titles | Geist Serif | 50px; 64px from 1180px; 42px phone | 400 |
 | Post title (h1) | Geist Serif | 45px (34px phone) / 1.12 | 400 |
 | Page title (h1: Series, Tags, a series or tag; admin, login, MCP sign-in, the editor's title) | Geist Serif | 45px (34px phone) / 1.12 | 400 |
@@ -196,9 +195,9 @@ as a small tile in its cloth. `/search.json` is fetched on first hover of the bu
 open.
 
 **Homepage** (`pages/index.astro`, `lib/shelf-views.ts`): on the wide column, top to bottom:
-1. **The head**: "Anurag Pradhan" (h1, 42px serif; 31px on a phone), then two sentences in the
-   standfirst's 18px muted Geist ending in a "More about me →" link to About. No banner,
-   photo or contact buttons: those are About's.
+1. **No visible head**: the page starts with the switch, `--page-top` below the header. One
+   h1, "Anurag Pradhan", is visually hidden, for search engines and screen readers. Name,
+   bio, photo and contact buttons are About's.
 2. **The switch**: three mono links in one `--rule` box, as the journey's arrows are boxed,
    13px, 40px tall: **Latest** (`/`), **Series** (`/?by=series`), **Topics** (`/?by=topics`).
    The current one is filled with `--surface`, its text the accent (5.9:1 / 5.5:1), and
