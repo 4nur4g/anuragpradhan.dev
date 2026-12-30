@@ -270,7 +270,14 @@ open.
    script places it before the first paint), and brings a book opened from the list into
    view. It scrolls sideways only: `overflow-y: hidden`, so a wheel over it always moves the
    page (6px of padding on top keeps the tallest book's focus ring inside). No
-   `overscroll-behavior`: it traps the wheel in Chrome.
+   `overscroll-behavior`: it traps the wheel in Chrome. When the whole row fits the column
+   (from 1180px, unless there are so many posts that it's wider; the server knows the row's
+   width and marks the shelf `data-fits`), the shelf isn't a scroll container at all:
+   `overflow: clip`, which cuts at the same padding box `hidden` does, so nothing moves.
+   Being a scroll container was what cost frames: on the owner's laptop (Chrome, M4 Pro,
+   1920x1000 at 2x), scrolling the page 500px and back with the pointer over the books
+   dropped 10 to 26 of about 145 frames, and 0 to 3 with `clip`; hover styles, the noise and
+   the books' transitions made no difference.
 5. **The list**: the same posts under the shelf, grouped as the shelf is, titles in 15px
    Geist with their dates in 12px faint mono, two columns from 1180px (a group isn't split,
    except Most Recent and Standalone, which run on). Group names are 23px serif h3s; Standalone's
