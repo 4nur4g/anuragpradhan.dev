@@ -105,7 +105,7 @@ export function buildShelf<P extends ShelfPost>(posts: P[], tags: ShelfTag[]): S
         };
       })
       .reverse(), // newest first, as everywhere on the site
-  })), oldest.at(-1)?.slug);
+  })));
 }
 
 // ── layout ──────────────────────────────────────────────────────────────
@@ -114,6 +114,9 @@ export function buildShelf<P extends ShelfPost>(posts: P[], tags: ShelfTag[]): S
 export const LABEL_SIZE = 10.5;
 /** Clear space between one name's end and the next name. */
 export const LABEL_GAP = 12;
+/** How much wider than textWidth a name's box is kept, so it still sets in
+ *  two lines in an engine that measures or breaks a little wider. */
+export const LABEL_SLACK = 1.12;
 
 /** Roughly how wide Geist sets a run of text at LABEL_SIZE, erring wide:
  *  it's only used to keep room, never to place anything. */
@@ -131,43 +134,46 @@ export function textWidth(text: string): number {
 }
 
 /** The narrowest box, in whole px, that sets `label` in two lines or fewer,
- *  breaking only between words. */
+ *  breaking only between words, with every width taken LABEL_SLACK wide. */
 export function labelWidth(label: string): number {
   if (!label) return 0;
   const words = label.split(/\s+/).filter(Boolean);
-  const space = textWidth(" ");
+  const wide = (t: string) => textWidth(t) * LABEL_SLACK;
+  const space = wide(" ");
   const lines = (w: number) => {
     let n = 1, line = 0;
     for (const word of words) {
-      const ww = textWidth(word);
+      const ww = wide(word);
       if (line > 0 && line + space + ww > w) { n++; line = ww; } else line += (line > 0 ? space : 0) + ww;
     }
     return n;
   };
-  let w = Math.ceil(Math.max(...words.map(textWidth)));
+  let w = Math.ceil(Math.max(...words.map(wide)));
   while (lines(w) > 2) w++;
   return w;
 }
 
 /**
- * Sizes the books of a shelf so it fills SHELF_W exactly with `open` open:
- * a book's spine is as thick as its post is long, shared out of what the
- * cover, the gaps and the board leave. A group too thin for its name gets a
- * wider gap after it, so no name is ever cut or runs into the next, whichever
- * book is open (an open book only widens its group). Past what fits, spines
- * stop at MIN_SPINE on average and the shelf is wider than the column.
+ * Sizes the books of a shelf so it fills SHELF_W exactly with its thinnest
+ * book open: a book's spine is as thick as its post is long, shared out of
+ * what the cover, the gaps and the board leave. Opening any other book hides
+ * a thicker spine, so the shelf is never wider than that, and the last group
+ * takes up the few px of slack (the page sets `width` as the row's least
+ * width). A group too thin for its name gets a wider gap after it, so no name
+ * is ever cut or runs into the next, whichever book is open (an open book
+ * only widens its group). Past what fits, spines stop at MIN_SPINE on average
+ * and the shelf is wider than the column.
  */
 export function layoutShelf<P extends ShelfPost>(
   groups: { slug: string; label: string; books: Book<P>[] }[],
-  open?: string,
 ): Shelf<P> {
   const all = groups.flatMap((g) => g.books);
   const n = all.length;
   const weight = (p: ShelfPost) => 1 + Math.min(p.reading_time, 14) / 12;
   const total = all.reduce((s, b) => s + weight(b.post), 0);
-  const opened = all.find((b) => b.post.slug === open) ?? all[0];
+  const thinnest = all.reduce<Book<P> | undefined>((a, b) => (!a || weight(b.post) < weight(a.post) ? b : a), undefined);
   // The open book shows no spine, so the others share out what's left.
-  const shown = n > 1 ? total - (opened ? weight(opened.post) : 0) : 1;
+  const shown = n > 1 ? total - (thinnest ? weight(thinnest.post) : 0) : 1;
   const names = groups.map((g) => labelWidth(g.label));
 
   let gaps: number[] = groups.map((_, i) => (i === 0 ? 0 : GROUP_GAP));
@@ -194,7 +200,7 @@ export function layoutShelf<P extends ShelfPost>(
     books: g.books.map((b) => ({ ...b, width: Math.round(unit * weight(b.post) * 100) / 100 })),
   }));
   const spine = (slug?: string) => laid.flatMap((g) => g.books).find((b) => b.post.slug === slug)?.width ?? 0;
-  const width = (n ? COVER_W : 0) - spine(opened?.post.slug) + trailing
+  const width = (n ? COVER_W : 0) - spine(thinnest?.post.slug) + trailing
     + laid.reduce((s, g) => s + g.gap + g.books.reduce((t, b) => t + b.width + BOOK_GAP, 0), 0);
   return { width: Math.round(width), groups: laid, trailing };
 }

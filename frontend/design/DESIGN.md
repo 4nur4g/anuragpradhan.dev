@@ -216,8 +216,9 @@ open.
    cloth. Each cover carries an abstract drawn only in strokes, with its topic up the side.
    Everything follows from the post, counted from the oldest, so publishing a new one never
    redraws the others, and a book keeps its cloth, height, drawing and topic in every view.
-   One book, the newest, is always open, showing its 196px cover; pointing at or tabbing to
-   another opens it instead. On touch the first tap opens a book and the second follows it.
+   One book is always open, showing its 196px cover: on load, the view's first (in Latest the
+   newest), so the shelf starts at its left edge, where the list starts. Pointing at or
+   tabbing to another opens it instead. On touch the first tap opens a book and the second follows it.
    The views stand the books differently:
    - **Latest**: every post newest first, one run with no gaps and no names.
    - **Series**: each series in the order set in the admin, its parts in order, then every
@@ -227,8 +228,13 @@ open.
      it alone on a shelf, fullest group first.
 
    Groups stand 35px apart, the board runs unbroken under them, and each group's name sits
-   under the board in 10.5px muted Geist, two lines kept for it. `layoutShelf` sizes the
-   spines per view so the shelf fills the 1072px column exactly with the newest open (the
+   under the board in 10.5px muted Geist, two lines kept for it, broken greedily
+   (`text-wrap: wrap`, since WebKit's `pretty` spends a third line to even out two). Its box is
+   sized from an estimate of the text taken 12% wide (`LABEL_SLACK`), so an engine that sets a
+   little wider still fits two lines. `layoutShelf` sizes the
+   spines per view so the shelf fills the 1072px column exactly with its thinnest book open,
+   and the last group takes up the few px a thicker open book leaves, so the row is 1072px
+   whichever book is open (the
    spines are thinner in a view with more groups), and gives a group too thin for its name a
    wider gap after it, so every name reads in full, 12px clear of the next, whichever book is
    open. Spines stop at 12px on average: past that (about 40 posts in Topics today) the shelf
@@ -236,7 +242,9 @@ open.
    its title down to 9px rather than clip it. A scrolling shelf fades at an edge (40px) while
    there's more past it (`lib/shelf-scroll.ts`), starts with the open book in view (an inline
    script places it before the first paint), and brings a book opened from the list into
-   view. No `overscroll-behavior`: it traps the wheel in Chrome.
+   view. It scrolls sideways only: `overflow-y: hidden`, so a wheel over it always moves the
+   page (6px of padding on top keeps the tallest book's focus ring inside). No
+   `overscroll-behavior`: it traps the wheel in Chrome.
 4. **The list**: the same posts under the shelf, grouped as the shelf is, titles in 15px
    Geist with their dates in 12px faint mono, two columns from 1180px (a group isn't split,
    except Latest and Standalone, which run on). Group names are 23px serif h3s; Standalone's

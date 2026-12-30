@@ -63,13 +63,18 @@ const { shelf, open } = Astro.props;
 <style>
   /* Fades at an edge while there's more of the shelf past it
      (lib/shelf-scroll.ts sets --more-left and --more-right). */
+  /* Never scrollable up and down, whatever a label does: overflow-x: auto
+     alone would make overflow-y auto too, and a wheel over the shelf would
+     then go to it rather than the page. The 6px on top keeps the tallest
+     book's focus ring inside what's clipped. */
   .shelf {
     --more-left: 0px;
     --more-right: 0px;
     overflow-x: auto;
+    overflow-y: hidden;
     scrollbar-width: none;
     margin-inline: calc(-1 * var(--gutter));
-    padding: 4px var(--gutter) 0;
+    padding: 6px var(--gutter) 0;
     mask-image: linear-gradient(to right, transparent, #000 var(--more-left), #000 calc(100% - var(--more-right)), transparent);
   }
   .shelf::-webkit-scrollbar { display: none; }
@@ -96,6 +101,9 @@ const { shelf, open } = Astro.props;
     font-size: 10.5px;
     line-height: 1.35;
     color: var(--fg-muted);
+    /* Plain greedy breaking: WebKit's text-wrap: pretty (inherited) will
+       spend a third line to even out two. */
+    text-wrap: wrap;
   }
 
   /* Opening, a book turns: its spine narrows out of sight as the cover comes

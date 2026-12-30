@@ -22,13 +22,15 @@ const series = [
   { slug: "second", title: "Two parts", posts: [{ slug: "t1" }, { slug: "s2" }, { slug: "t2" }] },
 ];
 const shelf = buildShelf(posts, tags);
-const open = "e";
 const run = (view: View, list: typeof posts | (typeof posts[number] | ReturnType<typeof draft>)[] = posts, s = series) =>
-  arrange(view, { shelf, posts: list, series: s, tags, open });
+  arrange(view, { shelf, posts: list, series: s, tags });
 const slugs = (sh: Shelf) => sh.groups.map((g) => g.books.map((b) => b.post.slug));
-const width = (sh: Shelf) => {
+// The shelf's width with `open` open (by default the widest case), from its
+// parts; never more than the column, whichever book is open.
+const width = (sh: Shelf, open?: string) => {
   const books = sh.groups.flatMap((g) => g.books);
-  return COVER_W + sh.trailing + sh.groups.reduce((n, g) => n + g.gap, 0) + books.reduce((n, b) => n + b.width + BOOK_GAP, 0) - books.find((b) => b.post.slug === open)!.width;
+  const at = (slug: string) => COVER_W + sh.trailing + sh.groups.reduce((n, g) => n + g.gap, 0) + books.reduce((n, b) => n + b.width + BOOK_GAP, 0) - books.find((b) => b.post.slug === slug)!.width;
+  return open ? at(open) : Math.max(...books.map((b) => at(b.post.slug)));
 };
 
 test("?by= picks a view; anything else is Latest", () => {
@@ -36,6 +38,18 @@ test("?by= picks a view; anything else is Latest", () => {
   assert.equal(viewOf("topics"), "topics");
   for (const v of [null, undefined, "", "all", "SERIES", "latest"]) assert.equal(viewOf(v), "latest");
   assert.deepEqual(VIEWS.map((v) => v.href), ["/", "/?by=series", "/?by=topics"]);
+});
+
+test("the view's first book is open, and the shelf is never wider than the column", () => {
+  for (const v of VIEWS) {
+    const { shelf: sh, list, open } = run(v.view);
+    assert.equal(open, sh.groups[0].books[0].post.slug, v.view);
+    assert.equal(open, list[0].posts[0].slug, `${v.view}: the list starts where the shelf does`);
+    assert.ok(width(sh, open!) <= SHELF_W + 0.5, `${v.view}: ${width(sh, open!)}`);
+    assert.ok(Math.abs(width(sh) - SHELF_W) < 1, `${v.view}: ${width(sh)}`);
+  }
+  assert.equal(run("latest").open, "e", "Latest opens the newest, as before");
+  assert.equal(run("series").open, "s1");
 });
 
 test("Latest: every post newest first, one group with no name", () => {
@@ -116,7 +130,7 @@ test("an empty site has nothing to arrange", () => {
 test("one post stands alone in every view", () => {
   const one = [post("only", ["ai"], 1)];
   for (const v of VIEWS) {
-    const { shelf: sh, list } = arrange(v.view, { shelf: buildShelf(one, tags), posts: one, series: [], tags, open: "only" });
+    const { shelf: sh, list } = arrange(v.view, { shelf: buildShelf(one, tags), posts: one, series: [], tags });
     assert.deepEqual(slugs(sh), [["only"]]);
     assert.equal(list.flatMap((g) => g.posts).length, 1);
   }

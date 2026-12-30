@@ -1,7 +1,7 @@
 // node --test src/lib/bookshelf.test.ts (pnpm test)
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { artBox, apart, BOOK_GAP, buildShelf, CLOTHS, COVER_W, DRAWINGS, GROUP_GAP, INK, labelWidth, layoutShelf, SHELF_W, shelve, textWidth } from "./bookshelf.ts";
+import { artBox, apart, BOOK_GAP, buildShelf, CLOTHS, COVER_W, DRAWINGS, GROUP_GAP, INK, LABEL_SLACK, labelWidth, layoutShelf, SHELF_W, shelve, textWidth } from "./bookshelf.ts";
 
 const post = (slug: string, tags: string[], day = 1, reading_time = 5) => ({
   slug, title: slug, tags, reading_time, published_at: `2026-01-${String(day).padStart(2, "0")}T00:00:00Z`,
@@ -18,13 +18,20 @@ const measure = (shelf: ReturnType<typeof buildShelf>, open: string) => {
   return COVER_W + shelf.trailing + shelf.groups.reduce((n, g) => n + g.gap, 0)
     + books.reduce((n, b) => n + b.width + BOOK_GAP, 0) - books.find((b) => b.post.slug === open)!.width;
 };
+/** The shelf fills the column exactly with its thinnest book open and is
+ *  never wider whichever book is open: the last group takes the slack. */
+const fills = (shelf: ReturnType<typeof buildShelf>, label = "") => {
+  const widths = shelf.groups.flatMap((g) => g.books).map((b) => measure(shelf, b.post.slug));
+  assert.ok(Math.abs(Math.max(...widths) - SHELF_W) < 1, `${label}: ${Math.max(...widths)}`);
+  assert.equal(shelf.width, Math.round(Math.max(...widths)), label);
+};
 
-test("every post is on the shelf once, and the shelf fills the column with the newest open", () => {
+test("every post is on the shelf once, and the shelf fills the column whichever book is open", () => {
   const posts = Array.from({ length: 30 }, (_, i) => post(`p${i}`, [["x", "y", "z"][i % 3]], i + 1, 3 + (i % 9)));
   const shelf = buildShelf(posts, []);
   const books = shelf.groups.flatMap((g) => g.books);
   assert.equal(new Set(books.map((b) => b.post.slug)).size, 30);
-  assert.ok(Math.abs(measure(shelf, "p29") - SHELF_W) < 1, `${measure(shelf, "p29")}`);
+  fills(shelf);
   assert.deepEqual(shelf.groups.map((g) => g.gap), [0, GROUP_GAP, GROUP_GAP]);
 });
 
@@ -32,9 +39,7 @@ test("the shelf fills the column for 1, 5 and 37 posts, and scrolls past what fi
   for (const count of [5, 37]) {
     const posts = Array.from({ length: count }, (_, i) => post(`p${String(i).padStart(2, "0")}`, [["x", "y", "z", "w"][i % 4]], (i % 28) + 1, 2 + (i % 12)));
     const shelf = buildShelf(posts, []);
-    const open = shelf.groups.flatMap((g) => g.books).find((b) => b.post.slug === [...posts].sort((a, b) => b.published_at.localeCompare(a.published_at) || b.slug.localeCompare(a.slug))[0].slug)!.post.slug;
-    assert.ok(Math.abs(measure(shelf, open) - SHELF_W) < 1, `${count}: ${measure(shelf, open)}`);
-    assert.equal(shelf.width, Math.round(measure(shelf, open)));
+    fills(shelf, String(count));
   }
   const one = buildShelf([post("a", ["x"])], []);
   assert.equal(one.groups[0].books.length, 1);
@@ -62,8 +67,7 @@ test("a name is never wider than its group and the gap after it", () => {
   });
   const thin = shelf.groups.findIndex((g) => g.slug === "thin");
   assert.ok(shelf.groups[thin + 1].gap > GROUP_GAP, "the gap after a thin group widens");
-  const open = "d1";
-  assert.ok(Math.abs(measure(shelf, open) - SHELF_W) < 1, `${measure(shelf, open)}`);
+  fills(shelf);
 });
 
 test("a name's box sets it in two lines", () => {
@@ -73,8 +77,24 @@ test("a name's box sets it in two lines", () => {
   assert.ok(labelWidth("Supercalifragilistic") >= textWidth("Supercalifragilistic"), "a word never breaks");
 });
 
+test("a name's box leaves slack: two lines even if every word sets 10% wider", () => {
+  // Greedy breaking, as the label sets (text-wrap: wrap), at a given scale.
+  const lines = (label: string, box: number, scale: number) => {
+    let n = 1, line = 0;
+    for (const word of label.split(" ")) {
+      const ww = textWidth(word) * scale;
+      if (line > 0 && line + textWidth(" ") * scale + ww > box) { n++; line = ww; } else line += (line > 0 ? textWidth(" ") * scale : 0) + ww;
+    }
+    return n;
+  };
+  assert.ok(LABEL_SLACK >= 1.1);
+  for (const label of ["The migration and the week after", "Building Director, our AI agent", "Fixing the agent's code tool", "Rebuilding the editor on patches", "Not losing screen recordings", "Databases & migrations"]) {
+    assert.ok(lines(label, labelWidth(label), 1.1) <= 2, label);
+  }
+});
+
 test("layoutShelf with no books is empty", () => {
-  assert.deepEqual(layoutShelf([], undefined), { width: 0, groups: [], trailing: 0 });
+  assert.deepEqual(layoutShelf([]), { width: 0, groups: [], trailing: 0 });
 });
 
 test("a longer post is a thicker book", () => {

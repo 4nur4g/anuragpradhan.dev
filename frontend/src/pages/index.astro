@@ -12,7 +12,7 @@ import {
   adminListSeries, formatDate, getHome, getResume, getSeries, isoDate, listAll, listPosts, listTags, visibility,
   type AdminPost, type Post,
 } from "../lib/api";
-import { buildShelf, newestFirst } from "../lib/bookshelf";
+import { buildShelf } from "../lib/bookshelf";
 import { person, profileLinks } from "../lib/person";
 import { arrange, viewOf, VIEWS, type SeriesIn } from "../lib/shelf-views";
 import { SITE_URL } from "astro:env/server";
@@ -44,9 +44,8 @@ const series: SeriesIn[] = view !== "series" ? [] : admin
   : await getHome().then(({ series }) => Promise.all(series.map((s) => getSeries(s.slug))))
       .then((all) => all.flatMap((s) => (s ? [{ slug: s.slug, title: s.title, posts: s.posts }] : [])));
 
-// The newest book is open in every view.
-const open = [...published].sort(newestFirst)[0]?.slug;
-const { shelf, list } = arrange(view, { shelf: buildShelf(published, tags), posts, series, tags, open });
+// The view's first book is open, so the shelf starts where the list does.
+const { shelf, list, open } = arrange(view, { shelf: buildShelf(published, tags), posts, series, tags });
 const shelved = new Set(shelf.groups.flatMap((g) => g.books.map((b) => b.post.slug)));
 const quiet = { series: { href: "/series", text: "all series" }, topics: { href: "/tags", text: "all topics" }, latest: undefined }[view];
 const heading = { latest: "Every post, newest first", series: "By series", topics: "By topic" }[view];

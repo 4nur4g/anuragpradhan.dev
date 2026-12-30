@@ -43,6 +43,9 @@ export interface SeriesIn { slug: string; title: string; posts: { slug: string }
 export interface Arranged<P extends ListPost, S extends ShelfPost> {
   shelf: Shelf<S>;
   list: ListGroup<P>[];
+  /** The book that's open on load: the view's first, so the shelf starts at
+   *  its left edge, where the list starts. */
+  open?: string;
 }
 
 export const STANDALONE = "Standalone";
@@ -51,12 +54,12 @@ export const STANDALONE = "Standalone";
  * One view of the homepage. `shelf` is buildShelf over the published posts
  * (Topics' groups, and every book); `posts` is the list's posts, which for an
  * admin includes drafts; `series` is in homepage order. The shelf only ever
- * holds books, so a post without one is in the list alone. `open` is the
- * book that's open, which the shelf's width is sized for.
+ * holds books, so a post without one is in the list alone. The view's first
+ * book is open on load.
  */
 export function arrange<P extends ListPost, S extends ShelfPost>(
   view: View,
-  { shelf, posts, series, tags, open }: { shelf: Shelf<S>; posts: P[]; series: SeriesIn[]; tags: ShelfTag[]; open?: string },
+  { shelf, posts, series, tags }: { shelf: Shelf<S>; posts: P[]; series: SeriesIn[]; tags: ShelfTag[] },
 ): Arranged<P, S> {
   const books = new Map(shelf.groups.flatMap((g) => g.books.map((b) => [b.post.slug, b] as const)));
   const ordered = [...posts].sort(newestFirst);
@@ -100,5 +103,6 @@ export function arrange<P extends ListPost, S extends ShelfPost>(
     groups = list.map((g) => ({ slug: g.slug, label: g.label, books: bookOf(g.posts) }));
   }
 
-  return { shelf: layoutShelf(groups.filter((g) => g.books.length > 0), open), list };
+  const shelved = groups.filter((g) => g.books.length > 0);
+  return { shelf: layoutShelf(shelved), list, open: shelved[0]?.books[0]?.post.slug };
 }
