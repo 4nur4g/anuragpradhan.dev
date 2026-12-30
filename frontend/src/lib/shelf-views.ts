@@ -1,23 +1,24 @@
 // The homepage's three ways of standing the books (pages/index.astro):
-// Latest, every post newest first; Series, each series in its parts' order
-// and then everything else; Topics, the shelf as buildShelf stands it. Each
+// Topics, the shelf as buildShelf stands it; Series, each series in its
+// parts' order and then everything else; Most Recent, every post newest
+// first. Each
 // gives the shelf's groups and the list under it, grouped the same way. A
 // book is the same book in every view (its colour, height and drawing come
 // from buildShelf); only the shelf's arrangement and spacing change.
 // Plain functions over plain data, tested in shelf-views.test.ts.
 import { layoutShelf, newestFirst, topicLabel, type Book, type Shelf, type ShelfPost, type ShelfTag } from "./bookshelf.ts";
 
-export type View = "latest" | "series" | "topics";
+export type View = "topics" | "series" | "recent";
 
-/** The switch, in order. Latest is the homepage itself. */
+/** The switch, in order. Topics is the homepage itself. */
 export const VIEWS: { view: View; label: string; href: string }[] = [
-  { view: "latest", label: "Latest", href: "/" },
+  { view: "topics", label: "Topics", href: "/" },
   { view: "series", label: "Series", href: "/?by=series" },
-  { view: "topics", label: "Topics", href: "/?by=topics" },
+  { view: "recent", label: "Most Recent", href: "/?by=recent" },
 ];
 
-/** `?by=`'s value as a view; anything else is Latest. */
-export const viewOf = (by: string | null | undefined): View => (by === "series" || by === "topics" ? by : "latest");
+/** `?by=`'s value as a view; anything else (`topics` included) is Topics. */
+export const viewOf = (by: string | null | undefined): View => (by === "series" || by === "recent" ? by : "topics");
 
 /** A post in the list: the shelf's posts, and for an admin drafts and
  *  scheduled posts as well, which have no book. */
@@ -30,7 +31,7 @@ export interface ListPost {
 
 export interface ListGroup<P extends ListPost> {
   slug: string;
-  /** "" for none (Latest). */
+  /** "" for none (Most Recent). */
   label: string;
   posts: P[];
   /** Standalone, in Series: its posts again, by topic. */
@@ -79,9 +80,9 @@ export function arrange<P extends ListPost, S extends ShelfPost>(
 
   let list: ListGroup<P>[];
   let groups: { slug: string; label: string; books: Book<S>[] }[];
-  if (view === "latest") {
-    list = ordered.length ? [{ slug: "latest", label: "", posts: ordered }] : [];
-    groups = list.length ? [{ slug: "latest", label: "", books: bookOf(ordered) }] : [];
+  if (view === "recent") {
+    list = ordered.length ? [{ slug: "recent", label: "", posts: ordered }] : [];
+    groups = list.length ? [{ slug: "recent", label: "", books: bookOf(ordered) }] : [];
   } else if (view === "topics") {
     list = byTopic(ordered);
     groups = list.map((g) => ({ slug: g.slug, label: g.label, books: bookOf(g.posts) }));

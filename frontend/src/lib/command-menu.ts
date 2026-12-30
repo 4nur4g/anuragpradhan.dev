@@ -7,7 +7,7 @@ import { search, type Entry } from "./search";
 // while the input keeps the focus. Styles in styles/command-menu.css.
 
 const PAGES: Entry[] = [
-  { kind: "page", title: "Home", href: "/", text: "blog posts bookshelf latest archive writings" },
+  { kind: "page", title: "Home", href: "/", text: "blog posts bookshelf topics series most recent latest archive writings" },
   { kind: "page", title: "Series", href: "/series" },
   { kind: "page", title: "Topics", href: "/tags", text: "tags" },
   { kind: "page", title: "About", href: "/about", text: "journey bio contact" },

@@ -33,11 +33,11 @@ const width = (sh: Shelf, open?: string) => {
   return open ? at(open) : Math.max(...books.map((b) => at(b.post.slug)));
 };
 
-test("?by= picks a view; anything else is Latest", () => {
+test("?by= picks a view; anything else is Topics", () => {
   assert.equal(viewOf("series"), "series");
-  assert.equal(viewOf("topics"), "topics");
-  for (const v of [null, undefined, "", "all", "SERIES", "latest"]) assert.equal(viewOf(v), "latest");
-  assert.deepEqual(VIEWS.map((v) => v.href), ["/", "/?by=series", "/?by=topics"]);
+  assert.equal(viewOf("recent"), "recent");
+  for (const v of [null, undefined, "", "all", "SERIES", "topics", "latest"]) assert.equal(viewOf(v), "topics");
+  assert.deepEqual(VIEWS.map((v) => [v.label, v.href]), [["Topics", "/"], ["Series", "/?by=series"], ["Most Recent", "/?by=recent"]]);
 });
 
 test("the view's first book is open, and the shelf is never wider than the column", () => {
@@ -48,12 +48,12 @@ test("the view's first book is open, and the shelf is never wider than the colum
     assert.ok(width(sh, open!) <= SHELF_W + 0.5, `${v.view}: ${width(sh, open!)}`);
     assert.ok(Math.abs(width(sh) - SHELF_W) < 1, `${v.view}: ${width(sh)}`);
   }
-  assert.equal(run("latest").open, "e", "Latest opens the newest, as before");
+  assert.equal(run("recent").open, "e", "Most Recent opens the newest");
   assert.equal(run("series").open, "s1");
 });
 
-test("Latest: every post newest first, one group with no name", () => {
-  const { shelf: sh, list } = run("latest");
+test("Most Recent: every post newest first, one group with no name", () => {
+  const { shelf: sh, list } = run("recent");
   assert.deepEqual(list.map((g) => g.label), [""]);
   assert.deepEqual(list[0].posts.map((p) => p.slug), ["e", "d", "c", "b", "a", "s3", "t2", "s2", "t1", "s1"]);
   assert.deepEqual(slugs(sh), [list[0].posts.map((p) => p.slug)]);
@@ -111,8 +111,8 @@ test("an admin's drafts are in the list, never on the shelf", () => {
     assert.equal(new Set(listed).size, list.length, v.view);
     assert.ok(!sh.groups.flatMap((g) => g.books).some((b) => b.post.slug.startsWith("new") || b.post.slug === "untagged"), v.view);
   }
-  // Undated drafts lead Latest, as they led the archive.
-  assert.deepEqual(run("latest", list).list[0].posts.slice(0, 2).map((p) => p.slug), ["untagged", "new-ai"]);
+  // Undated drafts lead Most Recent, as they led the archive.
+  assert.deepEqual(run("recent", list).list[0].posts.slice(0, 2).map((p) => p.slug), ["untagged", "new-ai"]);
   // In Topics a draft goes under its tag's topic; one with no tag under Notes.
   const topics = run("topics", list).list;
   assert.ok(topics.find((g) => g.slug === "ai")!.posts.some((p) => p.slug === "new-ai"));

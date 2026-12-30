@@ -24,36 +24,32 @@ const { resume } = draft ?? printing ?? (await getResume(admin));
 <Base title="Resume" description={`Resume of ${resume.name}: experience, projects, and skills.`} bare={embedded} wide>
   <article class="resume wrap">
     {draft && !embedded && <Notice class="screen-only">Draft, revision {draft.revision}: readers don't see this until you publish it.</Notice>}
-    {/* From 1180px two halves, as About's intro: the name on the left; what
-        it is, the contact links and the PDF on the right. On paper the
-        name's ".dev" links to the live site (DevMark.astro). */}
+    {/* The name, the tagline, then the contact links and the PDF. On paper
+        the name's ".dev" links to the live site (DevMark.astro). */}
     <header class="resume-head">
       <h1>{resume.name}<a class="resume-dev print-only" href={resume.site}><DevMark /></a></h1>
-      <div class="resume-intro">
-        <p class="subdued">{resume.tagline}</p>
-        <div class="resume-actions">
-          <ul class="links">
-            {resume.links.map((l) => (
-              <li><a href={l.href}><span class="screen-only">{l.label}</span><span class="print-only">{l.print}</span></a></li>
-            ))}
-          </ul>
-          {/* This page, printed to PDF each time a version is published
-              (backend/internal/resume/print.go); pages/resume.pdf.ts serves it. */}
-          <a
-            class="pdf-button"
-            href="/resume.pdf"
-            download={`${resume.name.replaceAll(" ", "-")}-Resume.pdf`}
-            data-astro-reload
-            data-astro-prefetch="false"
-          >resume.pdf</a>
-        </div>
+      <p class="subdued">{resume.tagline}</p>
+      <div class="resume-actions">
+        <ul class="links">
+          {resume.links.map((l) => (
+            <li><a href={l.href}><span class="screen-only">{l.label}</span><span class="print-only">{l.print}</span></a></li>
+          ))}
+        </ul>
+        {/* This page, printed to PDF each time a version is published
+            (backend/internal/resume/print.go); pages/resume.pdf.ts serves it. */}
+        <a
+          class="pdf-button"
+          href="/resume.pdf"
+          download={`${resume.name.replaceAll(" ", "-")}-Resume.pdf`}
+          data-astro-reload
+          data-astro-prefetch="false"
+        >resume.pdf</a>
       </div>
     </header>
 
-    {/* Two columns from 1180px and on paper (main | side), like a printed
-        resume; one column below that, in layout.screen order (see
-        .resume-section in global.css). Which section goes where is data:
-        resume.layout. */}
+    {/* One column on screen, in layout.screen order (see .resume-section in
+        global.css); two on paper (main | side), like a printed resume.
+        Which section goes where is data: resume.layout. */}
     <div class="resume-body">
       <div class="resume-main">
         {resume.layout.main.map((section) => <Section section={section} resume={resume} />)}

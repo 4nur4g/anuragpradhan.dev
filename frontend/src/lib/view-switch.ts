@@ -1,4 +1,4 @@
-// The homepage's switch (pages/index.astro): Latest, Series, Topics. Each is
+// The homepage's switch (pages/index.astro): Topics, Series, Most Recent. Each is
 // a real link to a server-rendered page, so it all works without script.
 // With script, a click fetches that page and swaps in its shelf and list
 // ([data-views]) where they stand: no page load, no flash, and the window

@@ -355,7 +355,10 @@ h1 { letter-spacing: -0.02em; }
 .dark .hero-canvas { filter: brightness(1.55); }
 .profile { padding-bottom: 0; }
 .profile p { margin: 0; }
-.profile-head { display: grid; grid-template-columns: 100px minmax(0, 1fr) auto; column-gap: 24px; }
+/* The photo, and beside it who, where and the status, one under another:
+   in the reading column the name needs the whole width beside the photo. */
+.profile-head { display: grid; grid-template-columns: 100px minmax(0, 1fr); column-gap: 24px; }
+.profile-tilt { grid-row: span 2; }
 /* Hovered, the photo turns to face the pointer: --x and --y are where it is,
    -1 to 1 from the middle. The flowers slide away from it and the person
    towards it, a little larger, so one stands in front of the other. The still
@@ -370,9 +373,8 @@ h1 { letter-spacing: -0.02em; }
 .profile-tilt.on .back { transform: translate(calc(var(--x) * -4px), calc(var(--y) * -4px)) scale(1.1); }
 .profile-tilt.on .front { transform: translate(calc(var(--x) * 4px), calc(var(--y) * 2px + 2px)) scale(1.14); }
 .profile-photo { position: relative; overflow: hidden; box-sizing: border-box; width: 100px; height: 100px; border-radius: 12px; /* the site's one rounded corner */ }
-.profile-who, .profile-now { display: flex; flex-direction: column; }
 /* Three lines, centred on the photo. */
-.profile-who { justify-content: center; }
+.profile-who { display: flex; flex-direction: column; justify-content: center; }
 .profile-who h1 { margin: 0; font-size: 42px; line-height: 1; letter-spacing: -0.02em; }
 .profile-who p { margin-top: 8px; font-size: 16px; line-height: 20px; color: var(--fg-heading); }
 .profile-who .profile-place { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 14px; line-height: 18px; color: var(--fg-muted); }
@@ -381,7 +383,7 @@ h1 { letter-spacing: -0.02em; }
 .profile-role a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .profile-role img { display: inline-block; width: 15px; height: 15px; margin: 0 5px 0 2px; vertical-align: -2px; }
 .dark .profile-role .on-light, html:not(.dark) .profile-role .on-dark { display: none; }
-.profile-now { align-items: flex-end; justify-content: space-between; padding-top: 12px; font-size: 15px; }
+.profile-now { grid-column: 2; display: flex; align-items: center; padding-top: 10px; font-size: 14px; }
 .profile-status { display: flex; align-items: center; color: var(--fg-heading); }
 .profile-status::before { content: ""; width: 8px; height: 8px; margin-right: 9px; background: #2f9e64; animation: status-blink 1.6s ease-in-out infinite; }
 .dark .profile-status::before { background: #4cc988; }
@@ -402,7 +404,8 @@ h1 { letter-spacing: -0.02em; }
   .profile-who h1 { font-size: 31px; }
   .profile-who p { margin-top: 5px; font-size: 14px; line-height: 18px; }
   .profile-who .profile-place { margin-top: 3px; font-size: 13px; line-height: 16px; }
-  .profile-now { grid-column: 1 / -1; flex-direction: row; align-items: center; padding-top: 18px; font-size: 14px; }
+  .profile-tilt { grid-row: auto; }
+  .profile-now { grid-column: 1 / -1; padding-top: 18px; }
   .profile .profile-bio { margin-top: 22px; font-size: 14px; line-height: 1.6; }
   .profile-bio br { display: none; }
   .profile-resume { display: none; } /* it's in the header too, and would wrap */
@@ -503,14 +506,13 @@ h1 { letter-spacing: -0.02em; }
 /* 40px above a section's label. */
 .section { padding-top: 40px; }
 /* Zones: a rule across the column between one section and the next. The first section's boundary is the
-   intro card's rule. On the homepage a section is the column's width
-   already (.wrap); on /about it sits in the article's text width. */
+   intro card's rule. */
 .section ~ .section {
   margin-top: 56px;
   border-top: 1px solid var(--rule);
 }
-/* The homepage has no rules at all: open space and the red labels say where
-   a section starts. */
+/* About and Not found (.home) have no rules at all: open space and the
+   accent labels say where a section starts. */
 .home { --section-gap: 88px; }
 .home .section { margin-top: 0; padding-top: var(--section-gap); border-top: 0; }
 @media (max-width: 640px) { .home { --section-gap: 60px; } }
@@ -540,7 +542,9 @@ h1 { letter-spacing: -0.02em; }
    column spread it over four screens. From 1180px (the contents rail's
    breakpoint) the column of a page with Base's `wide` widens to
    --measure-home, and the header's and footer's content follow (body.wide).
-   Below 1180px it's the one column, unchanged. */
+   Every public page is `wide`, so the header never moves between pages; a
+   page that reads in one column (a post, About, the resume) sets its own
+   content back to --measure-read. Below 1180px it's the one column. */
 @media screen and (min-width: 1180px) {
   body.wide { --measure: var(--measure-home); }
 }
@@ -1316,12 +1320,13 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
 
 /* --------------------------------------------------------------- resume */
 
-/* On the wide column. From 1180px the head is two parts, as About's intro:
-   the name on the left; the tagline, the contact links and the PDF on the
-   right. Under it the paper's two columns, main and side, on the same two
-   tracks, so the side column starts where the tagline does. Below 1180px
-   it's one column. */
+/* One reading column at every width, centred under the wide header and
+   footer (the page keeps Base's `wide`, so the header doesn't move between
+   pages): the name, the tagline, then the contacts and the PDF, then the
+   sections in layout.screen order. Paper has its own two columns (print,
+   below), which this doesn't touch. */
 .resume { padding-top: var(--page-top); }
+@media screen { .resume { --measure: var(--measure-read); } }
 
 .resume-head h1 { margin: 0 0 16px; font-size: 50px; font-weight: 400; line-height: 1; letter-spacing: -0.02em; }
 .resume-head p { margin: 0; max-width: 62ch; font-size: 16px; line-height: 1.65; text-wrap: pretty; }
@@ -1352,8 +1357,8 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
 
 /* One column: the column wrappers dissolve and each section's
    --screen-order (its place in the resume's layout.screen, set inline by
-   components/resume/Section.astro) sets the reading order. From 1180px,
-   and on paper (below), the wrappers are the two columns. */
+   components/resume/Section.astro) sets the reading order. On paper
+   (below) the wrappers are the two columns. */
 .resume-body { display: flex; flex-direction: column; }
 .resume-main, .resume-side { display: contents; }
 .resume-section { order: var(--screen-order, 0); }
@@ -1469,14 +1474,6 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
 .skills dt { font-weight: 600; color: var(--fg-heading); }
 .skills dd { margin: 0; color: var(--fg-muted); }
 
-@media screen and (min-width: 1180px) {
-  .resume-head,
-  .resume-body { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); column-gap: calc(2 * var(--gutter)); }
-  .resume-head { align-items: start; }
-  .resume-head h1 { margin: 0; font-size: 64px; }
-  .resume-body { align-items: start; }
-  .resume-main, .resume-side { display: block; }
-}
 @media (max-width: 640px) {
   .resume-head h1 { font-size: 42px; }
 }
@@ -1484,9 +1481,13 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
 /* --------------------------------------------------------------- about */
 
 /* About opens with the h-card (profile, above), then a little more in the
-   profile's type, then the journey; open space between, no rules (.home). */
+   profile's type, then the journey; open space between, no rules (.home).
+   All of it, banner included, is one reading column at every width,
+   centred under the wide header and footer (the page keeps Base's `wide`,
+   so the header doesn't move between pages). */
+@media screen { .about-page { --measure: var(--measure-read); } }
 .about-more { margin-top: 48px; }
-.about-more p { max-width: 640px; margin: 0 0 14px; font-size: 16px; line-height: 1.65; color: var(--fg-heading); text-wrap: pretty; }
+.about-more p { margin: 0 0 14px; font-size: 16px; line-height: 1.65; color: var(--fg-heading); text-wrap: pretty; }
 .about-more p.subdued { color: var(--fg-muted); }
 @media (max-width: 640px) { .about-more { margin-top: 36px; } }
 
@@ -1684,28 +1685,18 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
 
 /* --------------------------------------------------------------- navigation */
 
-/* ClientRouter swaps <main> with a short crossfade; header and footer persist. */
-::view-transition-old(root),
-::view-transition-new(root) { animation-duration: 120ms; }
-/* The homepage's column is wider than every other page's from 1180px, and
-   the header's content sits at the column's edges, over the page's own
-   left and right text edges, so going home or leaving it moves the
-   wordmark and the nav 240px. Crossfaded with the page they'd show twice,
-   ghosted; as groups of their own they slide there in the same 120ms.
-   (Fixed at 640 instead, the homepage's wordmark would sit 240px in from
-   its text.) Between pages of one width nothing moves. Named only while
-   ClientRouter navigates (it marks <html>), since a name makes its own
-   layer, which renders text a shade differently. */
-[data-astro-transition] .site-header .wordmark { view-transition-name: header-wordmark; }
-[data-astro-transition] .site-header .site-nav { view-transition-name: header-nav; }
-::view-transition-group(header-wordmark),
-::view-transition-group(header-nav) {
-  animation-duration: 120ms;
-  animation-timing-function: var(--ease-out);
-}
+/* ClientRouter swaps the page in one step, with no view transition to
+   speak of: nothing is named, the root included, so although it still calls
+   startViewTransition (Astro has no switch for that), the browser captures
+   no picture of either page and has nothing to animate. A tall post would
+   otherwise be captured whole. Header and footer persist. The theme toggle
+   names the root while it switches (.theme-switching, below), so it keeps
+   its crossfade. */
+:root { view-transition-name: none; }
 /* Switching the theme: the page crossfades from one palette to the other,
-   a little slower than a navigation, and nothing else moves: no element
-   runs its own colour transition meanwhile. */
+   captured as one picture (the root, named only now), and nothing else
+   moves: no element runs its own colour transition meanwhile. */
+:root.theme-switching { view-transition-name: root; }
 .theme-switching *,
 .theme-switching *::before,
 .theme-switching *::after { transition: none !important; }
@@ -1714,17 +1705,6 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
 .theme-switching::view-transition-new(*) {
   animation-duration: var(--dur-2);
   animation-timing-function: var(--ease-out);
-}
-/* A theme switch changes the whole page, so it is captured as one picture.
-   ClientRouter names <main> (its scope attribute), and a named element is
-   captured as its own group, painted above the root's: mid-crossfade the
-   article would cover the sticky header. Unnamed, it stays in the root's
-   picture, under the header. isolation keeps <main> the stacking context
-   its name made it, so nothing
-   restacks between the snapshots and the page after. */
-.theme-switching [data-astro-transition-scope] {
-  view-transition-name: none;
-  isolation: isolate;
 }
 /* The theme icon is the one exception: its own group, which stays put, so
    the sun can shrink and turn away as the moon grows and turns in, and back. */

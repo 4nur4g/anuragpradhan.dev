@@ -1,8 +1,8 @@
 ---
-// The homepage: a short head, then every post as a book on one shelf with
+// The homepage: every post as a book on one shelf with
 // the same posts listed under it, stood one of three ways (lib/shelf-views.ts):
-// Latest (the homepage itself), Series (/?by=series) and Topics
-// (/?by=topics). Each is a real page, so it works without script, can be
+// Topics (the homepage itself), Series (/?by=series) and Most Recent
+// (/?by=recent). Each is a real page, so it works without script, can be
 // shared and survives a reload; with script the switch swaps the shelf and
 // the list in place (lib/view-switch.ts). Every view's canonical is "/".
 import Bookshelf from "../components/Bookshelf.astro";
@@ -47,20 +47,16 @@ const series: SeriesIn[] = view !== "series" ? [] : admin
 // The view's first book is open, so the shelf starts where the list does.
 const { shelf, list, open } = arrange(view, { shelf: buildShelf(published, tags), posts, series, tags });
 const shelved = new Set(shelf.groups.flatMap((g) => g.books.map((b) => b.post.slug)));
-const quiet = { series: { href: "/series", text: "all series" }, topics: { href: "/tags", text: "all topics" }, latest: undefined }[view];
-const heading = { latest: "Every post, newest first", series: "By series", topics: "By topic" }[view];
+const quiet = { series: { href: "/series", text: "all series" }, topics: { href: "/tags", text: "all topics" }, recent: undefined }[view];
+const heading = { topics: "By topic", series: "By series", recent: "Every post, newest first" }[view];
 ---
 
 <Base jsonLd={person(SITE_URL, links)} uncached={!links} wide>
   {profileLinks(links).map((l) => <link slot="head" rel="me" href={l.href} />)}
-  <div class="home shelf-home wrap">
-    <header class="shelf-intro">
-      <h1>Anurag Pradhan</h1>
-      <p>
-        I build real-time editors and the AI agents that work inside them, at Clueso. This is where I write down
-        the problems that were harder than they looked. <a href="/about">More about me&nbsp;→</a>
-      </p>
-    </header>
+  <div class="shelf-home wrap">
+    {/* No visible head: the page starts with the switch. The h1 is for
+        search engines and screen readers. */}
+    <h1 class="visually-hidden">Anurag Pradhan</h1>
 
     {/* Replaced whole by the switch (lib/view-switch.ts). */}
     <div class="views" data-views>
@@ -115,13 +111,10 @@ const heading = { latest: "Every post, newest first", series: "By series", topic
 
 <style>
   .shelf-home { padding-top: var(--page-top); }
-  .shelf-intro { max-width: 640px; }
-  .shelf-intro h1 { margin: 0; font-size: 42px; line-height: 1; letter-spacing: -0.02em; }
-  .shelf-intro p { margin: 16px 0 0; font-size: 18px; line-height: 1.55; color: var(--fg-muted); text-wrap: pretty; }
 
   /* The switch: three links in one box, the current one filled, as the
      journey's arrows are boxed. */
-  .view-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin: 40px 0 36px; }
+  .view-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin: 0 0 36px; }
   .view-switch { display: flex; border: 1px solid var(--rule); }
   .view-switch a {
     padding: 9px 14px;
@@ -143,9 +136,9 @@ const heading = { latest: "Every post, newest first", series: "By series", topic
      1180px, a group never split across them. */
   .shelf-list { margin-top: 56px; columns: 2; column-gap: calc(3 * var(--gutter)); }
   .shelf-list-group { break-inside: avoid; padding-bottom: 40px; }
-  /* Latest is one long group, and Standalone a long one: those run on
+  /* Most Recent is one long group, and Standalone a long one: those run on
      into the second column. */
-  .by-latest :is(.shelf-list-group, .shelf-list-topic), .shelf-list-group.has-topics { break-inside: auto; }
+  .by-recent :is(.shelf-list-group, .shelf-list-topic), .shelf-list-group.has-topics { break-inside: auto; }
   /* A group's heading sits inside its first topic, so a column never
      ends on a heading alone. */
   .shelf-list-topic { break-inside: avoid; }
@@ -161,9 +154,5 @@ const heading = { latest: "Every post, newest first", series: "By series", topic
   .shelf-list-edit { flex: none; font-size: 12px; }
   .shelf-list :global(.status-tag) { margin-left: 8px; }
   @media (max-width: 1179px) { .shelf-list { columns: 1; margin-top: 40px; } }
-  @media (max-width: 640px) {
-    .shelf-intro h1 { font-size: 31px; }
-    .shelf-intro p { font-size: 17px; }
-    .view-head { margin: 32px 0 28px; }
-  }
+  @media (max-width: 640px) { .view-head { margin-bottom: 28px; } }
 </style>
