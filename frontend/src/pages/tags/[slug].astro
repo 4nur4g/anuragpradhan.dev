@@ -1,51 +1,21 @@
 ---
-import CoverArt from "../../components/CoverArt.astro";
-import LatestCovers from "../../components/LatestCovers.astro";
+// A topic was at /tags/<slug>. A topic on the site moves, the query with it,
+// in one step; any other slug is not found here and now, rather than sent
+// on to a 404 at /topics.
 import NotFound from "../../components/NotFound.astro";
 import Base from "../../layouts/Base.astro";
-import { getTag, listPosts, listTags } from "../../lib/api";
-import { buildShelf } from "../../lib/bookshelf";
-import { tagsByCount } from "../../lib/reader";
-import { skyFor } from "../../lib/skies";
+import { getTag } from "../../lib/api";
+import { cacheAtEdge, PAGE } from "../../lib/cache";
 
-// Undefined for a tag that isn't on the list or on no post on the site.
 const tag = await getTag(Astro.params.slug ?? "");
-if (!tag) Astro.response.status = 404;
-
-// Its cover is its cover on /tags: the gradient for its place there. Its
-// posts as covers, newest first, each its book from the shelf.
-const [posts, tags] = tag ? await Promise.all([listPosts(), listTags()]) : [[], []];
-const sky = skyFor(tagsByCount(tags).findIndex((t) => t.slug === tag?.slug));
-const books = new Map(buildShelf(posts, tags).groups.flatMap((g) => g.books.map((b) => [b.post.slug, b])));
-const tagged = [...(tag?.posts ?? [])].sort((a, b) => b.published_at.localeCompare(a.published_at));
-const count = tag ? `${tag.count} ${tag.count === 1 ? "post" : "posts"}` : "";
+if (tag) {
+  const headers = new Headers({ Location: `/topics/${encodeURIComponent(tag.slug)}${Astro.url.search}` });
+  cacheAtEdge(headers, PAGE);
+  return new Response(null, { status: 301, headers });
+}
+Astro.response.status = 404;
 ---
 
-{tag ? (
-  <Base title={tag.label} description={tag.description || `Posts tagged ${tag.label}.`} wide>
-    <article class="article wrap">
-      {/* As a series' page: what the topic is on the left, its cover on the
-          right from 1180px, then its posts. */}
-      <header class="cover-intro">
-        <div class="article-head">
-          <div class="article-meta">
-            <a href="/tags">Tag</a>
-            <span class="dot" aria-hidden="true">·</span>
-            <span>{count}</span>
-          </div>
-          <h1>{tag.label}</h1>
-          {tag.description && <p class="standfirst">{tag.description}</p>}
-        </div>
-        <CoverArt title={tag.label} count={count} sky={sky} icon={tag.slug} />
-      </header>
-      <section class="section cover-posts" aria-labelledby="posts">
-        <div class="section-head"><h2 class="label" id="posts">Posts</h2></div>
-        <LatestCovers posts={tagged} books={books} even four={tagged.length === 4} />
-      </section>
-    </article>
-  </Base>
-) : (
-  <Base title="Not found" wide>
-    <NotFound />
-  </Base>
-)}
+<Base title="Not found" wide>
+  <NotFound />
+</Base>

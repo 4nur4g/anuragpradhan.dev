@@ -49,7 +49,7 @@ const series: SeriesIn[] = view !== "series" ? [] : admin
 // The view's first book is open, so the shelf starts where the list does.
 const { shelf, list, open } = arrange(view, { shelf: buildShelf(published, tags), posts, series, tags });
 const shelved = new Set(shelf.groups.flatMap((g) => g.books.map((b) => b.post.slug)));
-const quiet = { series: { href: "/series", text: "all series" }, topics: { href: "/tags", text: "all topics" }, recent: undefined }[view];
+const quiet = { series: { href: "/series", text: "all series" }, topics: { href: "/topics", text: "all topics" }, recent: undefined }[view];
 const heading = { topics: "By topic", series: "By series", recent: "Every post, newest first" }[view];
 const email = links?.find((l) => l.href.startsWith("mailto:"));
 const social = (links ?? []).filter((l) => l !== email);

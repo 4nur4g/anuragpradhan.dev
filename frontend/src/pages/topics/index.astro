@@ -9,10 +9,10 @@ import { tagsByCount } from "../../lib/reader";
 const tags = tagsByCount(await listTags());
 ---
 
-<Base title="Tags" description="Every topic written about here, most written about first." wide>
+<Base title="Topics" description="Every topic written about here, most written about first." wide>
   <article class="article wrap">
     <header class="article-head">
-      <h1>Tags</h1>
+      <h1>Topics</h1>
       <p class="standfirst">Every topic written about here, most written about first.</p>
     </header>
     {tags.length > 0
@@ -21,7 +21,7 @@ const tags = tagsByCount(await listTags());
           {/* The covers' names are h3s, as on /series. */}
           <h2 class="visually-hidden" id="all-topics">All topics</h2>
           <Covers items={tags.map((t) => ({
-            href: `/tags/${t.slug}`,
+            href: `/topics/${t.slug}`,
             title: t.label,
             count: `${t.count} ${t.count === 1 ? "post" : "posts"}`,
             description: t.description,
@@ -29,6 +29,6 @@ const tags = tagsByCount(await listTags());
           }))} />
         </section>
       )
-      : <p class="empty">No tags yet.</p>}
+      : <p class="empty">No topics yet.</p>}
   </article>
 </Base>

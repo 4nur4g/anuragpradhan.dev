@@ -931,10 +931,13 @@ or Start here but are left out of every public answer, and a series is renumbere
 
 Readers meet them on the homepage (every post as a book on one shelf, with the same posts listed
 under it, stood one of three ways: by topic at `/`, by series at `/?by=series`, or most recent first
-at `/?by=recent`; `frontend/src/lib/shelf-views.ts`), on `/series`, `/series/<slug>`, `/tags` and `/tags/<slug>`, and on a post page (the
+at `/?by=recent`; `frontend/src/lib/shelf-views.ts`), on `/series`, `/series/<slug>`, `/topics` and `/topics/<slug>`, and on a post page (the
 series chip and its menu above the title, the series pager and related posts at the end).
 With no series, the homepage's Series view is the posts in no series alone. `/writings`
-redirects to `/`. The Series view asks the API for each series' parts
+redirects to `/`. Readers never see the word "tag": topics were at `/tags` and `/tags/<slug>`,
+which redirect permanently (301, query kept) to `/topics` and `/topics/<slug>`; a slug that is
+no topic on the site gets its 404 at once, not a redirect to one. The API, admin, RSS categories
+and `article:tag` keep the word. The Series view asks the API for each series' parts
 (`GET /api/series/<slug>`, or the admin list with drafts for an admin); nothing on the API
 changed for it. Related posts are worked out by the site (`frontend/src/lib/reader.ts`): the
 three sharing the most tags, newest first among equals, leaving out the post's own series. The
