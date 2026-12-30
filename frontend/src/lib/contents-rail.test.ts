@@ -1,5 +1,6 @@
 // node --test src/lib/contents-rail.test.ts (pnpm test)
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { activeIndex, FAR_PX, indicatorBox, indicatorTransform, settleFor } from "./contents-rail.ts";
 
@@ -36,4 +37,14 @@ test("a long move settles on the gentler curve, so it doesn't bounce", () => {
   assert.equal(settleFor({ y: 100 }, { y: 100 + FAR_PX }), "near");
   assert.equal(settleFor({ y: 100 }, { y: 101 + FAR_PX }), "far");
   assert.equal(settleFor({ y: 255 }, { y: 30 }), "far"); // either direction
+});
+
+test("the rail's list doesn't hold on to the wheel", () => {
+  // Since Chrome 144 overscroll-behavior applies to a scroller that doesn't
+  // overflow: `contain` on a list that fits stops the page scrolling under
+  // the pointer (global.css says more). Comments are stripped first.
+  const css = readFileSync(new URL("../styles/global.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const rules = [...css.matchAll(/([^{}]*)\{([^{}]*)\}/g)].filter(([, sel]) => sel.split(",").some((s) => /\.contents\b.*\bol\b/.test(s)));
+  assert.ok(rules.length > 0, "no .contents ol rule found");
+  for (const [, sel, body] of rules) assert.doesNotMatch(body, /overscroll-behavior/, `${sel.trim()} sets overscroll-behavior`);
 });
