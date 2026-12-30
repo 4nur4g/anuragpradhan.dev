@@ -157,7 +157,7 @@ const live = series.posts.filter((p) => p.live).length;
       <Field label="Title">
         <input name="title" required maxlength="120" autocomplete="off" value={typed?.title ?? series.title} />
       </Field>
-      <Field label="Description" hint="Under the title on the series page and the homepage.">
+      <Field label="Description" hint="Under the title on the series page, and under its cover on Series.">
         <textarea name="description" rows="3" maxlength="500">{typed?.description ?? series.description}</textarea>
       </Field>
       <div class="tag-actions">

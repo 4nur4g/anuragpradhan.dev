@@ -1,4 +1,4 @@
-// The Writings page's shelf (components/Bookshelf.astro): every post as a
+// The homepage's shelf (components/Bookshelf.astro): every post as a
 // book. Posts stand together by topic, a book is as thick as the post is
 // long, no two share a colour, and its cover carries an abstract drawn only
 // in strokes. All of it follows from the post, counted from the oldest,
@@ -20,6 +20,8 @@ export interface Book<P extends ShelfPost = ShelfPost> {
   height: number;
   /** The book's colour. */
   paper: string;
+  /** Its topic, up the cover's side, whichever group it stands in. */
+  topic: string;
   /** Which of DRAWINGS it has. */
   drawing: number;
   /** The cover's drawing: SVG path data, ART_W × ART_H, stroked. */
@@ -27,15 +29,32 @@ export interface Book<P extends ShelfPost = ShelfPost> {
   /** The same drawing with fewer lines, for a cover the size of an icon. */
   small: string[];
 }
-export interface ShelfGroup<P extends ShelfPost = ShelfPost> { slug: string; label: string; books: Book<P>[] }
-export interface Shelf<P extends ShelfPost = ShelfPost> { width: number; groups: ShelfGroup<P>[] }
+export interface ShelfGroup<P extends ShelfPost = ShelfPost> {
+  slug: string;
+  /** Its name under the shelf; "" for none (the homepage's Latest). */
+  label: string;
+  books: Book<P>[];
+  /** Board before its first book, px: GROUP_GAP, or more when the group
+   *  before is too thin for its name. 0 for the first. */
+  gap: number;
+  /** The least width its name needs over two lines, px; 0 without one. */
+  labelWidth: number;
+}
+export interface Shelf<P extends ShelfPost = ShelfPost> {
+  width: number;
+  groups: ShelfGroup<P>[];
+  /** Board after the last book, so its group's name has room. */
+  trailing: number;
+}
 
 export const COVER_W = 196;
 /** The wide column's inner width; the shelf fills it exactly. */
 export const SHELF_W = 1072;
 export const GROUP_GAP = 35;
 export const BOOK_GAP = 1;
-const MIN_SPINE = 16;
+/** The thinnest a spine gets on average before the shelf outgrows the
+ *  column and scrolls instead: room for its title, a little smaller. */
+const MIN_SPINE = 12;
 export const ART_W = 168;
 export const ART_H = 140;
 
@@ -54,45 +73,136 @@ export function shelve<P extends ShelfPost>(posts: P[]): Map<string, P[]> {
   return out;
 }
 
+/** A topic's name: its tag's label, or the slug, or "Notes" for no tag. */
+export const topicLabel = (tags: ShelfTag[], slug: string) => tags.find((t) => t.slug === slug)?.label ?? (slug || "Notes");
+
+/** Newest first; on the same day, the later slug first (the shelf's order). */
+export const newestFirst = <P extends { slug: string; published_at: string | null }>(a: P, b: P) =>
+  (b.published_at ?? "9999").localeCompare(a.published_at ?? "9999") || b.slug.localeCompare(a.slug);
+
 export function buildShelf<P extends ShelfPost>(posts: P[], tags: ShelfTag[]): Shelf<P> {
   const oldest = [...posts].sort((a, b) => a.published_at.localeCompare(b.published_at) || a.slug.localeCompare(b.slug));
-  const label = (slug: string) => tags.find((t) => t.slug === slug)?.label ?? (slug || "Notes");
   // Fullest shelf first.
-  const groups = [...shelve(oldest)].sort((a, b) => b[1].length - a[1].length || label(a[0]).localeCompare(label(b[0])));
+  const groups = [...shelve(oldest)].sort((a, b) => b[1].length - a[1].length || topicLabel(tags, a[0]).localeCompare(topicLabel(tags, b[0])));
 
   const cloths = colour(oldest, groups.map(([, own]) => own));
   const order = new Map(oldest.map((p, i) => [p.slug, i]));
-  const weight = (p: P) => 1 + Math.min(p.reading_time, 14) / 12;
-  const total = posts.reduce((n, p) => n + weight(p), 0);
-  const fixed = COVER_W + GROUP_GAP * Math.max(0, groups.length - 1) + BOOK_GAP * posts.length;
-  const room = Math.max(SHELF_W - fixed, posts.length * MIN_SPINE);
+  return layoutShelf(groups.map(([slug, own]) => ({
+    slug,
+    label: topicLabel(tags, slug),
+    books: own
+      .map((post) => {
+        const r = random(post.slug);
+        return {
+          post,
+          width: 0,
+          height: 282 + Math.round(r() * 9) * 4,
+          paper: cloths.get(post.slug)!,
+          topic: topicLabel(tags, slug),
+          drawing: order.get(post.slug)! % DRAWINGS.length,
+          art: DRAWINGS[order.get(post.slug)! % DRAWINGS.length](),
+          small: smallArt(order.get(post.slug)! % DRAWINGS.length),
+        };
+      })
+      .reverse(), // newest first, as everywhere on the site
+  })));
+}
 
-  // The open book shows no spine, so the spines share out one more.
-  const spines = (room * posts.length) / Math.max(1, posts.length - 1);
+// ── layout ──────────────────────────────────────────────────────────────
 
-  return {
-    width: Math.floor(room + fixed),
-    groups: groups.map(([slug, own]) => {
-      return {
-      slug,
-      label: label(slug),
-      books: own
-        .map((post) => {
-          const r = random(post.slug);
-          return {
-            post,
-            width: Math.round((spines * weight(post) * 100) / total) / 100,
-            height: 282 + Math.round(r() * 9) * 4,
-            paper: cloths.get(post.slug)!,
-            drawing: order.get(post.slug)! % DRAWINGS.length,
-            art: DRAWINGS[order.get(post.slug)! % DRAWINGS.length](),
-            small: smallArt(order.get(post.slug)! % DRAWINGS.length),
-          };
-        })
-        .reverse(), // newest first, as everywhere on the site
-      };
-    }),
+/** A group's name under the shelf: 10.5px Geist, two lines at most. */
+export const LABEL_SIZE = 10.5;
+/** Clear space between one name's end and the next name. */
+export const LABEL_GAP = 12;
+/** How much wider than textWidth a name's box is kept, so it still sets in
+ *  two lines in an engine that measures or breaks a little wider. */
+export const LABEL_SLACK = 1.12;
+
+/** Roughly how wide Geist sets a run of text at LABEL_SIZE, erring wide:
+ *  it's only used to keep room, never to place anything. */
+export function textWidth(text: string): number {
+  let em = 0;
+  for (const c of text) {
+    if (c === " ") em += 0.28;
+    else if ("ijlI.,:;'’!|".includes(c)) em += 0.3;
+    else if ("frt()-".includes(c)) em += 0.42;
+    else if ("mwMW".includes(c)) em += 0.9;
+    else if (/[A-Z0-9]/.test(c)) em += 0.68;
+    else em += 0.6;
+  }
+  return em * LABEL_SIZE;
+}
+
+/** The narrowest box, in whole px, that sets `label` in two lines or fewer,
+ *  breaking only between words, with every width taken LABEL_SLACK wide. */
+export function labelWidth(label: string): number {
+  if (!label) return 0;
+  const words = label.split(/\s+/).filter(Boolean);
+  const wide = (t: string) => textWidth(t) * LABEL_SLACK;
+  const space = wide(" ");
+  const lines = (w: number) => {
+    let n = 1, line = 0;
+    for (const word of words) {
+      const ww = wide(word);
+      if (line > 0 && line + space + ww > w) { n++; line = ww; } else line += (line > 0 ? space : 0) + ww;
+    }
+    return n;
   };
+  let w = Math.ceil(Math.max(...words.map(wide)));
+  while (lines(w) > 2) w++;
+  return w;
+}
+
+/**
+ * Sizes the books of a shelf so it fills SHELF_W exactly with its thinnest
+ * book open: a book's spine is as thick as its post is long, shared out of
+ * what the cover, the gaps and the board leave. Opening any other book hides
+ * a thicker spine, so the shelf is never wider than that, and the last group
+ * takes up the few px of slack (the page sets `width` as the row's least
+ * width). A group too thin for its name gets a wider gap after it, so no name
+ * is ever cut or runs into the next, whichever book is open (an open book
+ * only widens its group). Past what fits, spines stop at MIN_SPINE on average
+ * and the shelf is wider than the column.
+ */
+export function layoutShelf<P extends ShelfPost>(
+  groups: { slug: string; label: string; books: Book<P>[] }[],
+): Shelf<P> {
+  const all = groups.flatMap((g) => g.books);
+  const n = all.length;
+  const weight = (p: ShelfPost) => 1 + Math.min(p.reading_time, 14) / 12;
+  const total = all.reduce((s, b) => s + weight(b.post), 0);
+  const thinnest = all.reduce<Book<P> | undefined>((a, b) => (!a || weight(b.post) < weight(a.post) ? b : a), undefined);
+  // The open book shows no spine, so the others share out what's left.
+  const shown = n > 1 ? total - (thinnest ? weight(thinnest.post) : 0) : 1;
+  const names = groups.map((g) => labelWidth(g.label));
+
+  let gaps: number[] = groups.map((_, i) => (i === 0 ? 0 : GROUP_GAP));
+  let trailing = 0;
+  let unit = 0;
+  for (let round = 0; round < 50; round++) {
+    const fixed = COVER_W + BOOK_GAP * n + gaps.reduce((s, g) => s + g, 0) + trailing;
+    const room = Math.max(SHELF_W - fixed, Math.max(1, n - 1) * MIN_SPINE);
+    unit = room / shown;
+    // Each group's width with every book shut: the least it can be.
+    const shut = groups.map((g) => g.books.reduce((s, b) => s + Math.round(unit * weight(b.post) * 100) / 100 + BOOK_GAP, 0));
+    const next = groups.map((_, i) => (i === 0 ? 0 : Math.max(GROUP_GAP, Math.ceil(names[i - 1] + LABEL_GAP - shut[i - 1]))));
+    const tail = groups.length ? Math.max(0, Math.ceil(names.at(-1)! - shut.at(-1)!)) : 0;
+    if (next.every((g, i) => g === gaps[i]) && tail === trailing) break;
+    gaps = next;
+    trailing = tail;
+  }
+
+  const laid = groups.map((g, i) => ({
+    slug: g.slug,
+    label: g.label,
+    gap: gaps[i],
+    labelWidth: names[i],
+    books: g.books.map((b) => ({ ...b, width: Math.round(unit * weight(b.post) * 100) / 100 })),
+  }));
+  const spine = (slug?: string) => laid.flatMap((g) => g.books).find((b) => b.post.slug === slug)?.width ?? 0;
+  const width = (n ? COVER_W : 0) - spine(thinnest?.post.slug) + trailing
+    + laid.reduce((s, g) => s + g.gap + g.books.reduce((t, b) => t + b.width + BOOK_GAP, 0), 0);
+  return { width: Math.round(width), groups: laid, trailing };
 }
 
 // ── colour ──────────────────────────────────────────────────────────────

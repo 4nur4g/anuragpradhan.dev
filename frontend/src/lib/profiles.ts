@@ -1,4 +1,4 @@
-// What the homepage's contact icons show on hover: a small profile card per
+// What About's contact icons show on hover: a small profile card per
 // network, keyed by the resume link's label. Numbers are a snapshot taken by
 // hand (GitHub's API, X's public profile) on 2026-12-13; update them here.
 // A network without public counts (LinkedIn) leaves `stats` empty and says

@@ -1,9 +1,10 @@
 ---
-// A shelf of books, one per post, standing by topic (lib/bookshelf.ts). One
-// book is always open, showing its cover; pointing at or tabbing to another
-// opens that one instead, so the shelf's width never changes. A book is a
-// link to its post. On touch the first tap opens it and the second follows.
-import { ART_H, ART_W, BOOK_GAP, COVER_W, GROUP_GAP, INK, type Shelf } from "../lib/bookshelf";
+// A shelf of books, one per post, standing in groups (lib/bookshelf.ts,
+// lib/shelf-views.ts). One book is always open, showing its cover; pointing
+// at or tabbing to another opens that one instead. A book is a link to its
+// post. On touch the first tap opens it and the second follows. Wider than
+// the window, it scrolls sideways, starting with the open book in view.
+import { ART_H, ART_W, BOOK_GAP, COVER_W, INK, type Shelf } from "../lib/bookshelf";
 
 interface Props {
   shelf: Shelf;
@@ -13,10 +14,10 @@ interface Props {
 const { shelf, open } = Astro.props;
 ---
 
-<div class="shelf" style={`--cover: ${COVER_W}px; --group-gap: ${GROUP_GAP}px; --book-gap: ${BOOK_GAP}px; --ink: ${INK}`}>
+<div class="shelf" data-shelf style={`--cover: ${COVER_W}px; --book-gap: ${BOOK_GAP}px; --trailing: ${shelf.trailing}px; --ink: ${INK}`}>
   <ul class="shelf-row" style={`min-width: ${shelf.width}px`}>
     {shelf.groups.map((g) => (
-      <li class="shelf-group">
+      <li class="shelf-group" style={`--gap: ${g.gap}px; --name: ${g.labelWidth}px`}>
         <ul class="shelf-books">
           {g.books.map((b) => (
             <li>
@@ -30,7 +31,7 @@ const { shelf, open } = Astro.props;
                 <span class="book-spine" aria-hidden="true"><span><span>{b.post.title}</span></span></span>
                 <span class="book-cover" aria-hidden="true">
                   <span class="book-face">
-                    <span class="book-topic">{g.label}</span>
+                    <span class="book-topic">{b.topic}</span>
                     <svg class="book-art" viewBox={`0 0 ${ART_W} ${ART_H}`} preserveAspectRatio="xMinYMin meet">
                       {b.art.map((d) => <path d={d} />)}
                     </svg>
@@ -42,33 +43,67 @@ const { shelf, open } = Astro.props;
             </li>
           ))}
         </ul>
-        <span class="shelf-label">{g.label}</span>
+        {g.label && <span class="shelf-label">{g.label}</span>}
       </li>
     ))}
   </ul>
 </div>
+{/* Before the first paint, so the open book is in view from the start on a
+    narrow screen (lib/shelf-scroll.ts does the same after a view switch). */}
+<script is:inline>
+  (() => {
+    const shelf = document.currentScript?.previousElementSibling;
+    const book = shelf?.querySelector(".book.is-open");
+    if (!shelf || !book || shelf.scrollWidth <= shelf.clientWidth) return;
+    const left = book.getBoundingClientRect().left - shelf.getBoundingClientRect().left;
+    if (left + book.offsetWidth > shelf.clientWidth) shelf.scrollLeft = Math.max(0, left - 56);
+  })();
+</script>
 
 <style>
-  .shelf { overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--gutter)); padding: 4px var(--gutter) 0; }
+  /* Fades at an edge while there's more of the shelf past it
+     (lib/shelf-scroll.ts sets --more-left and --more-right). */
+  /* Never scrollable up and down, whatever a label does: overflow-x: auto
+     alone would make overflow-y auto too, and a wheel over the shelf would
+     then go to it rather than the page. The 6px on top keeps the tallest
+     book's focus ring inside what's clipped. */
+  .shelf {
+    --more-left: 0px;
+    --more-right: 0px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    margin-inline: calc(-1 * var(--gutter));
+    padding: 6px var(--gutter) 0;
+    mask-image: linear-gradient(to right, transparent, #000 var(--more-left), #000 calc(100% - var(--more-right)), transparent);
+  }
+  .shelf::-webkit-scrollbar { display: none; }
   .shelf-row, .shelf-books { display: flex; align-items: flex-end; margin: 0; padding: 0; list-style: none; }
   .shelf-row { gap: 0; align-items: flex-end; width: max-content; }
   .shelf-group { flex: none; display: flex; flex-direction: column; }
-  .shelf-group + .shelf-group .shelf-books { padding-left: var(--group-gap); }
-  .shelf-group + .shelf-group .shelf-label { left: var(--group-gap); }
-  /* The board runs unbroken under every topic. */
+  /* The last group takes up any slack, so the board runs to the shelf's end. */
+  .shelf-group:last-child { flex-grow: 1; }
+  .shelf-books { padding-left: var(--gap); }
+  .shelf-group:last-child .shelf-books { padding-right: var(--trailing); }
+  /* The board runs unbroken under every group. */
   .shelf-books { border-bottom: 1px solid var(--control); }
   /* Two lines kept for it; out of the flow so a long name never widens a
-     narrow topic. */
+     narrow group. lib/bookshelf.ts (layoutShelf) keeps --name, its least
+     width, clear of the next name by widening the gap after a thin group. */
   .shelf-group { position: relative; padding-bottom: 42px; }
   .shelf-label {
     position: absolute;
-    left: 0;
-    right: -22px; /* into the gap, for a long name over two thin books */
+    left: var(--gap);
+    right: 0;
+    min-width: var(--name);
     bottom: 0;
     height: 34px;
     font-size: 10.5px;
     line-height: 1.35;
     color: var(--fg-muted);
+    /* Plain greedy breaking: WebKit's text-wrap: pretty (inherited) will
+       spend a third line to even out two. */
+    text-wrap: wrap;
   }
 
   /* Opening, a book turns: its spine narrows out of sight as the cover comes
@@ -88,7 +123,8 @@ const { shelf, open } = Astro.props;
     height: 100%;
     padding: 14px 0;
     writing-mode: vertical-rl;
-    font-size: 11px;
+    /* A thin spine sets its title a little smaller, so it's never clipped. */
+    font-size: clamp(9px, calc(var(--spine) - 3px), 11px);
     font-weight: 500;
     line-height: 1;
     transform: scaleX(calc(1 - var(--turn)));
@@ -118,21 +154,31 @@ const { shelf, open } = Astro.props;
 </style>
 
 <script>
+  import { settleShelves, showBook } from "../lib/shelf-scroll";
+
   const books = () => [...document.querySelectorAll<HTMLElement>("[data-book].book")];
-  const open = (slug: string | undefined) => {
+  const open = (slug: string | undefined, from?: Element) => {
     const all = books();
-    if (!slug || !all.some((b) => b.dataset.book === slug)) return;
-    for (const b of all) b.classList.toggle("is-open", b.dataset.book === slug);
+    const book = all.find((b) => b.dataset.book === slug);
+    if (!slug || !book) return;
+    for (const b of all) b.classList.toggle("is-open", b === book);
+    // Opened from the list under the shelf: bring it into view if it's off
+    // to one side. Not from the shelf itself, which would jump under the pointer.
+    if (from && !from.closest("[data-shelf]")) showBook(book);
   };
   const at = (e: Event) => (e.target instanceof Element ? e.target.closest<HTMLElement>("[data-book]") : null);
 
   // Books, and the titles in the list below, open their book. Delegated from
   // the document, so it binds once and outlives client-side navigations.
   // On a move, not on entering: a book sliding under a still pointer stays shut.
-  document.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") open(at(e)?.dataset.book); });
+  document.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
+    const b = at(e);
+    if (b && !b.classList.contains("is-open")) open(b.dataset.book, b);
+  });
   document.addEventListener("focusin", (e) => {
     const b = at(e);
-    if (b?.matches(":focus-visible")) open(b.dataset.book);
+    if (b?.matches(":focus-visible")) open(b.dataset.book, b);
   });
   // Capture: ahead of ClientRouter, which would follow the link.
   let touch = false;
@@ -144,4 +190,8 @@ const { shelf, open } = Astro.props;
     e.stopPropagation();
     open(b.dataset.book);
   }, true);
+
+  // The fades at a scrolling shelf's edges, on every page with a shelf.
+  document.addEventListener("astro:page-load", settleShelves);
+  settleShelves();
 </script>

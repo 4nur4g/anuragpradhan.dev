@@ -75,7 +75,7 @@ browsers that draw diagrams and print the resume load the site's own pages, like
 
 | Layer | Choice | Why this and not something else |
 |---|---|---|
-| Frontend | **Astro** (SSR, `@astrojs/node`) | Server-renders every page and ships no framework runtime. Readers get small scripts only: the theme and site-UI scripts and the contents rail in `frontend/src/layouts/Base.astro`, the hero banner and the covers' drawings on the homepage, the command menu (⌘K), the figure viewer on a post with a diagram or image (§4), and `<ClientRouter />` for reload-free navigation with hover prefetch (`astro.config.mjs`). React is a dependency only for the one page that draws Excalidraw drawings (§4); no reader page uses it. |
+| Frontend | **Astro** (SSR, `@astrojs/node`) | Server-renders every page and ships no framework runtime. Readers get small scripts only: the theme and site-UI scripts and the contents rail in `frontend/src/layouts/Base.astro`, the homepage's view switch and shelf, About's hero banner, the covers' drawings, the command menu (⌘K), the figure viewer on a post with a diagram or image (§4), and `<ClientRouter />` for reload-free navigation with hover prefetch (`astro.config.mjs`). React is a dependency only for the one page that draws Excalidraw drawings (§4); no reader page uses it. |
 | API | **Go + Gin** | Small, fast, single static binary. Gin because it's the conventional choice and the routing needs are trivial. The MCP server runs in the same binary on a second port. |
 | Database | **Postgres** (Railway) | Post metadata, curation, the resume, the MCP server's sign-in state and the diagram queue. One server in a Railway project shared with future projects; this site has its own database and role on it. |
 | Object storage | **Cloudflare R2** | S3-compatible, no egress fees. Post bodies, images, diagram drawings, resume PDFs. A production bucket, and a staging bucket for the owner's local testing. |
@@ -929,12 +929,14 @@ series and Start here.
 Readers only ever see posts on the site: drafts and scheduled posts keep their place in a series
 or Start here but are left out of every public answer, and a series is renumbered around them.
 
-Readers meet them on the homepage (the latest posts as covers, then the series as covers, then
-every post by month, then "Browse by tag"), on `/writings` (every post as a book, shelved by
-topic), on `/series`, `/series/<slug>`, `/tags` and `/tags/<slug>`, and on a post page (the
+Readers meet them on the homepage (every post as a book on one shelf, with the same posts listed
+under it, stood one of three ways: Latest, by series at `/?by=series`, or by topic at
+`/?by=topics`; `frontend/src/lib/shelf-views.ts`), on `/series`, `/series/<slug>`, `/tags` and `/tags/<slug>`, and on a post page (the
 series chip and its menu above the title, the series pager and related posts at the end).
-Every section hides itself when it has nothing, so with nothing curated the homepage is the
-intro and the list. Related posts are worked out by the site (`frontend/src/lib/reader.ts`): the
+With no series, the homepage's Series view is the posts in no series alone. `/writings`
+redirects to `/?by=topics`. The Series view asks the API for each series' parts
+(`GET /api/series/<slug>`, or the admin list with drafts for an admin); nothing on the API
+changed for it. Related posts are worked out by the site (`frontend/src/lib/reader.ts`): the
 three sharing the most tags, newest first among equals, leaving out the post's own series. The
 feed carries each post's full HTML (`content:encoded`, with absolute links) and tag labels. How
 all of it looks, including the wide homepage from 1180px, is in

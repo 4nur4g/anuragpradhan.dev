@@ -171,7 +171,7 @@ const { place, startHere } = curation;
       <span class="label">Start here</span>
       <span class="hint">
         {startHere ? <span class="status-tag in-start-here">in start here</span> : "Not in Start here."}
-        {startHere && ` ${ordinal(startHere.at)} of ${startHere.of} on the homepage.`}{" "}
+        {startHere && ` ${ordinal(startHere.at)} of ${startHere.of}.`}{" "}
         <a class="quiet" href="/admin/start-here" target="_blank">{startHere ? "edit →" : "add it →"}</a>
       </span>
     </div>
