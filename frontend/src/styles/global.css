@@ -1780,7 +1780,8 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
 
 /* Printing gives a plain, light, A4 document: no site chrome, black text,
    two columns. Each published version is printed this way to resume.pdf
-   (backend/internal/resume/print.go). */
+   (backend/internal/resume/print.go). The resume's paper is also its page
+   on a wide screen: one A4 sheet (below). */
 @page { size: A4; margin: 11mm 16mm 12mm; }
 
 @media print {
@@ -1816,11 +1817,42 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
   .links a { font-size: 8pt; color: var(--link); white-space: nowrap; }
   .screen-only { display: none; }
   .print-only { display: inline; }
+  .resume { padding-top: 0; }
+}
+
+/* The resume's paper, printed and, from 860px, on screen: the one set of
+   rules for both, so the sheet can't drift from the PDF. The sheet's own
+   box is below, on screen only. Selectors are :where()-wrapped copies of
+   the print rules above where those apply to the resume, so each weighs
+   what the rule it stands for does and the printed cascade is unchanged:
+   resume.pdf comes out byte for byte as before. */
+@media print, screen and (min-width: 860px) {
+  /* The paper's inks and type, set on the resume itself: on screen the
+     page around it keeps its own theme, dark included. */
+  .resume {
+    --bg: #ffffff;
+    --fg: #111111;
+    --fg-heading: #111111;
+    --fg-muted: #54514b;
+    --fg-faint: #605c55;
+    --link: #3454b0;
+    --accent: var(--fg-faint);
+    --hairline: #d6d1c4;
+    --rule: var(--hairline);
+    --rule-row: var(--rule);
+    color: var(--fg);
+    font-size: 10pt;
+    line-height: 1.45;
+  }
+  :where(.resume) a { text-decoration: none; }
+  :where(.resume) .links { gap: 4px 12px; flex-wrap: nowrap; }
+  :where(.resume) .links a { font-size: 8pt; color: var(--link); white-space: nowrap; }
+  :where(.resume-head, .resume-body) .screen-only { display: none; }
+  :where(.resume-head, .resume-body) .print-only { display: inline; }
 
   /* The resume. The head: the name in the display serif, light and large,
      with the site's ".dev" after it in the blue; the tagline on one line;
      the contacts in a row, quiet and underlined. */
-  .resume { padding-top: 0; }
   .resume-head h1 {
     font-family: var(--font-display);
     font-size: 30pt;
@@ -1901,4 +1933,57 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
   .skills > div { display: block; }
   .skills dt, .skills dd { display: inline; }
   .skills dt { margin-right: 5px; }
+}
+
+/* The sheet: on a screen wide enough for it, the resume is the PDF's page
+   at its size, 210mm wide and at least 297mm tall, with the @page margins
+   (above) as its padding. White paper in the print inks whatever the theme,
+   a hairline edge (an outline, so it takes nothing from the width inside),
+   no shadow. Longer content makes it taller; there are no page breaks.
+   The PDF button sits above it at the right, an admin's draft notice at
+   the left. Narrower, it's the one reading column (above). */
+@media screen and (min-width: 860px) {
+  /* The page's own inks, kept aside for what sits outside the paper. */
+  body {
+    --page-bg: var(--bg);
+    --page-fg: var(--fg);
+    --page-fg-heading: var(--fg-heading);
+    --page-fg-muted: var(--fg-muted);
+    --page-fg-faint: var(--fg-faint);
+    --page-link: var(--link);
+    --page-accent: var(--accent);
+    --page-hairline: var(--hairline);
+    --page-rule: var(--rule);
+    --page-rule-row: var(--rule-row);
+  }
+  .resume.wrap {
+    position: relative;
+    box-sizing: border-box;
+    width: 210mm;
+    max-width: none;
+    min-height: 297mm;
+    margin: calc(var(--page-top) + 40px) auto 0;
+    padding: 11mm 16mm 12mm;
+    background: var(--bg);
+    outline: 1px solid var(--hairline);
+  }
+  .resume-actions .pdf-button,
+  .resume > .notice {
+    --bg: var(--page-bg);
+    --fg: var(--page-fg);
+    --fg-heading: var(--page-fg-heading);
+    --fg-muted: var(--page-fg-muted);
+    --fg-faint: var(--page-fg-faint);
+    --link: var(--page-link);
+    --accent: var(--page-accent);
+    --hairline: var(--page-hairline);
+    --rule: var(--page-rule);
+    --rule-row: var(--page-rule-row);
+    position: absolute;
+    bottom: calc(100% + 12px);
+    margin: 0;
+    line-height: 1.65; /* the body's, not the paper's */
+  }
+  .resume-actions .pdf-button { right: 0; }
+  .resume > .notice { left: 0; }
 }
