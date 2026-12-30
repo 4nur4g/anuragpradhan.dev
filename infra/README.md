@@ -14,17 +14,18 @@ the one-time prerequisites below.
 
 ## What gets created
 
-| | `staging` | `prod` |
-|---|---|---|
-| R2 bucket | `anuragpradhan-dev-staging` | `anuragpradhan-dev-production` |
-| R2 keys | one read-write key → `backend/.env.r2` | API: **read-write** key (`ApiWriteKey`) → Railway variable. Publisher: read-write key → `backend/.env.r2.production` |
-| CDN | — | `cdn.anuragpradhan.dev` on the bucket, serving only `/images/*` (a WAF custom rule blocks every other path) |
-| Web Analytics | — | token from `infra/.env` → `web` service (the site itself is added in the dashboard, below) |
-| Postgres | — | database + role `anuragpradhan_dev` on the shared server |
-| Railway | — | in the shared `apps` project: `anuragpradhan-api` (private), `anuragpradhan-web` (public) |
-| Domain | — | `anuragpradhan.dev` on `anuragpradhan-web`, CNAME in Cloudflare DNS |
-| Edge caching | — | SSL mode Full, a cache rule for the apex, Smart Tiered Cache, a purge-only key → `backend/.env.r2.production` (see [Edge caching](#edge-caching)) |
-| Mac Mini browser | — | only with `BROWSER_TUNNEL=on` in `infra/.env`: a tunnel, `browser.anuragpradhan.dev` behind Cloudflare Access, the settings on `api`, and `backend/.env.browserd` for the Mac Mini (see [MAC-MINI.md](MAC-MINI.md)) |
+| | `staging` | `prod` | `beta` |
+|---|---|---|---|
+| R2 bucket | `anuragpradhan-dev-staging` | `anuragpradhan-dev-production` | none |
+| R2 keys | one read-write key → `backend/.env.r2` | API: **read-write** key (`ApiWriteKey`) → Railway variable. Publisher: read-write key → `backend/.env.r2.production` | none |
+| CDN | — | `cdn.anuragpradhan.dev` on the bucket, serving only `/images/*` (a WAF custom rule blocks every other path) | none (uses prod's) |
+| Web Analytics | — | token from `infra/.env` → `web` service (the site itself is added in the dashboard, below) | none |
+| Postgres | — | database + role `anuragpradhan_dev` on the shared server | none |
+| Railway | — | in the shared `apps` project: `anuragpradhan-api` (private), `anuragpradhan-web` (public) | in the shared `apps` project: `anuragpradhan-web-beta` (no `*.up.railway.app` address), reading prod's `anuragpradhan-api` |
+| Domain | — | `anuragpradhan.dev` on `anuragpradhan-web`, CNAME in Cloudflare DNS | `beta.anuragpradhan.dev` on `anuragpradhan-web-beta`, proxied CNAME and `_railway-verify.beta` TXT |
+| Edge caching | — | SSL mode Full, a cache rule for the apex, Smart Tiered Cache, a purge-only key → `backend/.env.r2.production` (see [Edge caching](#edge-caching)) | none: the cache rule doesn't match the beta host |
+| Access | none | only with the Mac Mini browser (below) | a Cloudflare Access application on `beta.anuragpradhan.dev`, allowing the addresses in `BETA_EMAILS` |
+| Mac Mini browser | — | only with `BROWSER_TUNNEL=on` in `infra/.env`: a tunnel, `browser.anuragpradhan.dev` behind Cloudflare Access, the settings on `api`, and `backend/.env.browserd` for the Mac Mini (see [MAC-MINI.md](MAC-MINI.md)) | none |
 
 Below, `api` and `web` are short for `anuragpradhan-api` and `anuragpradhan-web`. Service names
 must be unique within a Railway project, so each site prefixes its own.
@@ -52,8 +53,10 @@ it's encrypted but not verified.
 The production API only ever *reads* from R2, so its key can't write. Writing to production is
 only possible from your laptop with the publisher key.
 
-Staging is local development: there's no deployed staging stack, only a bucket for the local API
-and publisher to use.
+Staging is local development: the `staging` stage deploys only a bucket for the local API and
+publisher to use, never a copy of the site. The one deployed copy besides production is the
+`beta` stage: a second `web` service, behind Cloudflare Access, for approving a design before it's
+merged (see [Beta](#beta)).
 
 ## One-time prerequisites (you)
 
@@ -75,6 +78,7 @@ and publisher to use.
    | Zone | Zone Settings | Edit | SSL mode and Smart Tiered Cache |
    | Zone | Cache Rules | Edit | the cache rule for the apex |
    | Zone | Zone WAF | Edit | the rate limit, and the rule that keeps the CDN to images |
+   | Account | Access: Apps and Policies | Edit | the beta's Access application (and the Mac Mini browser's) |
 
    Set Account Resources to your account and Zone Resources to **Specific zone →
    anuragpradhan.dev**. Copy the token; it's shown once.
@@ -104,6 +108,10 @@ pnpm deploy:shared    # the shared Postgres
 
 pnpm plan:prod
 pnpm deploy:prod      # then purges cached pages (purge-after-deploy.sh)
+
+pnpm plan:beta        # the private beta, from whatever is checked out (see Beta)
+pnpm deploy:beta
+pnpm destroy:beta     # takes the beta down; prod is untouched
 ```
 
 Deploy `shared` first: the prod plan fails with "Reference to stack 'Shared' at stage 'prod' not
@@ -309,6 +317,151 @@ Sign in, open a page and check it says `cache-control: private, no-store` and ca
 without Cloudflare and so without the rate limit. The site's own lockout covers logins there, but
 consider removing that domain in Railway once the apex works.
 
+## Beta
+
+A private copy of the site at `https://beta.anuragpradhan.dev`, for approving a design before it's
+merged and deployed to production.
+
+### What it is
+
+- One Railway service, `anuragpradhan-web-beta`, in the shared `apps` project. It's built from
+  the same `frontend/Dockerfile` as `web`, from **whatever is checked out on the laptop that
+  deploys it**, uncommitted changes included.
+- It reads production's API over Railway's private network, so it shows production's posts,
+  resume, tags and series with the checked-out design. `API_URL` is a Railway reference variable,
+  `${{anuragpradhan-api.RAILWAY_PRIVATE_DOMAIN}}`, which Railway fills in from the api service
+  each time beta deploys. Nothing of prod's is read from Alchemy state or changed.
+- It has no secrets at all: no admin username, password hash, session secret or API token, and no
+  beacon token. `/login`, `/admin` and `/oauth/authorize` answer 404, and the API's admin routes
+  refuse every request from it, so beta can't write anything. The API's public routes are all
+  read-only.
+- It runs with `NON_PRODUCTION=true`: every page says `X-Robots-Tag: noindex, nofollow` and
+  `robots.txt` disallows everything.
+- Cloudflare Access sits in front: only the addresses in `BETA_EMAILS` get in, by exact match.
+  They sign in with a one-time PIN sent to that address, or with a Cloudflare account. A sign-in
+  lasts a month. The app isn't shown in the Access app launcher.
+- The site itself checks that Access let each request in, so going around Cloudflare gets a 403
+  (see [Requests that skip Cloudflare](#requests-that-skip-cloudflare)).
+- The DNS record is always proxied, since Access only guards traffic through Cloudflare. Beta isn't
+  edge cached: the cache rules name the apex and the test host only.
+
+It owns only what it declares: the service, its Railway domain, the Access application and two DNS
+records. The zone is prod's; beta looks its id up by name and never declares it, and it declares
+none of the zone's settings, rulesets or tiered cache, nor the apex. Alchemy keeps each stage's
+state apart and destroys only what a stage's own state holds, so destroying beta leaves prod as it
+was.
+
+### What it can't test
+
+- The editor, the MCP sign-in, or anything else that needs the admin variables.
+- Backend or API changes, and database migrations: beta always talks to production's API.
+- Edge caching and purges.
+- Web Analytics.
+- Share cards and link previews from other sites: their fetchers can't get past Access.
+- The resume PDF: `/resume.pdf` serves production's, printed from production's page.
+
+### Requests that skip Cloudflare
+
+Railway's edge routes by hostname, so a request can reach `anuragpradhan-web-beta` without going
+through Cloudflare, by sending `Host: beta.anuragpradhan.dev` straight to Railway. The site
+refuses those itself. Beta's web service gets `CF_ACCESS_TEAM_DOMAIN` (the account's Zero Trust
+team domain, a constant in `alchemy.run.ts`) and `CF_ACCESS_AUD` (the Access application's
+audience tag, from the application's own output). With both set, the middleware
+(`frontend/src/lib/access.ts`) checks the `Cf-Access-Jwt-Assertion` header Access adds to every
+request it lets through. It checks an RS256 signature by one of the team's keys at
+`/cdn-cgi/access/certs`, the audience, the issuer, and expiry, and answers anything else with a
+bare `403 Forbidden`. The keys are cached for an hour and refetched when a token names a key it
+hasn't seen, at most once every 30 seconds. If the keys can't be fetched, or only one of the two
+variables is set, every request is refused. Production and local runs set neither, and nothing
+changes for them.
+
+Without a token, only these still answer, because Astro serves them before the middleware runs:
+
+- `/healthz`, Railway's health check, which answers `ok`. Only a path that arrives as exactly
+  `/healthz` gets through. Node and Astro collapse `//`, decode `%68` and resolve `/./` first,
+  so `//healthz` is the health check too, while `/healthz/`, `/HEALTHZ` and `/healthz/../resume`
+  are refused.
+- The files in `frontend/public/`: the favicon, the touch icon, `resume-fallback.pdf`, the logos,
+  the profile images, and the Excalidraw fonts the build copies in. All of them are public on
+  production too.
+- Hashed build files under `/_astro/`: CSS, JavaScript, fonts and images. These are the only part
+  of an unreleased design that is reachable, and only by someone who already has the hashed file
+  names, which only the pages (behind the check) list.
+- The redirects in `astro.config.mjs` (`/work`, `/journey`): a 301 carrying only the `Location`.
+- Astro's own refusal of a cross-site form POST: a 403 with a one-line message.
+
+### First-time setup
+
+In this order:
+
+1. **Token.** Give the Alchemy token **Account → Access: Apps and Policies → Edit** (see the
+   table in [One-time prerequisites](#one-time-prerequisites-you)), if it doesn't have it yet.
+2. **One-time PIN.** Cloudflare dashboard → Zero Trust → Integrations → Identity providers. If
+   One-time PIN isn't listed, Add → One-time PIN. (If Zero Trust has never been opened, it first
+   asks for a team name and the Free plan.) It's account-wide and shared by every Access app, so
+   it's left out of Alchemy on purpose: a stage that owned it could delete it on destroy, and
+   declaring one where it already exists would fail or take it over.
+3. **Who may open it.** In `infra/.env`:
+   ```
+   BETA_EMAILS=first@example.com,second@example.com
+   ```
+   With this empty, `pnpm deploy:beta` stops with an error; beta is never deployed without Access.
+4. **First deploy.** `cd infra && pnpm plan:beta`, read it, then `pnpm deploy:beta`. This creates
+   the service, its Railway domain and the Access application. There's no DNS record yet, so
+   nothing answers at the address.
+5. **The CNAME target.** Railway dashboard → `apps` → `anuragpradhan-web-beta` → Settings →
+   Networking → `beta.anuragpradhan.dev` → copy the CNAME target into `infra/.env`:
+   ```
+   RAILWAY_BETA_CNAME_TARGET=xxxx.up.railway.app
+   ```
+6. **Second deploy.** `pnpm deploy:beta` again. That creates the proxied CNAME, which names the
+   Access application in its comment, so it can only be created once the application exists, and
+   Railway's verification record at `_railway-verify.beta`. The deploy prints `verifyHost`. If it
+   isn't `_railway-verify.beta`, change the `Verify` record's name in `alchemy.run.ts` to match.
+7. **The certificate.** Railway may show its certificate for the domain as pending for a long
+   time, or never issue it, since its HTTP check meets Access. That's fine: the zone's SSL mode
+   is Full (prod's `SslMode`), so Cloudflare accepts the default certificate Railway serves
+   meanwhile. **Never turn the proxy off to help it along**: that serves beta with no Access in
+   front. If prod ever moves the zone to Full (strict), beta stops working until Railway has its
+   own certificate.
+8. **Check.**
+   ```sh
+   curl -s -o /dev/null -D - https://beta.anuragpradhan.dev/ | grep -iE "^HTTP|^location"
+   # 302 to <team>.cloudflareaccess.com: Access is in front
+   ```
+   Then open it in a browser, choose One-time PIN, enter a listed address and the code it gets.
+   The page's response headers include `x-robots-tag: noindex, nofollow`.
+
+### Day to day
+
+Check out the branch to review and deploy it:
+
+```sh
+git switch some-branch
+cd infra && pnpm deploy:beta
+```
+
+Railway rebuilds `anuragpradhan-web-beta` only. There's one beta: the last deploy wins. Changes
+published to production show on beta straight away, since it reads the same API and nothing is
+cached at the edge.
+
+### Adding or removing a person
+
+Edit `BETA_EMAILS` in `infra/.env` and `pnpm deploy:beta`. The Access policy is updated in place.
+Someone removed keeps a session they already have until it runs out (up to a month); to end it at
+once, revoke it in Zero Trust (Access → Applications, `anuragpradhan.dev beta`).
+
+### Taking it down
+
+```sh
+cd infra && pnpm destroy:beta
+```
+
+This deletes the service, its domain, the Access application and the two records, and nothing
+else: not the zone or its settings, not prod's services, not the One-time PIN login. It works with
+`BETA_EMAILS` empty (the script sets `BETA_TEARDOWN=1`, which only matters when the list is
+empty). If you bring beta back later, Railway may assign a new CNAME target: copy it again.
+
 ## Local env files
 
 The Go API and publisher read `backend/.env` (your own: `DATABASE_URL` for local Postgres, etc.)
@@ -341,6 +494,7 @@ its back, `pnpm exec alchemy drift --stage prod` shows what's different.
   and is removed after.
 - Railway's private DNS name is read from the `api` service output and passed to `web`, never
   hardcoded. Alchemy's own Railway test suite has a known issue with custom private-network
-  names, and this avoids depending on one.
+  names, and this avoids depending on one. Beta, a different stage, can't read that output, so it
+  asks Railway for the same name with a reference variable instead.
 - `api` must listen on `[::]` and `web` on `HOST=::`. Railway's private network is IPv6
   (dual-stack in new environments).

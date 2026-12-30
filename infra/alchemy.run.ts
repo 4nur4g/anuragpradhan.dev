@@ -5,6 +5,9 @@
 //                         api and web services, apex domain, edge caching, the editor's
 //                         secrets and rate limit, the MCP server's domain; then purges
 //                         cached pages (see package.json)
+//   pnpm deploy:beta      a second web service, built from whatever is checked out and
+//                         reading prod's API, at beta.anuragpradhan.dev behind Cloudflare
+//                         Access (infra/README.md, "Beta")
 //
 // The Railway project and Postgres belong to the shared stack
 // (shared.run.ts); deploy that first. This stack adds its services to that
@@ -20,12 +23,14 @@ import * as Railway from "alchemy/Railway";
 import { Stack } from "alchemy/Stack";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { parseBetaEmails } from "./beta-emails.ts";
 import { PostgresDatabase } from "./postgres-database.ts";
 import type { SharedOutputs } from "./shared.run.ts";
 
@@ -44,6 +49,14 @@ const MCP_DOMAIN = `mcp.${DOMAIN}`;
 // through a tunnel. Its port is on the Mac Mini's loopback only.
 const BROWSER_DOMAIN = `browser.${DOMAIN}`;
 const BROWSERD_PORT = 9223;
+// The beta (stage beta, below). The cache rules name their hosts, so it's
+// never edge cached; keep it out of them.
+const BETA_DOMAIN = `beta.${DOMAIN}`;
+// The account's Zero Trust team domain, which issues and signs Access tokens.
+// A constant: Alchemy exposes it only on Cloudflare.Access.Organization, a
+// resource, and declaring that would make this stack own the account's
+// Zero Trust organisation. It isn't secret: Access's login page shows it.
+const ACCESS_TEAM_DOMAIN = "https://spintalk.cloudflareaccess.com";
 
 const BUCKETS = {
   staging: "anuragpradhan-dev-staging",
@@ -121,9 +134,9 @@ export default Alchemy.Stack(
     // Any other stage declares nothing. Alchemy's own tooling (e.g. `state
     // ls`) loads the stack under a placeholder stage, so this must not
     // throw; and a bare `alchemy deploy` (stage live_$USER) creates nothing.
-    if (stack.stage !== "staging" && stack.stage !== "prod") {
+    if (stack.stage !== "staging" && stack.stage !== "prod" && stack.stage !== "beta") {
       yield* Effect.logWarning(
-        `Stage "${stack.stage}" declares no resources. Use --stage staging or --stage prod.`,
+        `Stage "${stack.stage}" declares no resources. Use --stage staging, prod or beta.`,
       );
       return {};
     }
@@ -148,6 +161,155 @@ export default Alchemy.Stack(
       });
 
       return { bucket: bucket.bucketName, envFile: envFile.path };
+    }
+
+    // ── beta: prod's web service again, from this checkout, behind Access ──
+    // For approving a design before it's merged and deployed. It owns only
+    // what it declares here: the web service, its custom domain, the Access
+    // application and two DNS records. It reads prod's public API and holds
+    // no secret, so it can't write anything. It declares nothing prod owns
+    // (zone, zone settings, rulesets, tiered cache, apex), and Alchemy
+    // destroys only what a stage's own state holds, so destroying beta
+    // leaves prod as it was.
+    if (stack.stage === "beta") {
+      const emails = parseBetaEmails(
+        Option.getOrUndefined(yield* Config.option(Config.String("BETA_EMAILS"))),
+      );
+      if (emails.length === 0) {
+        // `alchemy destroy` evaluates this body too, but deletes by state
+        // alone; pnpm destroy:beta sets BETA_TEARDOWN so it still works
+        // once the list is gone. Declaring nothing deletes everything beta
+        // owns, which is the safe direction.
+        if (process.env.BETA_TEARDOWN === "1") return {};
+        return yield* Effect.die(
+          new Error(
+            "BETA_EMAILS is empty. Put the addresses allowed to open the beta in infra/.env " +
+              "(comma separated). The beta is never deployed without Access.",
+          ),
+        );
+      }
+
+      // The zone is prod's. Looked up by name with the stack's own
+      // credentials, not declared, so this stage never owns, adopts or
+      // deletes it.
+      const zoneId = yield* Cloudflare.Zone.findZoneByName({ accountId, name: DOMAIN }).pipe(
+        Effect.provide(FetchHttpClient.layer),
+        Effect.orDie,
+        Effect.flatMap((zone) =>
+          zone
+            ? Effect.succeed(zone.id)
+            : Effect.die(new Error(`Cloudflare zone ${DOMAIN} not found in account ${accountId}.`)),
+        ),
+      );
+
+      const shared = yield* Output.stackRef<SharedOutputs>("Shared", { stage: "prod" });
+      // The shared project as a stub, as prod does: not owned here.
+      const project = {
+        projectId: shared.pipe(Output.map((s) => s.projectId)),
+        environmentId: shared.pipe(Output.map((s) => s.environmentId)),
+      } as unknown as Railway.Project;
+
+      // Only these people, by exact address. No allowedIdps: every login
+      // method on the account is offered, so both a one-time PIN (once it
+      // is enabled, infra/README.md) and a Cloudflare account work.
+      const access = yield* Cloudflare.Access.Application("Access", {
+        type: "self_hosted",
+        name: `${DOMAIN} beta`,
+        domain: BETA_DOMAIN,
+        sessionDuration: "730h",
+        appLauncherVisible: false,
+        policies: [
+          { name: "beta reviewers", decision: "allow", include: emails.map((email) => ({ email })) },
+        ],
+        // Depends on nothing below, so the web service can depend on it
+        // (CF_ACCESS_AUD) with no cycle: Access, then Web, then Domain
+        // and the records.
+      });
+
+      const web = yield* Railway.Service("Web", {
+        project,
+        name: "anuragpradhan-web-beta",
+        context: "..",
+        dockerfilePath: "frontend/Dockerfile",
+        port: WEB_PORT,
+        // No *.up.railway.app address: beta.anuragpradhan.dev, behind
+        // Access, is the only way in through Cloudflare.
+        publicDomain: false,
+        healthcheckPath: "/healthz",
+        env: {
+          PORT: String(WEB_PORT),
+          HOST: "::",
+          // Prod's api over the private network. A Railway reference
+          // variable, resolved by Railway from that service's own
+          // RAILWAY_PRIVATE_DOMAIN each time beta deploys: prod's state and
+          // resources aren't read or touched, and the address can't drift
+          // from the real one. The port is prod's API_PORT, above.
+          API_URL: `http://${Railway.ref("anuragpradhan-api", "RAILWAY_PRIVATE_DOMAIN")}:${API_PORT}`,
+          SITE_URL: `https://${BETA_DOMAIN}`,
+          // noindex everywhere, robots.txt disallows all (frontend/src/lib/noindex.ts).
+          NON_PRODUCTION: "true",
+          // The site refuses any request without a token Access signed for
+          // this application (frontend/src/lib/access.ts), so going straight
+          // to Railway's edge with the beta's Host header gets a 403.
+          CF_ACCESS_TEAM_DOMAIN: ACCESS_TEAM_DOMAIN,
+          CF_ACCESS_AUD: access.aud,
+          // Nothing more: no admin username, password hash, session secret
+          // or API token, so /login, /admin and /oauth don't exist and the
+          // API's admin routes refuse every request; no beacon token, so
+          // reviews don't count as visits.
+        },
+      });
+
+      const domain = yield* Railway.CustomDomain("Domain", {
+        service: web,
+        environment: project,
+        domain: BETA_DOMAIN,
+        targetPort: WEB_PORT,
+      });
+
+      // As for the apex: Railway's CNAME target is copied from its
+      // dashboard once. Until then neither record is managed.
+      const cnameTarget = yield* Config.option(Config.NonEmptyString("RAILWAY_BETA_CNAME_TARGET"));
+      if (Option.isSome(cnameTarget)) {
+        yield* Cloudflare.DNS.Record("Cname", {
+          zoneId,
+          name: BETA_DOMAIN,
+          type: "CNAME",
+          content: cnameTarget.value,
+          // Always proxied: Access only guards traffic through Cloudflare.
+          // Never turn this off to help Railway's certificate along. The
+          // zone's SSL mode is Full (prod's SslMode), which accepts the
+          // default certificate Railway serves until its own is issued.
+          proxied: true,
+          // Names the Access application, so the record can't be created
+          // before the application exists: the hostname is never
+          // reachable without Access in front of it. Cloudflare caps a
+          // comment at 100 characters; with the 36-character id this is 89.
+          comment: Output.interpolate`beta → Railway web-beta, behind Access app ${access.applicationId} (Alchemy)`,
+        });
+
+        // A fixed name, for the reason given at prod's ApexVerify.
+        yield* Cloudflare.DNS.Record("Verify", {
+          zoneId,
+          name: `_railway-verify.${BETA_DOMAIN}`,
+          type: "TXT",
+          content: domain.verificationToken.pipe(
+            Output.map((token) =>
+              token?.startsWith("railway-verify=") ? token : `railway-verify=${token ?? ""}`,
+            ),
+          ),
+          comment: "Railway domain verification for beta.anuragpradhan.dev (managed by Alchemy)",
+        });
+      }
+
+      return {
+        url: `https://${BETA_DOMAIN}`,
+        reviewers: emails.length,
+        accessApp: access.applicationId,
+        domainVerified: domain.verified,
+        verifyHost: domain.verificationDnsHost,
+        dnsManaged: Option.isSome(cnameTarget),
+      };
     }
 
     // ── prod ──────────────────────────────────────────────────────────────

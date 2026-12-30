@@ -8,15 +8,36 @@
 // server's sign-in (/oauth/) are private to everyone, as is anything asked
 // for with ?print= (the resume's PDF printer), as are /draw-diagrams and /draw-excalidraw. Cloudflare doesn't cache requests that carry the session cookie
 // either (infra/alchemy.run.ts), so this is the second of two guards.
+//
+// A copy that isn't production (NON_PRODUCTION, src/lib/noindex.ts) marks
+// every response noindex on its way out. A copy behind Cloudflare Access
+// (CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD, src/lib/access.ts) first refuses
+// any request Access didn't sign, except /healthz, which Railway's health
+// check calls directly. Files under public/ and /_astro/ never reach here.
 import { defineMiddleware } from "astro:middleware";
-import { ADMIN_API_TOKEN } from "astro:env/server";
+import type { APIContext, MiddlewareNext } from "astro";
+import { ADMIN_API_TOKEN, CF_ACCESS_AUD, CF_ACCESS_TEAM_DOMAIN, NON_PRODUCTION } from "astro:env/server";
+import { ACCESS_HEADER, accessDenied, accessGate } from "./lib/access";
 import { isAdmin } from "./lib/admin";
 import { SESSION_COOKIE } from "./lib/auth";
+import { markNoindex } from "./lib/noindex";
 import { verifyPrintToken } from "./lib/print";
 
 const isAdminPath = (path: string) => path === "/admin" || path.startsWith("/admin/");
 
+const gate = accessGate(CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD);
+if (gate.kind === "misconfigured") console.error(`access: ${gate.reason}; refusing every request but /healthz`);
+
 export const onRequest = defineMiddleware(async (context, next) => {
+  // The exact path only: /healthz/, //healthz and /%68ealthz are all gated.
+  if (gate.kind !== "off" && context.url.pathname !== "/healthz") {
+    if (!(await gate.allows(context.request.headers.get(ACCESS_HEADER)))) return accessDenied();
+  }
+  const response = await handle(context, next);
+  return NON_PRODUCTION ? markNoindex(response) : response;
+});
+
+async function handle(context: APIContext, next: MiddlewareNext): Promise<Response> {
   const path = context.url.pathname;
   context.locals.admin = isAdmin(context.cookies.get(SESSION_COOKIE)?.value);
   // The resume's PDF printer asking for one version (lib/print.ts).
@@ -39,7 +60,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   if (!private_ && response.headers.has("Cache-Control") && !failed) return response;
 
   return withHeaders(response, private_ ? privateOnly : noStore);
-});
+}
 
 function noStore(headers: Headers): void {
   headers.set("Cache-Control", "no-store");

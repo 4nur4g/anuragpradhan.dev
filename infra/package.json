@@ -4,13 +4,17 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "test": "node --test *.test.ts",
     "plan:shared": "alchemy plan shared.run.ts --stage prod",
     "deploy:shared": "alchemy deploy shared.run.ts --stage prod",
     "plan:staging": "alchemy plan --stage staging",
     "deploy:staging": "alchemy deploy --stage staging",
     "plan:prod": "alchemy plan --stage prod",
     "deploy:prod": "alchemy deploy --stage prod && ./purge-after-deploy.sh",
-    "purge:prod": "./purge-after-deploy.sh"
+    "purge:prod": "./purge-after-deploy.sh",
+    "plan:beta": "alchemy plan --stage beta",
+    "deploy:beta": "alchemy deploy --stage beta",
+    "destroy:beta": "BETA_TEARDOWN=1 alchemy destroy --stage beta"
   },
   "dependencies": {
     "@effect/platform-node": "4.0.1",

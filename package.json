@@ -13,6 +13,9 @@
     "infra:plan:prod": "pnpm --filter anuragpradhan-infra plan:prod",
     "infra:deploy:prod": "pnpm --filter anuragpradhan-infra deploy:prod",
     "infra:purge:prod": "pnpm --filter anuragpradhan-infra purge:prod",
+    "infra:plan:beta": "pnpm --filter anuragpradhan-infra plan:beta",
+    "infra:deploy:beta": "pnpm --filter anuragpradhan-infra deploy:beta",
+    "infra:destroy:beta": "pnpm --filter anuragpradhan-infra destroy:beta",
     "posts:backup": "bash infra/mac-mini/backup-posts.sh"
   }
 }
