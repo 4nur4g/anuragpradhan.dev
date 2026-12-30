@@ -104,11 +104,11 @@ const pdfProblem =
       {saved && <Notice kind="ok">Saved · revision {saved}</Notice>}
       {published && <Notice kind="ok">Published · version {published}</Notice>}
       {printingNote && <Notice kind="info">Printing version {printingNote} to PDF. Reload in a moment to see how it went.</Notice>}
-      {pdfProblem && <Notice kind="error" data-pdf-problem>{pdfProblem}</Notice>}
+      {pdfProblem && <Notice kind="error">{pdfProblem}</Notice>}
     </div>
 
     <div class="resume-editor-main">
-      <div class="resume-form" data-form>
+      <div class="resume-form">
         <label class="field resume-json" data-json-field>
           <span class="label">Resume (JSON)</span>
           <textarea name="resume" rows="30" spellcheck="false" data-json>{submitted ?? JSON.stringify(draft.resume, null, 2)}</textarea>
@@ -128,10 +128,10 @@ const pdfProblem =
             </span>
             <span class="resume-version-actions">
               {i === 0 && (v.pdf.status === "failed" || v.pdf.status === "none") && (
-                <button class="quiet" type="submit" name="pdf" value={v.version} data-print={v.version}>print pdf</button>
+                <button class="quiet" type="submit" name="pdf" value={v.version}>print pdf</button>
               )}
               {i > 0 && (
-                <button class="quiet" type="submit" name="restore" value={v.version} data-restore={v.version}>restore</button>
+                <button class="quiet" type="submit" name="restore" value={v.version}>restore</button>
               )}
             </span>
           </li>
