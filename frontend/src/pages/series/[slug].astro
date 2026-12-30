@@ -1,19 +1,20 @@
 ---
+import CoverArt from "../../components/CoverArt.astro";
 import LatestCovers from "../../components/LatestCovers.astro";
 import NotFound from "../../components/NotFound.astro";
 import Base from "../../layouts/Base.astro";
 import { getHome, getSeries, listPosts, listTags } from "../../lib/api";
-import { buildShelf, INK } from "../../lib/bookshelf";
-import { skyFor } from "../../lib/skies";
+import { buildShelf } from "../../lib/bookshelf";
+import { seriesSky } from "../../lib/reader";
 
 // Parts on the site only, numbered from 1 without gaps.
 const series = await getSeries(Astro.params.slug ?? "");
 if (!series) Astro.response.status = 404;
 
-// Its cover is its homepage cover: the gradient for its place in the
-// homepage's order. Each part's cover is its book from the Writings shelf.
+// Its cover is its cover on /series: the gradient for its place there. Each
+// part's cover is its book from the shelf.
 const [home, posts, tags] = series ? await Promise.all([getHome(), listPosts(), listTags()]) : [undefined, [], []];
-const sky = skyFor(home?.series.findIndex((s) => s.slug === series?.slug) ?? 0);
+const sky = seriesSky(home?.series ?? [], series?.slug);
 const books = new Map(buildShelf(posts, tags).groups.flatMap((g) => g.books.map((b) => [b.post.slug, b])));
 const parts = series?.posts ?? [];
 const count = `${parts.length} ${parts.length === 1 ? "part" : "parts"}`;
@@ -23,8 +24,9 @@ const count = `${parts.length} ${parts.length === 1 ? "part" : "parts"}`;
   <Base title={series.title} description={series.description || undefined} wide>
     <article class="article wrap">
       {/* From 1180px two halves, as About's intro: what the series is on
-          the left, its cover on the right. */}
-      <header class="series-intro">
+          the left, its cover on the right (styles: "cover intro" in
+          global.css). */}
+      <header class="cover-intro">
         <div class="article-head">
           <div class="article-meta">
             <a href="/series">Series</a>
@@ -34,12 +36,9 @@ const count = `${parts.length} ${parts.length === 1 ? "part" : "parts"}`;
           <h1>{series.title}</h1>
           {series.description && <p class="standfirst">{series.description}</p>}
         </div>
-        <span class="series-art noise" style={`--sky: ${sky}; --ink: ${INK}`} aria-hidden="true">
-          <span class="series-art-title">{series.title}</span>
-          <span class="series-art-count">{count}</span>
-        </span>
+        <CoverArt title={series.title} count={count} sky={sky} />
       </header>
-      <section class="section series-parts" aria-labelledby="parts">
+      <section class="section cover-posts" aria-labelledby="parts">
         <div class="section-head"><h2 class="label" id="parts">Parts</h2></div>
         <LatestCovers
           posts={parts}
@@ -57,30 +56,3 @@ const count = `${parts.length} ${parts.length === 1 ? "part" : "parts"}`;
   </Base>
 )}
 
-<style>
-  /* The homepage's series cover (SeriesCovers.astro), set wider than tall
-     beside the title. */
-  .series-art {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    aspect-ratio: 3 / 2;
-    padding: 22px 22px 18px;
-    color: var(--ink);
-    background: linear-gradient(to bottom in oklab, var(--sky));
-    overflow: hidden;
-  }
-  .series-art-title { font-family: var(--font-display); font-size: 28px; line-height: 1.14; letter-spacing: -0.015em; text-wrap: balance; }
-  .series-art-count { margin-top: 10px; font-family: var(--font-mono); font-size: 12px; line-height: 1.4; letter-spacing: 0.02em; text-transform: uppercase; }
-  .series-intro .article-head { margin-bottom: 40px; }
-  /* The parts follow the cover, as a homepage section follows the last. */
-  .series-parts { padding-top: 56px; }
-  @media screen and (min-width: 1180px) {
-    .series-intro { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--gutter); align-items: start; }
-    .series-intro .article-head { margin-bottom: 0; }
-    .series-parts { padding-top: 88px; }
-  }
-  @media (max-width: 640px) {
-    .series-parts { padding-top: 48px; }
-  }
-</style>

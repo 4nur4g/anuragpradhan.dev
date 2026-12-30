@@ -2,7 +2,8 @@
 // posts, its table of contents, and the feed's full text.
 // Plain functions over plain data, so they're tested without the API
 // (reader.test.ts).
-import type { Heading, Post, Tag } from "./api";
+import type { Heading, Post, SeriesSummary, Tag } from "./api";
+import { skyFor } from "./skies.ts";
 
 /**
  * Up to n posts to read next: those sharing the most tags with post, newest
@@ -29,6 +30,25 @@ export function related<P extends Pick<Post, "slug" | "tags" | "published_at">>(
 /** Tags most used first (Tags). */
 export function tagsByCount(tags: Tag[]): Tag[] {
   return [...tags].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+}
+
+/** Every series as /series shows it: in the owner's order, set in the admin,
+ *  as the API gives it and the homepage's Series view has it. Never sorted:
+ *  a series' place there gives its cover's gradient, on /series and on its
+ *  own page (seriesSky). Topics are ordered by posts instead (tagsByCount). */
+export function seriesCovers(series: SeriesSummary[]) {
+  return series.map((s) => ({
+    href: `/series/${s.slug}`,
+    title: s.title,
+    count: `${s.count} ${s.count === 1 ? "part" : "parts"}`,
+    description: s.description,
+  }));
+}
+
+/** A series' gradient: its cover's on /series, for its place in the
+ *  owner's order. */
+export function seriesSky(series: Pick<SeriesSummary, "slug">[], slug: string | undefined): string {
+  return skyFor(Math.max(0, series.findIndex((s) => s.slug === slug)));
 }
 
 /** A slug's label from the tag list, or the slug itself if it isn't on it. */

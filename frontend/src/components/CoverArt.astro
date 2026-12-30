@@ -1,0 +1,43 @@
+---
+// A series' or a topic's cover: a soft gradient of the bookshelf's own light
+// colours (lib/skies.ts) under the same noise and ink as a book, wider than
+// tall, with the name in the serif and the count in mono. A topic's also
+// carries its icon (TagIcon.astro), quietly, at the foot on the right.
+// On an index page (Covers.astro) the name is the item's heading; beside a
+// title on the item's own page the cover is decoration, so `heading` is off.
+import TagIcon from "./TagIcon.astro";
+import { INK } from "../lib/bookshelf";
+
+interface Props {
+  title: string;
+  count: string;
+  sky: string;
+  /** A topic's slug, for its icon. */
+  icon?: string;
+  heading?: boolean;
+}
+const { title, count, sky, icon, heading = false } = Astro.props;
+const Name = heading ? "h3" : "span";
+---
+
+<span class="cover-art noise" style={`--sky: ${sky}; --ink: ${INK}`} aria-hidden={heading ? undefined : "true"}>
+  <Name class="cover-art-name">{title}</Name>
+  <span class="cover-art-count">{count}</span>
+  {icon && <span class="cover-art-icon"><TagIcon slug={icon} /></span>}
+</span>
+
+<style>
+  .cover-art {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    aspect-ratio: 3 / 2;
+    padding: 22px 22px 18px;
+    color: var(--ink);
+    background: linear-gradient(to bottom in oklab, var(--sky));
+    overflow: hidden;
+  }
+  .cover-art-name { margin: 0; font-family: var(--font-display); font-size: 28px; font-weight: 400; line-height: 1.14; letter-spacing: -0.015em; color: inherit; text-wrap: balance; }
+  .cover-art-count { margin-top: 10px; font-family: var(--font-mono); font-size: 12px; line-height: 1.4; letter-spacing: 0.02em; text-transform: uppercase; }
+  .cover-art-icon { position: absolute; right: 20px; bottom: 18px; display: flex; }
+</style>

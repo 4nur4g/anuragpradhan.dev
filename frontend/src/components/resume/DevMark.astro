@@ -2,8 +2,9 @@
 // The ".dev" after the name on the printed resume: the wordmark's ".dev"
 // (Geist Mono, at 42% of the name's size) drawn as outlines, not set as
 // text, so a PDF reader neither selects it nor reads it into the name.
-// Paper only (global.css, .resume-dev), so it has no words for a screen
-// reader either: hidden on screen, it's out of the accessibility tree.
+// On paper, and on the wide screen's sheet (global.css, .resume-dev); below
+// 860px it's hidden, out of the accessibility tree. Where it shows, the
+// link it sits in is named by its aria-label, since the drawing has no words.
 ---
 
 <svg

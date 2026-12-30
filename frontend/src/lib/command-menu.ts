@@ -9,7 +9,7 @@ import { search, type Entry } from "./search";
 const PAGES: Entry[] = [
   { kind: "page", title: "Home", href: "/", text: "blog posts bookshelf topics series most recent latest archive writings" },
   { kind: "page", title: "Series", href: "/series" },
-  { kind: "page", title: "Topics", href: "/tags", text: "tags" },
+  { kind: "page", title: "Topics", href: "/topics", text: "tags" },
   { kind: "page", title: "About", href: "/about", text: "journey bio contact" },
   { kind: "page", title: "Resume", href: "/resume", text: "cv work experience jobs hire" },
 ];
