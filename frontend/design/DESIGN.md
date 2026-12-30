@@ -199,10 +199,12 @@ open.
    h1, "Anurag Pradhan", is visually hidden, for search engines and screen readers. Name,
    bio, photo and contact buttons are About's.
 2. **The switch**: three mono links in one `--rule` box, as the journey's arrows are boxed,
-   13px, 40px tall: **Latest** (`/`), **Series** (`/?by=series`), **Topics** (`/?by=topics`).
+   13px, 40px tall: **Topics** (`/`, the default), **Series** (`/?by=series`), **Most Recent**
+   (`/?by=recent`).
    The current one is filled with `--surface`, its text the accent (5.9:1 / 5.5:1), and
    carries `aria-current="page"`. They're real links the server renders, so each view works
-   without script, can be shared and survives a reload; any other `?by=` is Latest. With
+   without script, can be shared and survives a reload; any other `?by=` (`topics` included)
+   is Topics. With
    script (`lib/view-switch.ts`) a click fetches that page and swaps in its shelf and list
    where they stand, with no page load and the window kept where it was; the address changes
    in place (`replaceState`), so the view comes back on Back from a post and on a reload,
@@ -215,16 +217,16 @@ open.
    cloth. Each cover carries an abstract drawn only in strokes, with its topic up the side.
    Everything follows from the post, counted from the oldest, so publishing a new one never
    redraws the others, and a book keeps its cloth, height, drawing and topic in every view.
-   One book is always open, showing its 196px cover: on load, the view's first (in Latest the
-   newest), so the shelf starts at its left edge, where the list starts. Pointing at or
+   One book is always open, showing its 196px cover: on load, the view's first (in Most
+   Recent the newest), so the shelf starts at its left edge, where the list starts. Pointing at or
    tabbing to another opens it instead. On touch the first tap opens a book and the second follows it.
    The views stand the books differently:
-   - **Latest**: every post newest first, one run with no gaps and no names.
+   - **Topics**: Writings' grouping exactly: each post's first tag, unless that would leave
+     it alone on a shelf, fullest group first.
    - **Series**: each series in the order set in the admin, its parts in order, then every
      post in no series as one group, "Standalone", ordered by topic. A post is in one place
      only (the first series that has it).
-   - **Topics**: Writings' grouping exactly: each post's first tag, unless that would leave
-     it alone on a shelf, fullest group first.
+   - **Most Recent**: every post newest first, one run with no gaps and no names.
 
    Groups stand 35px apart, the board runs unbroken under them, and each group's name sits
    under the board in 10.5px muted Geist, two lines kept for it, broken greedily
@@ -246,18 +248,19 @@ open.
    `overscroll-behavior`: it traps the wheel in Chrome.
 4. **The list**: the same posts under the shelf, grouped as the shelf is, titles in 15px
    Geist with their dates in 12px faint mono, two columns from 1180px (a group isn't split,
-   except Latest and Standalone, which run on). Group names are 23px serif h3s; Standalone's
+   except Most Recent and Standalone, which run on). Group names are 23px serif h3s; Standalone's
    topics are accent mono labels (h4) inside it. Pointing at a title opens its book. An admin
    also sees drafts and scheduled posts here, each in its place with its status tag and an
    `edit` link on every row.
 
-With nothing published the page is the head and "Nothing published yet."
+With nothing published the page is "Nothing published yet."
 
 **Start here isn't shown.** It is still curated in the admin (`/admin/start-here`), the editor's
 settings drawer and over MCP, and `/api/home` still returns it, but no public page renders it.
 This is a known gap, left as it is.
 
-**Writings** (`/writings`) redirects permanently (301) to `/?by=topics`; it isn't linked anywhere.
+**Writings** (`/writings`) redirects permanently (301) to `/`, whose default view is its
+grouping; it isn't linked anywhere.
 
 **Post page** (`pages/blog/[slug].astro`):
 - **Meta line**: date and reading time in 13px faint mono. For a post in a series, at its right

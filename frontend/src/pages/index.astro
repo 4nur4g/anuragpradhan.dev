@@ -1,8 +1,8 @@
 ---
 // The homepage: every post as a book on one shelf with
 // the same posts listed under it, stood one of three ways (lib/shelf-views.ts):
-// Latest (the homepage itself), Series (/?by=series) and Topics
-// (/?by=topics). Each is a real page, so it works without script, can be
+// Topics (the homepage itself), Series (/?by=series) and Most Recent
+// (/?by=recent). Each is a real page, so it works without script, can be
 // shared and survives a reload; with script the switch swaps the shelf and
 // the list in place (lib/view-switch.ts). Every view's canonical is "/".
 import Bookshelf from "../components/Bookshelf.astro";
@@ -47,8 +47,8 @@ const series: SeriesIn[] = view !== "series" ? [] : admin
 // The view's first book is open, so the shelf starts where the list does.
 const { shelf, list, open } = arrange(view, { shelf: buildShelf(published, tags), posts, series, tags });
 const shelved = new Set(shelf.groups.flatMap((g) => g.books.map((b) => b.post.slug)));
-const quiet = { series: { href: "/series", text: "all series" }, topics: { href: "/tags", text: "all topics" }, latest: undefined }[view];
-const heading = { latest: "Every post, newest first", series: "By series", topics: "By topic" }[view];
+const quiet = { series: { href: "/series", text: "all series" }, topics: { href: "/tags", text: "all topics" }, recent: undefined }[view];
+const heading = { topics: "By topic", series: "By series", recent: "Every post, newest first" }[view];
 ---
 
 <Base jsonLd={person(SITE_URL, links)} uncached={!links} wide>
@@ -136,9 +136,9 @@ const heading = { latest: "Every post, newest first", series: "By series", topic
      1180px, a group never split across them. */
   .shelf-list { margin-top: 56px; columns: 2; column-gap: calc(3 * var(--gutter)); }
   .shelf-list-group { break-inside: avoid; padding-bottom: 40px; }
-  /* Latest is one long group, and Standalone a long one: those run on
+  /* Most Recent is one long group, and Standalone a long one: those run on
      into the second column. */
-  .by-latest :is(.shelf-list-group, .shelf-list-topic), .shelf-list-group.has-topics { break-inside: auto; }
+  .by-recent :is(.shelf-list-group, .shelf-list-topic), .shelf-list-group.has-topics { break-inside: auto; }
   /* A group's heading sits inside its first topic, so a column never
      ends on a heading alone. */
   .shelf-list-topic { break-inside: avoid; }

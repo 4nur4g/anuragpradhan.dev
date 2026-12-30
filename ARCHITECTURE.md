@@ -930,11 +930,11 @@ Readers only ever see posts on the site: drafts and scheduled posts keep their p
 or Start here but are left out of every public answer, and a series is renumbered around them.
 
 Readers meet them on the homepage (every post as a book on one shelf, with the same posts listed
-under it, stood one of three ways: Latest, by series at `/?by=series`, or by topic at
-`/?by=topics`; `frontend/src/lib/shelf-views.ts`), on `/series`, `/series/<slug>`, `/tags` and `/tags/<slug>`, and on a post page (the
+under it, stood one of three ways: by topic at `/`, by series at `/?by=series`, or most recent first
+at `/?by=recent`; `frontend/src/lib/shelf-views.ts`), on `/series`, `/series/<slug>`, `/tags` and `/tags/<slug>`, and on a post page (the
 series chip and its menu above the title, the series pager and related posts at the end).
 With no series, the homepage's Series view is the posts in no series alone. `/writings`
-redirects to `/?by=topics`. The Series view asks the API for each series' parts
+redirects to `/`. The Series view asks the API for each series' parts
 (`GET /api/series/<slug>`, or the admin list with drafts for an admin); nothing on the API
 changed for it. Related posts are worked out by the site (`frontend/src/lib/reader.ts`): the
 three sharing the most tags, newest first among equals, leaving out the post's own series. The

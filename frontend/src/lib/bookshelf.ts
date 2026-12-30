@@ -31,7 +31,7 @@ export interface Book<P extends ShelfPost = ShelfPost> {
 }
 export interface ShelfGroup<P extends ShelfPost = ShelfPost> {
   slug: string;
-  /** Its name under the shelf; "" for none (the homepage's Latest). */
+  /** Its name under the shelf; "" for none (the homepage's Most Recent). */
   label: string;
   books: Book<P>[];
   /** Board before its first book, px: GROUP_GAP, or more when the group
