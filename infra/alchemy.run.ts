@@ -270,8 +270,9 @@ export default Alchemy.Stack(
           proxied: true,
           // Names the Access application, so the record can't be created
           // before the application exists: the hostname is never
-          // reachable without Access in front of it.
-          comment: Output.interpolate`beta.anuragpradhan.dev → Railway web-beta, behind Access app ${access.applicationId} (managed by Alchemy)`,
+          // reachable without Access in front of it. Cloudflare caps a
+          // comment at 100 characters; with the 36-character id this is 89.
+          comment: Output.interpolate`beta → Railway web-beta, behind Access app ${access.applicationId} (Alchemy)`,
         });
 
         // A fixed name, for the reason given at prod's ApexVerify.
