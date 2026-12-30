@@ -8,7 +8,7 @@ export interface Entry {
   note?: string;
   /** Also searched, never shown. */
   text?: string;
-  /** A post's colour on the Writings shelf. */
+  /** A post's colour on the homepage's shelf. */
   paper?: string;
   /** Its drawing, as one path, and the viewBox that fits it. */
   art?: string;

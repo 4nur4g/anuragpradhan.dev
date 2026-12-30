@@ -4,7 +4,11 @@ This describes the site as the code draws it: Kamal's redesign (December 2026), 
 The live implementation is [`../src/styles/global.css`](../src/styles/global.css) and the
 components' own `<style>` blocks. When this document and the code disagree, the code wins and
 this document should be corrected. Kamal drew the homepage, Writings, a post, About, the search
-menu, the header and the footer. The resume, Series, Tags, a series or tag page, Not found,
+menu, the header and the footer. **The homepage's lower half isn't his layout any more**:
+since December 2026 his banner and profile open it as he drew them, and under them stands his
+Writings shelf with a switch over it (owner's mocks, not Kamal's) where Latest, Series and the
+archive were. It reuses his shelf, type, tokens and measurements; the arrangement is ours. The
+resume, Series, Topics, a series or topic page, Not found,
 login, the MCP sign-in and the admin came later: they extend his redesign with his components
 and measurements, but he didn't draw them. [`boat-dev-design-notes.md`](./boat-dev-design-notes.md) and
 [`mockups/`](./mockups/) are kept as the original references; the site has moved on from both.
@@ -13,7 +17,7 @@ and measurements, but he didn't draw them. [`boat-dev-design-notes.md`](./boat-d
 chrome quiet. Near-black ink on a warm paper, one family of type (Geist Serif, Geist, Geist
 Mono), square corners, and **one accent colour**, the hero banner's blue, for the site's own
 voice: links, labels, the wordmark's `.dev`. The colour that isn't the accent lives in pictures:
-the book covers and series covers. Borders enclose a discrete thing (a card, a chip, a code
+the book covers and the series and topic covers. Borders enclose a discrete thing (a card, a chip, a code
 block, a button); the homepage and About divide nothing with rules, and space keeps their parts
 apart.
 
@@ -67,13 +71,13 @@ focus ring and (as a tint) text selection. Body text, headings, dates and the na
   (`lib/hero-banner.ts`), brightened 1.55× on the dark page;
 - each book's cloth (`CLOTHS`, `lib/bookshelf.ts`), with the ink `#1e1c22` drawn on it, the
   same in both themes;
-- the series covers' gradients (`SKIES`, `lib/skies.ts`), on the homepage's covers and each
-  series page's;
+- the series and topic covers' gradients (`SKIES`, `lib/skies.ts`), on Series' and
+  Topics' covers and on each series' and topic's page;
 - the "Open to conversations" dot, green `#2f9e64` (`#4cc988` in dark);
 - a fine noise over every cover (`.noise`, 22%, `hard-light`).
 
 **Corners are square everywhere**: cards, menus, chips, buttons, covers, code. The one rounded
-corner is the homepage photo (12px). A school logo on the dark resume sits on a white disc,
+corner is the homepage's photo (12px). A school logo on the dark resume sits on a white disc,
 because logos are drawn for a light page.
 
 ### Theme resolution
@@ -102,26 +106,28 @@ loaded; rare `<em>` gets a synthesized slant.
 
 | Role | Family | Size | Weight |
 |---|---|---|---|
-| Homepage name (h1) | Geist Serif | 42px (31px phone) / 1 | 400 |
-| About, resume and Not found titles | Geist Serif | 50px; 64px from 1180px; 42px phone | 400 |
+| The homepage's name (h1, beside the photo) | Geist Serif | 42px (31px phone) / 1 | 400 |
+| About and Not found titles | Geist Serif | 50px; 64px from 1180px; 42px phone | 400 |
+| Resume title | Geist Serif | 50px (42px phone); on the sheet and paper 30pt | 400 |
 | Post title (h1) | Geist Serif | 45px (34px phone) / 1.12 | 400 |
-| Page title (h1: Writings, Series, Tags, a series or tag; admin, login, MCP sign-in, the editor's title) | Geist Serif | 45px (34px phone) / 1.12 | 400 |
+| Page title (h1: Series, Topics, a series or topic; admin, login, MCP sign-in, the editor's title) | Geist Serif | 45px (34px phone) / 1.12 | 400 |
 | Prose h2, after an accent `§` | Geist Serif | 28px (25px phone) / 1.25 | 400 |
 | Prose h3 | Geist Serif | 22px / 1.35 | 400 |
-| Latest's lead cover title | Geist Serif | 32px (27px phone) | 400 |
-| Cover titles (Latest, Related, four on a series or tag page) | Geist Serif | 19px (17px phone); Related 18px | 400 |
-| Cover titles three across (Highlights, a series' or tag's posts) | Geist Serif | 24px from 1180px, 19px below (17px phone) | 400 |
-| Series cover title | Geist Serif | 28px, on the cover | 400 |
+| Cover titles (Related, four on a series or topic page) | Geist Serif | 19px (17px phone); Related 18px | 400 |
+| Cover titles three across (a series' or topic's posts, Not found's newest) | Geist Serif | 24px from 1180px, 19px below (17px phone) | 400 |
+| Series and topic cover names | Geist Serif | 28px, on the cover | 400 |
 | Journey entry title | Geist Serif | 22px (20px phone) | 400 |
-| Topic names (Tags), admin form section titles | Geist Serif | 22px | 400 |
-| Resume role and project titles | Geist | 16px | 600 |
+| Admin form section titles | Geist Serif | 22px | 400 |
+| Resume role and project titles | Geist | 16px; on the sheet and paper 10.5pt | 600 |
 | Standfirst | Geist | 18px (17px phone) / 1.55, `--fg-muted` | 400 |
 | Body, prose | Geist | **17px / 1.7** | 400 |
-| Archive titles (All writing) | Geist | 15px / 1.45 | 400 |
+| Homepage list titles (under the shelf) | Geist | 15px / 1.45 | 400 |
+| Homepage list group names (a series, a topic) | Geist Serif | 23px / 1.25 | 400 |
+| Shelf group names (under the board) | Geist | 10.5px / 1.35, `--fg-muted` | 400 |
 | Code blocks | Geist Mono | 13px | 400 |
 | Dates, meta, counts | Geist Mono | 12–13px | 400 |
 | Nav, footer | Geist Mono | 13px / 12px | 400 |
-| Section labels ("LATEST", months) | Geist Mono, `--accent` | 12px, uppercase, 0.08em | 400 |
+| Section labels ("JOURNEY", Standalone's topics) | Geist Mono, `--accent` | 12px, uppercase, 0.08em | 400 |
 
 **Size type by x-height, not px.** Geist Serif's x-height is about 0.48 of its size, Geist's
 0.53. So the 22px h3 (x 10.6) sits clearly above the 17px body (x 9), and the 28px h2 (x 13.4)
@@ -143,10 +149,13 @@ syntax theme (`code.css`).
 ## 3. Layout
 
 - **Two widths.** One column, `--measure-read`: 640px with 24px gutters (592px of text). The
-  homepage, a post page, Writings, About, the resume, Series, Tags, a series or tag page, Not
+  homepage, a post page, About, the resume, Series, Topics, a series or topic page, Not
   found and the admin's All posts take Base's `wide` prop, and from 1180px `body.wide` sets
   `--measure` to `--measure-home`, **1120px** (1072px inside the gutters); the header's and
-  footer's content follow it. Below 1180px `wide` changes nothing. Login, the MCP sign-in and
+  footer's content follow it, so the header doesn't move between pages. The resume is a
+  third case: below 860px it sets its content back to the 640px column, and from 860px it's an
+  A4 sheet, 210mm wide, centred under the wide header (a post keeps its 640px track in its
+  grid, below). Below 1180px `wide` changes nothing. Login, the MCP sign-in and
   the admin's other pages keep the 640px column, and the editor's writing column stays as wide
   as a post.
 - **A post from 1180px** is a grid on the wide column: the contents in the left track,
@@ -155,8 +164,9 @@ syntax theme (`code.css`).
 - **Square corners** (§1). **Shadows** only on things that float over the page: the link
   preview, the profile hover card, the series menu, and in the admin the toast and the publish
   panel. The command menu sits on a dimmed backdrop instead.
-- **Rules.** The homepage and About draw no rules between sections: space and the accent
-  labels say where one starts (88px between homepage sections, 60px on a phone). Outside
+- **Rules.** The homepage, About and Not found draw no rules between sections: space and the accent
+  labels say where one starts (88px before About's Journey, 60px on a phone; the homepage's
+  switch 72px under the profile, 52px on a phone). Outside
   `.home`, `global.css` still rules a section that follows another (`.section ~ .section`),
   but no public page has two such sections today. Post lists aren't ruled between rows; a
   prose table's rows are (a table is a grid). A prose `hr` is space alone (48px). The header gains a 1px
@@ -173,7 +183,7 @@ syntax theme (`code.css`).
 
 **Header** — 56px, sticky, solid `--bg`. The wordmark `anuragpradhan.dev` in Geist Mono 500 at
 left, the `.dev` in the accent (below 440px the wordmark is just `anurag`). At right:
-`writings`, `about`, `resume` in 13px mono `--fg-muted`, the current page's in `--fg` with
+`about` and `resume` in 13px mono `--fg-muted`, the current page's in `--fg` with
 `aria-current="page"`; the **search button** (a magnifier and `⌘K`, or `Ctrl K` off a Mac, in
 a 30px hairline box); the **theme toggle**, an 18px sun or moon in a 40px target. Below 480px
 everything tightens; below 350px `resume` leaves the nav (it's in the command menu and on
@@ -184,64 +194,105 @@ on every page but the bare ones, or the header's button. A native modal `<dialog
 at most, 14vh from the top, square with a hairline border, over a backdrop at 35% black (60%
 in dark). A 56px input (17px Geist) with an `esc` key at its end, then a combobox list moved
 through with the arrow keys while the input keeps focus; Enter opens the selection (⌘/Ctrl
-Enter, or a profile link, in a new tab; Switch theme flips the theme). Empty, it lists **Latest** (four newest posts), **Go to** (Home, Writings,
-Series, Topics, About, Resume) and **More** (Switch theme, and the profile links). Typed, it
+Enter, or a profile link, in a new tab; Switch theme flips the theme). Empty, it lists **Latest** (four newest posts), **Go to** (Home, Series,
+Topics, About, Resume) and **More** (Switch theme, and the profile links). Typed, it
 searches `/search.json` (`lib/search.ts`): every word must match, title-word starts first,
 then words inside titles, then the hidden text; at most 12. A post's row shows its book cover
 as a small tile in its cloth. `/search.json` is fetched on first hover of the button or first
 open.
 
-**Homepage** (`pages/index.astro`) — top to bottom, each part hidden when it has nothing:
+**Homepage** (`pages/index.astro`, `lib/shelf-views.ts`): on the wide column, top to bottom:
 1. **The hero banner** (`.hero-banner`, `lib/hero-banner.ts`): a contour map as wide as the
-   text, 210px tall (150px and edge to edge on a phone), its lines fading into the page from
-   30% down. Only the ink is drawn, on a clear canvas, so it sits on either paper. With WebGL
-   and without reduced motion it moves (`lib/banner-motion.ts`): the ground drifts, a hill
-   rises under the pointer and a click sends a ripple out. Otherwise it's drawn once per size.
-   Hidden from screen readers and in print.
+   column, 210px tall (150px and edge to edge on a phone), right under the header, its lines
+   fading into the page from 30% down. Only the ink is drawn, on a clear canvas, so it sits on
+   either paper. With WebGL and without reduced motion it moves (`lib/banner-motion.ts`): the
+   ground drifts, a hill rises under the pointer and a click sends a ripple out. Otherwise it's
+   drawn once per size. It runs only on the homepage and stops when you leave; the view
+   switch swaps the shelf without a page load, so it runs on through a switch. Hidden from
+   screen readers and in print.
 2. **Profile** (an h-card): a 100px photo (76px on a phone) with the site's one rounded corner,
    in two layers (the person cut out over the flowers) that tilt apart toward a mouse pointer
-   (`tiltPhoto`; not on touch or under reduced motion). Beside it the name (h1), "Software
-   Developer at Clueso" with Clueso's logo, and the place; at right, "Open to conversations" after a
-   blinking green square. Then a two-line bio, and a row of actions: **Say hello ↗** (a
-   bordered button that fills with the ink on hover), the contact icons (Tabler outline,
-   in 40px targets, `rel="me"`), and **Resume** after a hairline. Hovering or focusing a social
-   icon opens its **profile card** after 250ms: avatar, name, handle, bio, the network's
-   counts (`lib/profiles.ts`). Mouse and keyboard only; not on touch or under 640px.
-3. **Latest** (`components/LatestCovers.astro`): the five newest published posts as square
-   covers. Each cover is the post's book from the Writings shelf, its cloth and its drawing,
-   centred, at 60% opacity; the title reads below, then the date and reading time at the foot.
-   The newest is the lead: across the column below 1180px; from 1180px it takes two of four
-   columns and every row, the other four two across beside it, all ending level. Hover turns
-   the title the accent and plays the cover's drawing once (`lib/play-art.ts`,
-   `lib/art-motion.ts`).
-4. **Series** (`components/SeriesCovers.astro`): square covers, two across (three from 1180px,
-   one under 480px). Each is a soft gradient from `SKIES` under the same noise and ink, the
-   series' name in 28px serif and "N PARTS" in mono on it; the description reads below, with
-   an arrow that slides 4px on hover. "all series →" in the section head.
-5. **All writing**: a quiet archive by month (`byMonth`, `lib/reader.ts`), each month's label
-   (12px accent mono, "Dec", or "Dec 2025" for another year) in an 88px left column, then each
-   post as its day and its title in 15px Geist, turning the accent on hover. From 1180px the
-   months are in two columns (`splitMonths`); under 640px the month sits above its posts.
-   "bookshelf →" in the head goes to `/writings`. With nothing curated above it, its heading is
-   visually hidden.
-6. **Browse by tag**: every tag as a chip with its topic's icon (`components/TagIcon.astro`),
-   most used first. A chip is a square box at 60% of `--control`; on hover it fills with
-   `--surface`, its border goes to `--control` and its icon to the accent.
+   (`tiltPhoto`; not on touch or under reduced motion). Beside it the name (the page's one
+   h1, 42px serif), "Software Developer at Clueso" with Clueso's logo, and the place; at the
+   row's right, "Open to conversations" after a blinking green square (on a phone it runs
+   under the photo, the full width). Then a two-line bio, and a row of actions: **Say hello
+   ↗** (a bordered button that fills with the ink on hover), the contact icons (Tabler
+   outline, in 40px targets, `rel="me"`, so no `rel="me"` head links), and **Resume** after a
+   hairline (not on a phone, where it's in the header). Hovering or focusing a social icon
+   opens its **profile card** after 250ms: avatar, name, handle, bio, the network's counts
+   (`lib/profiles.ts`). Mouse and keyboard only; not on touch or under 640px. The email links
+   sit inside `<!--email_off-->`, so Cloudflare leaves the address as written.
+3. **The switch**, 72px under the actions (52px on a phone), a little less than the old
+   section step, so at 1440x900 the shelf starts in the first screen: three mono links in one `--rule` box, as the journey's arrows are boxed,
+   13px, 40px tall: **Topics** (`/`, the default), **Series** (`/?by=series`), **Most Recent**
+   (`/?by=recent`).
+   The current one is filled with `--surface`, its text the accent (5.9:1 / 5.5:1), and
+   carries `aria-current="page"`. They're real links the server renders, so each view works
+   without script, can be shared and survives a reload; any other `?by=` (`topics` included)
+   is Topics. With
+   script (`lib/view-switch.ts`) a click fetches that page and swaps in its shelf and list
+   where they stand, with no page load and the window kept where it was; the address changes
+   in place (`replaceState`), so the view comes back on Back from a post and on a reload,
+   but choosing a view isn't a step of its own in the history. Every view's canonical is
+   `/`. At the switch's right, quietly, "all series →" in Series and "all topics →" (to
+   `/topics`) in Topics, in the section head's 12px mono.
+4. **The shelf** (`components/Bookshelf.astro`, `lib/bookshelf.ts`): Kamal's Writings shelf.
+   Every published post as a book; drafts never stand on it, even for an admin. A book's
+   spine is as thick as the post is long and its height varies a little; no two share a
+   cloth. Each cover carries an abstract drawn only in strokes, with its topic up the side.
+   Everything follows from the post, counted from the oldest, so publishing a new one never
+   redraws the others, and a book keeps its cloth, height, drawing and topic in every view.
+   One book is always open, showing its 196px cover: on load, the view's first (in Most
+   Recent the newest), so the shelf starts at its left edge, where the list starts. Pointing at or
+   tabbing to another opens it instead. On touch the first tap opens a book and the second follows it.
+   The views stand the books differently:
+   - **Topics**: Writings' grouping exactly: each post's first tag, unless that would leave
+     it alone on a shelf, fullest group first.
+   - **Series**: each series in the order set in the admin, its parts in order, then every
+     post in no series as one group, "Standalone", ordered by topic. A post is in one place
+     only (the first series that has it).
+   - **Most Recent**: every post newest first, one run with no gaps and no names.
+
+   Groups stand 35px apart, the board runs unbroken under them, and each group's name sits
+   under the board in 10.5px muted Geist, two lines kept for it, broken greedily
+   (`text-wrap: wrap`, since WebKit's `pretty` spends a third line to even out two). Its box is
+   sized from an estimate of the text taken 12% wide (`LABEL_SLACK`), so an engine that sets a
+   little wider still fits two lines. `layoutShelf` sizes the
+   spines per view so the shelf fills the 1072px column exactly with its thinnest book open,
+   and the last group takes up the few px a thicker open book leaves, so the row is 1072px
+   whichever book is open (the
+   spines are thinner in a view with more groups), and gives a group too thin for its name a
+   wider gap after it, so every name reads in full, 12px clear of the next, whichever book is
+   open. Spines stop at 12px on average: past that (about 40 posts in Topics today) the shelf
+   is wider than the column and scrolls sideways, as it does below 1180px. A thin spine sets
+   its title down to 9px rather than clip it. A scrolling shelf fades at an edge (40px) while
+   there's more past it (`lib/shelf-scroll.ts`), starts with the open book in view (an inline
+   script places it before the first paint), and brings a book opened from the list into
+   view. It scrolls sideways only: `overflow-y: hidden`, so a wheel over it always moves the
+   page (6px of padding on top keeps the tallest book's focus ring inside). No
+   `overscroll-behavior`: it traps the wheel in Chrome. When the whole row fits the column
+   (from 1180px, unless there are so many posts that it's wider; the server knows the row's
+   width and marks the shelf `data-fits`), the shelf isn't a scroll container at all:
+   `overflow: clip`, which cuts at the same padding box `hidden` does, so nothing moves.
+   Being a scroll container was what cost frames: on the owner's laptop (Chrome, M4 Pro,
+   1920x1000 at 2x), scrolling the page 500px and back with the pointer over the books
+   dropped 10 to 26 of about 145 frames, and 0 to 3 with `clip`; hover styles, the noise and
+   the books' transitions made no difference.
+5. **The list**: the same posts under the shelf, grouped as the shelf is, titles in 15px
+   Geist with their dates in 12px faint mono, two columns from 1180px (a group isn't split,
+   except Most Recent and Standalone, which run on). Group names are 23px serif h3s; Standalone's
+   topics are accent mono labels (h4) inside it. Pointing at a title opens its book. An admin
+   also sees drafts and scheduled posts here, each in its place with its status tag and an
+   `edit` link on every row.
+
+With nothing published the page is "Nothing published yet."
 
 **Start here isn't shown.** It is still curated in the admin (`/admin/start-here`), the editor's
 settings drawer and over MCP, and `/api/home` still returns it, but no public page renders it.
 This is a known gap, left as it is.
 
-**Writings** (`/writings`, `components/Bookshelf.astro`, `lib/bookshelf.ts`) — every post as a
-book on one shelf, standing together by topic (each post's first tag, unless that would leave
-it alone on a shelf), fullest shelf first, 35px between topics. A book's spine is as thick as
-the post is long and its height varies a little; no two share a cloth. Each cover carries an
-abstract drawn only in strokes. Everything follows from the post, counted from the oldest, so
-publishing a new one never redraws the others. One book is always open, showing its 196px
-cover (topic, drawing, title, author); pointing at or tabbing to another opens it instead, so
-the shelf's width never changes. On touch the first tap opens a book and the second follows
-it. The shelf scrolls sideways when it's wider than the window. Below it, the same posts as a
-plain list by topic, two columns from 1180px, titles with their dates.
+**Writings** (`/writings`) redirects permanently (301) to `/`, whose default view is its
+grouping; it isn't linked anywhere.
 
 **Post page** (`pages/blog/[slug].astro`):
 - **Meta line**: date and reading time in 13px faint mono. For a post in a series, at its right
@@ -271,61 +322,78 @@ plain list by topic, two columns from 1180px, titles with their dates.
   the posts sharing the most tags, newest first among equals, never the post's own series
   (`related`, `lib/reader.ts`).
 
-**Series** (`/series`): on the wide column, the title as on Writings, the standfirst, then
-every series as the homepage's covers (`SeriesCovers`), in the homepage's order, so each keeps
-its gradient.
+**Series** (`/series`) and **Topics** (`/topics`) are the same kind of page, on the wide
+column: the page title, the standfirst, then every series or topic as a cover (`Covers`, each
+a `CoverArt`) on one grid, three across from 1180px, two from 641px, one on a phone, series
+in the owner's order, set in the admin and the same as the homepage's Series view
+(`seriesCovers`, never sorted: a test holds it), topics most written about first (equals keep
+the homepage's order). A
+cover is 3:2, a soft gradient under the books' noise and ink, its name in 28px serif (an h3,
+under a hidden h2) and its count in mono ("5 PARTS", "12 POSTS"); a topic's also carries its
+Tabler icon (`TagIcon`), 22px, quietly at the foot on the right in the cover's ink. What it's
+about follows under the cover, muted, with an arrow that steps right on hover; the whole item
+is the link. Gradients go by place (`skyFor`): five in turn, so no cover has its neighbour's,
+across or down, at three, two or one columns (a test holds it). The longest names fit at every
+width.
 
-**A series** (`/series/[slug]`): on the wide column. The intro: a mono meta line ("Series · 4
-parts", the first word linking to the index), the h1 and the standfirst; beside them from
-1180px (two halves, as About's), under them below, the series' own cover, 3:2, in the gradient
-its homepage cover has (`skyFor`, by its place in the homepage's order) with its name in 28px
-serif and "N PARTS" in mono. Then **Parts**: the posts in order as covers three across
-(`LatestCovers`, `even`), "PART 2" in faint mono over each title; on a phone, his list form,
-the cover beside the words. Exactly four parts would leave one alone on a second row, so four
-go `four` across from 1180px, in the four equal columns and 19px titles of the homepage's
-Latest, and two across from 641px.
+**A series** (`/series/[slug]`) and **a topic** (`/topics/[slug]`): on the wide column. The
+intro: a mono meta line ("Series · 4 parts", "Topic · 7 posts", the first word linking to the
+index), the h1 and the standfirst; beside them from 1180px (two halves, as About's), under
+them below, its cover from the index page, in the gradient it has there (`.cover-intro`).
+Then the posts: a series' **Parts** in order as covers three across (`LatestCovers`, `even`),
+"PART 2" in faint mono over each title; a topic's **Posts**, newest first. On a phone, his list
+form, the cover beside the words. Exactly four would leave one alone on a second row, so four
+go `four` across from 1180px, in four equal columns with 19px titles, and two across from 641px.
+`/tags` and `/tags/<slug>` redirect permanently to them, the query kept; an unknown slug is a
+404 at once. Readers never see the word "tag"; it stays a hidden search word for Topics in the
+command menu.
 
-**Tags** (`/tags`): on the wide column, the title and standfirst, then the topics in a grid,
-three across from 1180px, two from 641px, one on a phone. A topic is the About journey's
-48px bordered tile holding its Tabler icon, the name (22px serif, an h2) with its count in 12px
-faint mono under it, and its description muted below. The whole topic is the link; on hover
-the name and icon turn the accent.
-
-**A tag** (`/tags/[slug]`): on the wide column, the meta line ("Tag · 7 posts"), the h1 beside
-its 48px icon tile, the standfirst, then its posts as covers three across (`LatestCovers`,
-`even`), newest first; exactly four go four across, as a series' parts do.
-
-**About** (`pages/about.astro`) — on the wide column. From 1180px the intro is two halves: the
-64px "About" on the left; the bio, the PDF button and "→ resume" on the right. Then
-**Highlights**: three achievements as covers three across (`LatestCovers`, `even`), each under
-its own words in place of the post's title; if a post is missing they're a plain list. Then
-**Journey**: a timeline that scrolls sideways, newest first (`lib/journey.ts`,
+**About** (`pages/about.astro`): on the wide column, as Kamal drew it, with no rules
+(`.home`). Top to bottom:
+1. **The intro** (`.about-intro`): from 1180px two halves: "About" (64px serif; 50px below,
+   42px on a phone) on the left; on the right two paragraphs in 16px type, the second muted,
+   then `resume.pdf` (the bordered mono button, a download) and "→ resume", in 12px mono.
+2. **Journey**, 88px below: a timeline that scrolls sideways, newest first (`lib/journey.ts`,
 `lib/journey-scroll.ts`). Each entry starts at an 11px square on a line; the line fills in the
 accent behind you as you scroll, and the squares you've passed fill too. An entry is its dates
 (12px mono), a 48px bordered tile with its logo (22px; a light and a dark file where it needs
 both) or a Tabler icon, the title (22px serif) and what it was, then its paragraphs in 300px
-columns (280px on a phone). The head stays in sight while a long entry passes. Arrow buttons in
+columns (280px on a phone), as many as the column holds and part of the next, under the
+fade. The head stays in sight while a long entry passes. Arrow buttons in
 the section head (Later, Earlier) step through it, and the list is focusable, so the arrow keys
 scroll it. The right edge fades while there's more. An entry marked `draft: true` shows,
 dimmed, only in `pnpm dev`. In print the timeline is a plain column.
 
-**Resume** (`/resume`): on the wide column. From 1180px the head is two halves, as About's:
-the name at About's title size on the left; the tagline, the contact links as mono words and
-the PDF button on the right. Below it the body takes the paper's two columns, the resume's
-`layout.main` on the left (the wider, 1.35 to 1) and `layout.side` on the right; the head
-shares those tracks, so the tagline starts where the side column does. Under 1180px it's one
-column in `layout.screen`'s order. Section labels are the accent mono labels. A role's title
+**Resume** (`/resume`): from 860px, where it fits, the page is the PDF's page at its size:
+one A4 sheet, 210mm wide and at least 297mm tall, centred under the wide header, with the
+`@page` margins (11mm 16mm 12mm) as its padding, white, a hairline (`#d6d1c4`) outline as its
+edge and no shadow. Inside it everything is as printed (§5): type sizes, two columns, line
+breaks, the `.dev` mark, the full contact text, dates, stack tags, order. The paper keeps the
+print inks in the dark theme too, while the page around it stays dark. The PDF button sits
+above the sheet at its right, an admin's draft notice at its left. A longer resume makes the
+sheet taller; nothing fakes a page break. The sheet and print share one rule set (`@media
+print, screen and (min-width: 860px)`), so they can't drift; the PDF is byte-identical to the
+one printed before the sheet existed. In WebKit the sheet breaks lines as WebKit's own print
+does, which isn't always as Chrome's PDF does.
+
+Below 860px, one reading column (`--measure-read`, 640px), centred under the header and
+footer, which stay at the wide measure (the page keeps `wide`, so the header doesn't move
+between pages; the article sets `--measure` back to `--measure-read`, on screen only). Top to
+bottom: the name (50px serif, 42px on a phone), the tagline, then the contact links as mono
+words with the PDF button at their right (it wraps under them when they don't fit), then the
+sections in `layout.screen`'s order. Section labels are the accent mono labels. A role's title
 stays in the bold sans (in the light serif it would be quieter than the bold leads of its
 bullets), with its dates at its right in faint mono and the place after them; on a phone the
 dates go under the title. A project's link sits at the right of its title, named from its URL
 (`github` for GitHub, otherwise the host, as `spintalk.tv`), and its stack follows its bullets
 as small square outlined chips. Skill areas are the ink, their lists muted. A school's 40px
-logo sits beside its entry. `?draft` (an admin's draft, with a notice) and `?draft=embed` (the
-editor's narrow preview) still render, as do a draft role's tags. See §5 for print.
+logo sits beside its entry. At every width `?draft` (an admin's draft, with a notice) and
+`?draft=embed` (the editor's preview) still render, as do a draft role's tags, and the contact
+list sits inside `<!--email_off-->`.
 
-**Not found** (404 and any unknown post, series or tag): on the wide column. From 1180px the
+**Not found** (404 and any unknown post, series or topic): on the wide column. From 1180px the
 intro is two halves, as About's: "Not found" at About's title size on the left; a line and
-links home, to writings, series and tags on the right. Then **Newest**: the three newest posts
+links home, to series and topics on the right. Then **Newest**: the three newest posts
 as covers (`LatestCovers`, `even`). With the API down, the 404 still renders without them (an
 unknown slug can't: its page has to ask the API whether the slug exists).
 
@@ -423,7 +491,8 @@ The header, footer, banner, contents, PDF button and expand controls aren't prin
 **The resume** is one A4 page at 10pt. The head runs across the top: the name in the display
 serif at 30pt, weight 400, then `.dev` after it, smaller and spaced, in the blue. That `.dev`
 is drawn, an inline SVG path (`components/resume/DevMark.astro`) inside a link to the resume's
-`site`, so it is neither selectable nor extracted as text; it isn't shown on screen. Under the
+`site`, so it is neither selectable nor extracted as text; on screen it shows only on the
+sheet. Under the
 name the tagline on one line, then the contacts in a row, muted with a hairline underline. The
 body is the screen's two columns, 1.35 to 1 and 7mm apart: `layout.main` (experience) on the
 left, `layout.side` (education, skills, projects) on the right. Section heads are 8pt uppercase
@@ -445,7 +514,8 @@ separate print font. The API prints each published resume version through `/resu
 
 Every page emits `<title>`, `<meta name="description">`, and a canonical URL. Post pages
 additionally emit OpenGraph (`og:type=article`, title, description, published time),
-`twitter:card` tags and `BlogPosting` JSON-LD; the homepage emits `Person` JSON-LD.
+`twitter:card` tags and `BlogPosting` JSON-LD; the homepage emits `Person` JSON-LD, whose `sameAs` mirrors its contact
+icons' `rel="me"` links.
 
 Every page has a 1200×630 share card (`og:image`, `twitter:card=summary_large_image`). Chat
 apps show it at about half size with the page's title, description and domain printed beneath,
@@ -492,7 +562,7 @@ link unfurlers.
 - A skip link ("Skip to content") appears on focus.
 - **JavaScript** ships as small scripts only: the theme script, the site script (toggle, nav
   state, copy buttons, link previews), the command menu and contents rail (bundled), the
-  homepage banner, the covers' drawings on hover, the journey's scroller, the series menu's
+  the homepage's banner, switch and shelf, the covers' drawings on hover, the journey's scroller, the series menu's
   close-on-outside-click, the figure viewer on a post that has something to view, and Astro's
   `<ClientRouter />`. No UI framework runtime ships to the reader.
 
@@ -500,10 +570,14 @@ link unfurlers.
 
 In-site navigation doesn't feel like a page reload: `<ClientRouter />` swaps the DOM in place,
 every link is prefetched on hover (`prefetch: { prefetchAll: true, defaultStrategy: "hover" }`),
-and the header and footer are `transition:persist`. `<main>` crossfades in 120ms. Going to or
-from a wide page from 1180px, the wordmark and nav slide 240px to the new column's edges in the
-same 120ms (named view-transition groups, set only while ClientRouter navigates), rather than
-showing twice, ghosted. The theme script re-applies `.dark` after every swap. External links
+and the header and footer are `transition:persist`. The new page replaces the old in one
+step, with no crossfade: nothing is named for a view transition, the root included
+(`:root { view-transition-name: none }`), so although Astro's router still wraps the swap in
+`document.startViewTransition` (it has no setting to stop that), the browser captures no
+picture of either page and animates nothing. Capturing a long post whole at 2x was the suspected
+cost. Every public page shares the header's width, so nothing in it moves. The theme toggle
+names the root while it switches, so it keeps its crossfade. The theme script re-applies
+`.dark` after every swap. External links
 and the RSS link are full navigations.
 
 ## Motion
@@ -525,21 +599,21 @@ disclosure's height.
 
 **What moves:**
 - **Links:** the underline darkens and draws in (3px → 2px), 120ms.
-- **The hero banner** drifts, rises under the pointer and ripples on a click (WebGL); one still
+- **The hero banner** (homepage) drifts, rises under the pointer and ripples on a click (WebGL); one still
   frame under reduced motion or without WebGL.
-- **The profile photo** tilts toward a mouse pointer, its two layers parting (500ms out,
+- **The profile photo** (homepage) tilts toward a mouse pointer, its two layers parting (500ms out,
   140ms while following).
 - **"Open to conversations"**: its square blinks, every 1.6s.
 - **Covers:** hover or focus plays the cover's drawing once, 1.9s, each in its own way (the
   globe turns, the hourglass flips), still at both ends. Titles turn the accent in 120ms.
 - **Series covers:** the arrow under the cover slides 4px; the cover stays put.
-- **Books:** opening a book turns it over 460ms.
+- **Books:** opening a book turns it over 460ms. Switching the homepage's view swaps the shelf and list at once: no motion of its own.
 - **The series chip's caret** turns over as the menu opens; the pager's titles rise in 220ms.
 - **The journey:** the line and squares fill as you pass; the arrows nudge 2px on hover.
 - **Theme toggle:** the page crossfades between palettes in 220ms with
   `document.startViewTransition`, other transitions held; the sun shrinks and turns away as the
   moon turns in (320ms).
-- **Navigation:** the 120ms crossfade, and the header's slide between widths (§8).
+- **Navigation:** none; the page swaps in one step (§8).
 - **Disclosures:** the contents box below 1180px opens by its height in 220ms and closes in
   150ms (`interpolate-size`), instant where unsupported.
 - **Admin:** toasts and notices fade and rise in; save status crossfades; a button fills with

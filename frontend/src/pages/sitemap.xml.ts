@@ -18,7 +18,7 @@ export const GET: APIRoute = async () => {
     url("/resume"),
     ...posts.map((p) => url(`/blog/${p.slug}`, isoDate(p.updated_at))),
     ...(home.series.length ? [url("/series"), ...home.series.map((s) => url(`/series/${s.slug}`))] : []),
-    ...(tags.length ? [url("/tags"), ...tags.map((t) => url(`/tags/${t.slug}`))] : []),
+    ...(tags.length ? [url("/topics"), ...tags.map((t) => url(`/topics/${t.slug}`))] : []),
     `</urlset>`,
   ].join("\n");
 

@@ -506,20 +506,16 @@ h1 { letter-spacing: -0.02em; }
 /* 40px above a section's label. */
 .section { padding-top: 40px; }
 /* Zones: a rule across the column between one section and the next. The first section's boundary is the
-   intro card's rule. On the homepage a section is the column's width
-   already (.wrap); on /about it sits in the article's text width. */
+   intro card's rule. */
 .section ~ .section {
   margin-top: 56px;
   border-top: 1px solid var(--rule);
 }
-/* The homepage has no rules at all: open space and the red labels say where
-   a section starts. */
+/* The homepage, About and Not found (.home) have no rules at all: open
+   space and the accent labels say where a section starts. */
 .home { --section-gap: 88px; }
 .home .section { margin-top: 0; padding-top: var(--section-gap); border-top: 0; }
 @media (max-width: 640px) { .home { --section-gap: 60px; } }
-/* A section with no visible heading starts on the rule above it. */
-.section-flush { padding-top: 0; }
-.home .section-flush { padding-top: 40px; }
 
 .section-head {
   display: flex;
@@ -540,150 +536,18 @@ h1 { letter-spacing: -0.02em; }
 }
 .section-head a:hover { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
 
-/* --------------------------------------------------------------- post list */
 
-.post-list { margin: 0; padding: 0; list-style: none; }
-
-/* Rows are not ruled: each row's padding keeps it apart from the next
-   (Enders 2008 found lined rows scanned no better than plain ones). */
-.post-list li { position: relative; }
-
-.post-item {
-  display: grid;
-  grid-template-columns: 104px 1fr;
-  gap: 16px;
-  align-items: baseline;
-  /* 1px more below than above: the title's first line sits in the taller
-     line box of the 16px text around it, which leaves about 2px more over
-     the capitals than the last line leaves under its descenders. So the
-     space inside a hover fill reads the same at the top and the bottom. */
-  padding: 13px 0 15px;
-  text-decoration: none;
-  color: var(--fg);
-}
-.post-item:hover { color: var(--fg); text-decoration: none; }
-
-.post-item time {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  color: var(--fg-faint);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* Lets a long title wrap rather than widen the grid. */
-.post-item > span { min-width: 0; }
-
-.post-item .title {
-  font-family: var(--font-display);
-  font-size: 19px;
-  font-weight: 400;
-  line-height: 1.35;
-  color: var(--fg-heading);
-  transition: color var(--dur-1) var(--ease-out);
-}
-.post-item:hover .title { color: var(--accent); }
-
-/* The homepage: a narrower first column ("01", "08" fit in it), so titles
-   rarely wrap. */
-.home .post-item { grid-template-columns: 64px 1fr; }
-.home .post-item .title { line-height: 1.35; }
-.home .post-item { padding: 10px 0; }
-
-/* All writing: a quiet archive. Each month is a row ruled above, its label
-   in the left column, then the day and the title, in the sans rather than the
-   serif: these are an index to scan, not headlines. No rules between posts. */
-/* 88px: room for "Dec 2025" on one line. */
-.archive .month {
-  display: grid;
-  grid-template-columns: 88px 1fr;
-  align-items: baseline;
-  padding-block: 14px;
-}
-/* The months come in two columns (.archive-col), which only sit side by
-   side on the wide homepage; below that the second follows the first. */
-.archive .archive-col:first-child > .month:first-child { border-top: 0; padding-top: 0; }
-.archive .month > .label { margin: 0; line-height: inherit; white-space: nowrap; }
-.archive .post-list.compact .post-item {
-  grid-template-columns: 32px 1fr;
-  gap: 16px;
-  padding: 5px 0;
-}
-.archive .post-list.compact .post-item .title {
-  font-family: var(--font-sans);
-  font-size: 15px;
-  font-weight: 400;
-  line-height: 1.45;
-  letter-spacing: -0.005em;
-  color: var(--fg);
-}
-.archive .post-list.compact .post-item:hover .title { color: var(--accent); }
-
-/* "Browse by tag:" closes the homepage, after the archive. Its tags start
-   where the archive's titles do. */
-.browse-tags {
-  display: grid;
-  grid-template-columns: 120px 1fr;
-  align-items: start;
-  gap: 10px 16px;
-  margin: 40px 0 0;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  color: var(--fg-faint);
-}
-.browse-tags > span:first-child { line-height: 27px; } /* a tag's height */
-.browse-tags > span:last-child { display: flex; flex-wrap: wrap; gap: 8px; }
-.browse-tags a { color: var(--fg-muted); text-decoration-color: var(--hairline); }
-.browse-tags a:hover { color: var(--fg); text-decoration-color: currentColor; }
-
-/* The wide homepage. A post stays at the reading measure, ~66 characters a
+/* The wide pages. A post stays at the reading measure, ~66 characters a
    line; the homepage is for browsing, and on a wide screen one 640px
    column spread it over four screens. From 1180px (the contents rail's
-   breakpoint) the homepage's column widens to --measure-home, and its
-   rules and the header's and footer's content follow
-   (body.wide, set by Base's `wide`).
-   Only blocks of about the same height share a row; the rest span it:
-   1. under the intro, the newest posts as covers (LatestCovers.astro);
-   2. the series, three across;
-   3. the archive's months in two columns (splitMonths).
-   Below 1180px it's the one column, unchanged. */
+   breakpoint) the column of a page with Base's `wide` widens to
+   --measure-home, and the header's and footer's content follow (body.wide).
+   Every public page is `wide`, so the header never moves between pages; a
+   page that reads in one column (a post, the resume) sets its own
+   content back to --measure-read. Below 1180px it's the one column. */
 @media screen and (min-width: 1180px) {
   body.wide { --measure: var(--measure-home); }
-
-  /* 2. Series: SeriesCovers.astro. */
-
-  /* 3. Two columns of months, on the covers' grid: the second starts where
-     Latest's small covers do. Each column's first month is unruled, as the first
-     one always is. */
-  .wide .archive-cols {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    column-gap: var(--gutter);
-    align-items: start;
-  }
-  .wide .archive-col > .month:first-child { border-top: 0; padding-top: 0; }
 }
-
-/* --------------------------------------------------------------- tag chips */
-
-/* The homepage's topic tags (Latest's Topics and the "Browse by tag" row)
-   as small boxes, each led by its topic's icon (TagIcon.astro). */
-.browse-tags a.tag-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px 4px 8px;
-  border: 1px solid color-mix(in srgb, var(--control) 60%, transparent);
-  font-family: var(--font-sans);
-  font-size: 13px;
-  line-height: 1.3;
-  color: var(--fg-muted);
-  text-decoration: none;
-  transition: border-color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
-}
-.tag-icon { flex: none; color: var(--fg-faint); transition: color var(--dur-1) var(--ease-out); }
-.browse-tags a.tag-chip:hover { border-color: var(--control); background: var(--surface); color: var(--fg-heading); text-decoration: none; }
-.tag-chip:hover .tag-icon { color: var(--accent); }
 
 /* --------------------------------------------------------------- noise */
 
@@ -699,6 +563,22 @@ h1 { letter-spacing: -0.02em; }
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.7' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1.5 1.5 0 0 -1 1.5 1.5 0 0 -1 1.5 1.5 0 0 -1 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='256' height='256' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 128px;
   mix-blend-mode: hard-light; /* as strong on a pale cover as on a deep one */
   opacity: 0.22;
+}
+
+/* --------------------------------------------------------------- cover intro */
+
+/* A series' or a topic's own page: the meta line, title and standfirst, and
+   beside them from 1180px its cover (CoverArt.astro), as on its index page;
+   then its posts, as a homepage section follows the last. */
+.cover-intro .article-head { margin-bottom: 40px; }
+.cover-posts { padding-top: 56px; }
+@media screen and (min-width: 1180px) {
+  .cover-intro { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--gutter); align-items: start; }
+  .cover-intro .article-head { margin-bottom: 0; }
+  .cover-posts { padding-top: 88px; }
+}
+@media (max-width: 640px) {
+  .cover-posts { padding-top: 48px; }
 }
 
 /* --------------------------------------------------------------- article */
@@ -1453,12 +1333,13 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
 
 /* --------------------------------------------------------------- resume */
 
-/* On the wide column. From 1180px the head is two parts, as About's intro:
-   the name on the left; the tagline, the contact links and the PDF on the
-   right. Under it the paper's two columns, main and side, on the same two
-   tracks, so the side column starts where the tagline does. Below 1180px
-   it's one column. */
+/* Below 860px, one reading column, centred under the wide header and
+   footer (the page keeps Base's `wide`, so the header doesn't move between
+   pages): the name, the tagline, then the contacts and the PDF, then the
+   sections in layout.screen order. From 860px, and on paper, it's the
+   printed page instead (print, below). */
 .resume { padding-top: var(--page-top); }
+@media screen { .resume { --measure: var(--measure-read); } }
 
 .resume-head h1 { margin: 0 0 16px; font-size: 50px; font-weight: 400; line-height: 1; letter-spacing: -0.02em; }
 .resume-head p { margin: 0; max-width: 62ch; font-size: 16px; line-height: 1.65; text-wrap: pretty; }
@@ -1489,8 +1370,8 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
 
 /* One column: the column wrappers dissolve and each section's
    --screen-order (its place in the resume's layout.screen, set inline by
-   components/resume/Section.astro) sets the reading order. From 1180px,
-   and on paper (below), the wrappers are the two columns. */
+   components/resume/Section.astro) sets the reading order. On paper
+   (below), and on the wide screen, the wrappers are the two columns. */
 .resume-body { display: flex; flex-direction: column; }
 .resume-main, .resume-side { display: contents; }
 .resume-section { order: var(--screen-order, 0); }
@@ -1606,23 +1487,15 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
 .skills dt { font-weight: 600; color: var(--fg-heading); }
 .skills dd { margin: 0; color: var(--fg-muted); }
 
-@media screen and (min-width: 1180px) {
-  .resume-head,
-  .resume-body { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); column-gap: calc(2 * var(--gutter)); }
-  .resume-head { align-items: start; }
-  .resume-head h1 { margin: 0; font-size: 64px; }
-  .resume-body { align-items: start; }
-  .resume-main, .resume-side { display: block; }
-}
 @media (max-width: 640px) {
   .resume-head h1 { font-size: 42px; }
 }
 
 /* --------------------------------------------------------------- about */
 
-/* On the homepage's grid, and with its open space for rules (.home). From
-   1180px everything sits on two halves: what it is on the left, the reading
-   on the right, starting where the homepage's small covers do. */
+/* About, and Not found's intro, with the homepage's open space for rules
+   (.home). From 1180px the intro sits on two halves: what it is on the
+   left, the reading on the right. */
 .about { padding-top: var(--page-top); }
 .about-intro h1 { margin: 0 0 16px; font-size: 50px; font-weight: 400; line-height: 1; letter-spacing: -0.02em; }
 .about-intro p { margin: 0 0 14px; font-size: 16px; line-height: 1.65; color: var(--fg-heading); text-wrap: pretty; }
@@ -1631,9 +1504,6 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
 .about-actions .entry-link { color: var(--fg-muted); text-decoration: none; }
 .about-actions .entry-link:hover { color: var(--fg-heading); }
 
-/* The highlights without their covers. */
-.highlights { margin: 8px 0 0; padding-left: 18px; }
-.highlights li { margin: 6px 0 0; }
 
 /* A line to scroll along, back in time. Each entry starts at a square on it;
    what you've passed is in the accent. */
@@ -1792,13 +1662,6 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
   .wordmark .slash { display: none; }
 }
 
-@media (max-width: 640px) {
-  .browse-tags { grid-template-columns: 1fr; }
-  /* The month above its posts. */
-  .archive .month { grid-template-columns: 1fr; row-gap: 4px; }
-  .archive .post-list.compact .post-item { grid-template-columns: 28px 1fr; gap: 10px; }
-}
-
 @media (max-width: 600px) {
   :root { --page-top: 48px; }
   .site-nav { gap: 14px; }
@@ -1812,12 +1675,6 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
   /* The dates under the role. */
   .entry-title:has(.resume-when) { display: block; }
   .resume-when { margin-top: 4px; }
-  .post-item {
-    grid-template-columns: 1fr;
-    gap: 3px;
-  }
-  /* The homepage's first column is short enough to stay beside the title. */
-  .home .post-item { grid-template-columns: 52px 1fr; gap: 12px; }
   .site-footer .wrap { flex-direction: column; align-items: flex-start; gap: 8px; }
   .standfirst { font-size: 17px; }
   .series-pager { gap: 6px; }
@@ -1834,28 +1691,18 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
 
 /* --------------------------------------------------------------- navigation */
 
-/* ClientRouter swaps <main> with a short crossfade; header and footer persist. */
-::view-transition-old(root),
-::view-transition-new(root) { animation-duration: 120ms; }
-/* The homepage's column is wider than every other page's from 1180px, and
-   the header's content sits at the column's edges, over the page's own
-   left and right text edges, so going home or leaving it moves the
-   wordmark and the nav 240px. Crossfaded with the page they'd show twice,
-   ghosted; as groups of their own they slide there in the same 120ms.
-   (Fixed at 640 instead, the homepage's wordmark would sit 240px in from
-   its text.) Between pages of one width nothing moves. Named only while
-   ClientRouter navigates (it marks <html>), since a name makes its own
-   layer, which renders text a shade differently. */
-[data-astro-transition] .site-header .wordmark { view-transition-name: header-wordmark; }
-[data-astro-transition] .site-header .site-nav { view-transition-name: header-nav; }
-::view-transition-group(header-wordmark),
-::view-transition-group(header-nav) {
-  animation-duration: 120ms;
-  animation-timing-function: var(--ease-out);
-}
+/* ClientRouter swaps the page in one step, with no view transition to
+   speak of: nothing is named, the root included, so although it still calls
+   startViewTransition (Astro has no switch for that), the browser captures
+   no picture of either page and has nothing to animate. A tall post would
+   otherwise be captured whole. Header and footer persist. The theme toggle
+   names the root while it switches (.theme-switching, below), so it keeps
+   its crossfade. */
+:root { view-transition-name: none; }
 /* Switching the theme: the page crossfades from one palette to the other,
-   a little slower than a navigation, and nothing else moves: no element
-   runs its own colour transition meanwhile. */
+   captured as one picture (the root, named only now), and nothing else
+   moves: no element runs its own colour transition meanwhile. */
+:root.theme-switching { view-transition-name: root; }
 .theme-switching *,
 .theme-switching *::before,
 .theme-switching *::after { transition: none !important; }
@@ -1864,17 +1711,6 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
 .theme-switching::view-transition-new(*) {
   animation-duration: var(--dur-2);
   animation-timing-function: var(--ease-out);
-}
-/* A theme switch changes the whole page, so it is captured as one picture.
-   ClientRouter names <main> (its scope attribute), and a named element is
-   captured as its own group, painted above the root's: mid-crossfade the
-   article would cover the sticky header. Unnamed, it stays in the root's
-   picture, under the header. isolation keeps <main> the stacking context
-   its name made it, so nothing
-   restacks between the snapshots and the page after. */
-.theme-switching [data-astro-transition-scope] {
-  view-transition-name: none;
-  isolation: isolate;
 }
 /* The theme icon is the one exception: its own group, which stays put, so
    the sun can shrink and turn away as the moon grows and turns in, and back. */
@@ -1941,7 +1777,8 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
 
 /* Printing gives a plain, light, A4 document: no site chrome, black text,
    two columns. Each published version is printed this way to resume.pdf
-   (backend/internal/resume/print.go). */
+   (backend/internal/resume/print.go). The resume's paper is also its page
+   on a wide screen: one A4 sheet (below). */
 @page { size: A4; margin: 11mm 16mm 12mm; }
 
 @media print {
@@ -1970,18 +1807,49 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
   html { background: none; }
   body { background: var(--bg); }
   body { font-size: 10pt; line-height: 1.45; }
-  .site-header, .site-footer, .skip-link, .pdf-button, .hero-banner, .contents, .viewer-open, body::before { display: none; }
+  .site-header, .site-footer, .skip-link, .pdf-button, .hero-banner, .contents, .viewer-open { display: none; }
   .wrap { max-width: none; padding: 0; }
   a { text-decoration: none; }
   .links { gap: 4px 12px; flex-wrap: nowrap; }
   .links a { font-size: 8pt; color: var(--link); white-space: nowrap; }
   .screen-only { display: none; }
   .print-only { display: inline; }
+  .resume { padding-top: 0; }
+}
+
+/* The resume's paper, printed and, from 860px, on screen: the one set of
+   rules for both, so the sheet can't drift from the PDF. The sheet's own
+   box is below, on screen only. Selectors are :where()-wrapped copies of
+   the print rules above where those apply to the resume, so each weighs
+   what the rule it stands for does and the printed cascade is unchanged:
+   resume.pdf comes out byte for byte as before. */
+@media print, screen and (min-width: 860px) {
+  /* The paper's inks and type, set on the resume itself: on screen the
+     page around it keeps its own theme, dark included. */
+  .resume {
+    --bg: #ffffff;
+    --fg: #111111;
+    --fg-heading: #111111;
+    --fg-muted: #54514b;
+    --fg-faint: #605c55;
+    --link: #3454b0;
+    --accent: var(--fg-faint);
+    --hairline: #d6d1c4;
+    --rule: var(--hairline);
+    --rule-row: var(--rule);
+    color: var(--fg);
+    font-size: 10pt;
+    line-height: 1.45;
+  }
+  :where(.resume) a { text-decoration: none; }
+  :where(.resume) .links { gap: 4px 12px; flex-wrap: nowrap; }
+  :where(.resume) .links a { font-size: 8pt; color: var(--link); white-space: nowrap; }
+  :where(.resume-head, .resume-body) .screen-only { display: none; }
+  :where(.resume-head, .resume-body) .print-only { display: inline; }
 
   /* The resume. The head: the name in the display serif, light and large,
      with the site's ".dev" after it in the blue; the tagline on one line;
      the contacts in a row, quiet and underlined. */
-  .resume { padding-top: 0; }
   .resume-head h1 {
     font-family: var(--font-display);
     font-size: 30pt;
@@ -2062,4 +1930,57 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
   .skills > div { display: block; }
   .skills dt, .skills dd { display: inline; }
   .skills dt { margin-right: 5px; }
+}
+
+/* The sheet: on a screen wide enough for it, the resume is the PDF's page
+   at its size, 210mm wide and at least 297mm tall, with the @page margins
+   (above) as its padding. White paper in the print inks whatever the theme,
+   a hairline edge (an outline, so it takes nothing from the width inside),
+   no shadow. Longer content makes it taller; there are no page breaks.
+   The PDF button sits above it at the right, an admin's draft notice at
+   the left. Narrower, it's the one reading column (above). */
+@media screen and (min-width: 860px) {
+  /* The page's own inks, kept aside for what sits outside the paper. */
+  body {
+    --page-bg: var(--bg);
+    --page-fg: var(--fg);
+    --page-fg-heading: var(--fg-heading);
+    --page-fg-muted: var(--fg-muted);
+    --page-fg-faint: var(--fg-faint);
+    --page-link: var(--link);
+    --page-accent: var(--accent);
+    --page-hairline: var(--hairline);
+    --page-rule: var(--rule);
+    --page-rule-row: var(--rule-row);
+  }
+  .resume.wrap {
+    position: relative;
+    box-sizing: border-box;
+    width: 210mm;
+    max-width: none;
+    min-height: 297mm;
+    margin: calc(var(--page-top) + 40px) auto 0;
+    padding: 11mm 16mm 12mm;
+    background: var(--bg);
+    outline: 1px solid var(--hairline);
+  }
+  .resume-actions .pdf-button,
+  .resume > .notice {
+    --bg: var(--page-bg);
+    --fg: var(--page-fg);
+    --fg-heading: var(--page-fg-heading);
+    --fg-muted: var(--page-fg-muted);
+    --fg-faint: var(--page-fg-faint);
+    --link: var(--page-link);
+    --accent: var(--page-accent);
+    --hairline: var(--page-hairline);
+    --rule: var(--page-rule);
+    --rule-row: var(--page-rule-row);
+    position: absolute;
+    bottom: calc(100% + 12px);
+    margin: 0;
+    line-height: 1.65; /* the body's, not the paper's */
+  }
+  .resume-actions .pdf-button { right: 0; }
+  .resume > .notice { left: 0; }
 }

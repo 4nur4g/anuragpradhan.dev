@@ -21,8 +21,8 @@ const titles: Record<SectionKey, string> = {
   projects: "Projects",
 };
 
-// Below 1180px the screen shows one column in layout.screen order; the
-// two-column layouts (wide screens, print) ignore it.
+// The screen shows one column in layout.screen order; print's two columns
+// ignore it.
 const order = resume.layout.screen.indexOf(section);
 ---
 

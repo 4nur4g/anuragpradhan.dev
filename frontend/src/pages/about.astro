@@ -1,30 +1,12 @@
 ---
-import LatestCovers from "../components/LatestCovers.astro";
 import Base from "../layouts/Base.astro";
-import { listPosts, listTags } from "../lib/api";
-import { buildShelf } from "../lib/bookshelf";
 import { journey, journeyIcons } from "../lib/journey";
 
 // Draft entries are visible while editing (`pnpm dev`) and nowhere else.
 const entries = journey.entries.filter((e) => import.meta.env.DEV || !e.draft);
-
-// Three things worth knowing first, each with the post that tells it.
-const highlights = [
-  { text: "Moved about 379,000 guides to a patch-based format in one night", slug: "migrating-every-guide" },
-  { text: "Built the real-time layer: Redis Streams into a Go WebSocket service", slug: "building-a-streaming-layer" },
-  { text: "Cut opening a new project from about 90 seconds to seconds", slug: "opening-the-editor-before-the-project-is-ready" },
-];
-// Their covers are the posts'. Without the API, or one of the posts, the page
-// still stands: the highlights are then plain links.
-const [posts, tags] = await Promise.all([listPosts(), listTags()]).catch((err) => {
-  console.error("about: no posts, so no covers:", err);
-  return [[], []] as [Awaited<ReturnType<typeof listPosts>>, Awaited<ReturnType<typeof listTags>>];
-});
-const covered = highlights.flatMap((h) => posts.find((p) => p.slug === h.slug) ?? []);
-const books = new Map(buildShelf(posts, tags).groups.flatMap((g) => g.books.map((b) => [b.post.slug, b])));
 ---
 
-<Base title="About" description="About Anurag Pradhan: what I work on, and how I got here." wide uncached={posts.length === 0}>
+<Base title="About" description="About Anurag Pradhan: what I work on, and how I got here." wide>
   <article class="about home wrap">
     {/* DRAFT COPY — written for review; edit freely. */}
     <header class="about-intro">
@@ -37,7 +19,7 @@ const books = new Map(buildShelf(posts, tags).groups.flatMap((g) => g.books.map(
         </p>
         <p class="subdued" data-previews>
           Before software, I spent two years preparing for India's civil services, and I'm still a
-          generalist. This site is where I write down the problems that were harder than they looked.
+          generalist.
         </p>
         {/* The resume is in the nav too; here it sits beside its PDF. */}
         <div class="about-actions">
@@ -52,15 +34,6 @@ const books = new Map(buildShelf(posts, tags).groups.flatMap((g) => g.books.map(
         </div>
       </div>
     </header>
-
-    <section class="section">
-      <div class="section-head">
-        <h2 class="label">Highlights</h2>
-      </div>
-      {covered.length === highlights.length
-        ? <LatestCovers posts={covered} books={books} titles={Object.fromEntries(highlights.map((h) => [h.slug, h.text]))} even />
-        : <ul class="highlights">{highlights.map((h) => <li><a href={`/blog/${h.slug}`}>{h.text}</a></li>)}</ul>}
-    </section>
 
     <section class="section">
       <div class="section-head">

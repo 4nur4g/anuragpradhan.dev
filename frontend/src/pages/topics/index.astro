@@ -1,0 +1,34 @@
+---
+import Covers from "../../components/Covers.astro";
+import Base from "../../layouts/Base.astro";
+import { listTags } from "../../lib/api";
+import { tagsByCount } from "../../lib/reader";
+
+// Most written about first. A topic keeps the gradient of its place here on
+// its own page.
+const tags = tagsByCount(await listTags());
+---
+
+<Base title="Topics" description="Every topic written about here, most written about first." wide>
+  <article class="article wrap">
+    <header class="article-head">
+      <h1>Topics</h1>
+      <p class="standfirst">Every topic written about here, most written about first.</p>
+    </header>
+    {tags.length > 0
+      ? (
+        <section aria-labelledby="all-topics">
+          {/* The covers' names are h3s, as on /series. */}
+          <h2 class="visually-hidden" id="all-topics">All topics</h2>
+          <Covers items={tags.map((t) => ({
+            href: `/topics/${t.slug}`,
+            title: t.label,
+            count: `${t.count} ${t.count === 1 ? "post" : "posts"}`,
+            description: t.description,
+            icon: t.slug,
+          }))} />
+        </section>
+      )
+      : <p class="empty">No topics yet.</p>}
+  </article>
+</Base>

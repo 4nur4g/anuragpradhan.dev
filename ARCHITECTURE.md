@@ -75,7 +75,7 @@ browsers that draw diagrams and print the resume load the site's own pages, like
 
 | Layer | Choice | Why this and not something else |
 |---|---|---|
-| Frontend | **Astro** (SSR, `@astrojs/node`) | Server-renders every page and ships no framework runtime. Readers get small scripts only: the theme and site-UI scripts and the contents rail in `frontend/src/layouts/Base.astro`, the hero banner and the covers' drawings on the homepage, the command menu (⌘K), the figure viewer on a post with a diagram or image (§4), and `<ClientRouter />` for reload-free navigation with hover prefetch (`astro.config.mjs`). React is a dependency only for the one page that draws Excalidraw drawings (§4); no reader page uses it. |
+| Frontend | **Astro** (SSR, `@astrojs/node`) | Server-renders every page and ships no framework runtime. Readers get small scripts only: the theme and site-UI scripts and the contents rail in `frontend/src/layouts/Base.astro`, the homepage's hero banner, view switch and shelf, the covers' drawings, the command menu (⌘K), the figure viewer on a post with a diagram or image (§4), and `<ClientRouter />` for reload-free navigation with hover prefetch (`astro.config.mjs`). React is a dependency only for the one page that draws Excalidraw drawings (§4); no reader page uses it. |
 | API | **Go + Gin** | Small, fast, single static binary. Gin because it's the conventional choice and the routing needs are trivial. The MCP server runs in the same binary on a second port. |
 | Database | **Postgres** (Railway) | Post metadata, curation, the resume, the MCP server's sign-in state and the diagram queue. One server in a Railway project shared with future projects; this site has its own database and role on it. |
 | Object storage | **Cloudflare R2** | S3-compatible, no egress fees. Post bodies, images, diagram drawings, resume PDFs. A production bucket, and a staging bucket for the owner's local testing. |
@@ -147,7 +147,7 @@ Diagrams). If a page-wide Content-Security-Policy is ever added, it needs `frame
 anuragpradhan/
 ├── frontend/              Astro site
 │   ├── design/            DESIGN.md, boat.dev notes, HTML mockups (the visual source of truth)
-│   ├── src/pages/         reader pages (index, blog/[slug], series/, tags/, about, resume, rss.xml,
+│   ├── src/pages/         reader pages (index, blog/[slug], series/, topics/, tags/ (redirects), about, resume, rss.xml,
 │   │                      sitemap.xml, robots.txt, link-preview), login/logout, admin/, oauth/authorize,
 │   │                      draw-diagrams, draw-excalidraw, assets/[...key] (local image relay), healthz
 │   ├── src/layouts/       Base.astro (theme script, meta tags, header, footer)
@@ -343,12 +343,17 @@ responses are never cached.
 
 An education entry may name its school's `logo`: a file bundled under `frontend/public/logos/`,
 which the schema's pattern (`^/logos/…\.(svg|png|webp)$`) holds to, so the page never loads a
-third party's image. It shows beside the entry on screen (40px) and in the PDF (32px, on the
+third party's image. It shows beside the entry in the narrow screen column (40px) and in the PDF (32px, on the
 light page as drawn, never the dark theme's white disc); an entry without one prints as a plain
 block.
 
+From 860px the page is the PDF's page itself: one A4 sheet, white in the print inks in either
+theme, laid out by the very rules that lay out the print (one `print, screen and (min-width:
+860px)` block in `global.css`), so its line breaks are the PDF's. Narrower, it's one reading
+column.
+
 Layout is data too: `layout.main` and `layout.side` are the PDF's two columns, `layout.screen` the
-single column on screen, each a list of section keys. A new kind of section is a value in
+single column on a narrow screen, each a list of section keys. A new kind of section is a value in
 `SectionKey`, a property, and a component in `frontend/src/components/resume/`. `schema_version`
 is for changes that break stored resumes: `Parse` upgrades an older shape before checking it, so
 old versions still open and the API only ever serves the current one. Version 2 made a bullet one
@@ -929,12 +934,17 @@ series and Start here.
 Readers only ever see posts on the site: drafts and scheduled posts keep their place in a series
 or Start here but are left out of every public answer, and a series is renumbered around them.
 
-Readers meet them on the homepage (the latest posts as covers, then the series as covers, then
-every post by month, then "Browse by tag"), on `/writings` (every post as a book, shelved by
-topic), on `/series`, `/series/<slug>`, `/tags` and `/tags/<slug>`, and on a post page (the
+Readers meet them on the homepage (every post as a book on one shelf, with the same posts listed
+under it, stood one of three ways: by topic at `/`, by series at `/?by=series`, or most recent first
+at `/?by=recent`; `frontend/src/lib/shelf-views.ts`), on `/series`, `/series/<slug>`, `/topics` and `/topics/<slug>`, and on a post page (the
 series chip and its menu above the title, the series pager and related posts at the end).
-Every section hides itself when it has nothing, so with nothing curated the homepage is the
-intro and the list. Related posts are worked out by the site (`frontend/src/lib/reader.ts`): the
+With no series, the homepage's Series view is the posts in no series alone. `/writings`
+redirects to `/`. Readers never see the word "tag": topics were at `/tags` and `/tags/<slug>`,
+which redirect permanently (301, query kept) to `/topics` and `/topics/<slug>`; a slug that is
+no topic on the site gets its 404 at once, not a redirect to one. The API, admin, RSS categories
+and `article:tag` keep the word. The Series view asks the API for each series' parts
+(`GET /api/series/<slug>`, or the admin list with drafts for an admin); nothing on the API
+changed for it. Related posts are worked out by the site (`frontend/src/lib/reader.ts`): the
 three sharing the most tags, newest first among equals, leaving out the post's own series. The
 feed carries each post's full HTML (`content:encoded`, with absolute links) and tag labels. How
 all of it looks, including the wide homepage from 1180px, is in

@@ -1,0 +1,40 @@
+---
+// All series (/series) and all topics (/topics), as covers (CoverArt.astro)
+// on one grid: three across from 1180px, two from 641px, one below. Each
+// cover's gradient is its place's (lib/skies.ts); what it's about reads
+// below it, with an arrow. The whole item is the link.
+import CoverArt from "./CoverArt.astro";
+import { skyFor } from "../lib/skies";
+
+interface Props {
+  items: { href: string; title: string; count: string; description: string; icon?: string }[];
+}
+const { items } = Astro.props;
+---
+
+<ul class="covers">
+  {items.map((c, i) => (
+    <li>
+      <a class="covers-link" href={c.href}>
+        <CoverArt title={c.title} count={c.count} sky={skyFor(i)} icon={c.icon} heading />
+        <span class="blurb">{c.description} <span class="arrow" aria-hidden="true">→</span></span>
+      </a>
+    </li>
+  ))}
+</ul>
+
+<style>
+  .covers { display: grid; grid-template-columns: 1fr; gap: 40px var(--gutter); margin: 8px 0 0; padding: 0; list-style: none; }
+  .covers-link { display: block; color: var(--fg-muted); text-decoration: none; }
+  .covers-link:hover { color: var(--fg-heading); text-decoration: none; }
+  .covers-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; }
+  .blurb { display: block; margin-top: 16px; font-size: 15px; line-height: 1.5; text-wrap: pretty; transition: color var(--dur-1) var(--ease-out); }
+  .arrow { display: inline-block; transition: transform var(--dur-2) var(--ease-out); }
+
+  /* The cover itself stays put. */
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .covers-link:hover .arrow { transform: translateX(4px); }
+  }
+  @media (min-width: 641px) { .covers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1180px) { .covers { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px var(--gutter); } }
+</style>

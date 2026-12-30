@@ -27,7 +27,7 @@ interface Props {
    *  body.wide), for browsing rather than reading. */
   wide?: boolean;
   /** Keep this response out of every cache: it's missing something that
-   *  will be back shortly (see the homepage's contact links). */
+   *  will be back shortly (see the homepage's rel="me" links). */
   uncached?: boolean;
 }
 
@@ -87,6 +87,8 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
 
     {/* "<" escaped so a title can't close the script tag. */}
     {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, "\\u003c")} />}
+    {/* Anything else a page needs in <head> (the homepage's rel="me" links). */}
+    <slot name="head" />
 
     <Font cssVariable="--font-geist" preload />
     {/* Every page has a title in it. */}
@@ -135,7 +137,6 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
       <div class="wrap">
         <a class="wordmark" href="/" aria-label="anuragpradhan.dev">anurag<span class="rest">pradhan<span class="slash">.dev</span></span></a>
         <nav class="site-nav" aria-label="Main">
-          <a href="/writings" aria-current={current("/writings")}>writings</a>
           <a href="/about" aria-current={current("/about")}>about</a>
           <a href="/resume" aria-current={current("/resume")}>resume</a>
           <button class="search-button" type="button" aria-label="Search" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K">
@@ -171,7 +172,7 @@ if (!uncached) cacheAtEdge(Astro.response.headers, PAGE);
       </div>
     )}
 
-    <main id="content" transition:animate="fade">
+    <main id="content">
       <slot />
     </main>
 

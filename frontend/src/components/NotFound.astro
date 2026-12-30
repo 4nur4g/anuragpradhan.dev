@@ -1,5 +1,5 @@
 ---
-// Shared by the 404 route and by post, series and tag pages whose slug
+// Shared by the 404 route and by post, series and topic pages whose slug
 // doesn't exist; each puts it in a `wide` Base. As About's intro from
 // 1180px: the title on the left, the words and the links on the right.
 // Then the newest posts as covers.
@@ -21,9 +21,8 @@ const books = new Map(buildShelf(posts, tags).groups.flatMap((g) => g.books.map(
       <p>There's nothing at this address. It may have moved, or never existed.</p>
       <ul class="links">
         <li><a href="/">home</a></li>
-        <li><a href="/writings">writings</a></li>
         <li><a href="/series">series</a></li>
-        <li><a href="/tags">tags</a></li>
+        <li><a href="/topics">topics</a></li>
       </ul>
     </div>
   </header>

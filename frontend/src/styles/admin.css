@@ -284,8 +284,6 @@
 .hero h1 + .notice { margin-top: 24px; }
 
 /* ------------------------------------------------------------ post lists */
-.admin-row { display: flex; align-items: baseline; gap: 12px; }
-.admin-row .post-item { flex: 1; }
 .admin-head { display: flex; align-items: baseline; gap: 16px; }
 .admin-head h1 { margin-right: auto; }
 
@@ -490,7 +488,7 @@
 /* -------------------------------------------------------------- post table */
 .admin-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 24px; }
 /* Heads are the site's labels (th.label); titles in the ink turn the
-   accent on hover, as a cover's or the archive's do. */
+   accent on hover, as a cover's or the homepage list's do. */
 .admin-table th { text-align: left; white-space: nowrap; padding: 6px 8px 6px 0; }
 .admin-table td > a:first-child { color: var(--fg-heading); text-decoration: none; transition: color var(--dur-1) var(--ease-out); }
 .admin-table td > a:first-child:hover { color: var(--accent); }
@@ -880,7 +878,7 @@ fieldset.field > legend { padding: 0; margin-bottom: 6px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { position: relative; display: inline-flex; cursor: pointer; }
 .editor-chips .chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
-/* The homepage's tag chips (global.css, .tag-chip): a square at 60% of
+/* A tag chip: a square at 60% of
    --control, filled with --surface on hover. */
 .chip span {
   font-family: var(--font-sans);

@@ -54,15 +54,15 @@ Each post exists to put the site into a state worth seeing:
 The site has no "unlisted" state, so there's no unlisted sample.
 
 Curation: **Start here** has five posts. There are **four series**, of 4, 3, 2 and 1 parts: four
-cards in rows of three leave the second row short, so the homepage fills it with the "all series"
-link. Nine **tags**, with descriptions of different lengths (one empty), used by 1 to 5 posts.
+cards in rows of three leave the second row short on `/series`, and on the homepage's Series view
+a one-part series stands as one thin book under a long name. Nine **tags**, with descriptions of different lengths (one empty), used by 1 to 5 posts.
 
 **Mermaid** diagrams show as code until a browser has drawn them: readers never download
 mermaid, the site serves a stored drawing. The seed publishes from the command line, so the API
 uses a browser of its own: a Chrome on your machine in Develop; in Docker there's none. Opening
 the post in the local editor draws them too: your browser draws and stores them.
 
-**The resume** isn't seeded. `/resume` and the homepage's contact links show the owner's resume,
+**The resume** isn't seeded. `/resume` and About's contact links show the owner's resume,
 which migration `0006` puts in every new database; it's © Anurag Pradhan, all rights reserved
 ([`CONTENT-LICENSE.md`](../CONTENT-LICENSE.md)), so design against it but don't reuse it. To try
 other content, change the draft in the local editor (`/admin/resume`); `docker compose down -v`
