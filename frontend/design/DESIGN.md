@@ -105,7 +105,8 @@ loaded; rare `<em>` gets a synthesized slant.
 
 | Role | Family | Size | Weight |
 |---|---|---|---|
-| About and Not found titles | Geist Serif | 50px; 64px from 1180px; 42px phone | 400 |
+| About's name (h1, beside the photo) | Geist Serif | 42px (31px phone) / 1 | 400 |
+| Not found title | Geist Serif | 50px; 64px from 1180px; 42px phone | 400 |
 | Resume title | Geist Serif | 50px (42px phone) | 400 |
 | Post title (h1) | Geist Serif | 45px (34px phone) / 1.12 | 400 |
 | Page title (h1: Series, Tags, a series or tag; admin, login, MCP sign-in, the editor's title) | Geist Serif | 45px (34px phone) / 1.12 | 400 |
@@ -314,7 +315,10 @@ the name and icon turn the accent.
 its 48px icon tile, the standfirst, then its posts as covers three across (`LatestCovers`,
 `even`), newest first; exactly four go four across, as a series' parts do.
 
-**About** (`pages/about.astro`): on the wide column, top to bottom:
+**About** (`pages/about.astro`): one reading column (`--measure-read`, 640px) at every width,
+banner included, centred under the header and footer, which stay at the wide measure (the page
+keeps `wide`, so the header doesn't move between pages; `.about-page` sets `--measure` back to
+`--measure-read`, on screen only). Top to bottom:
 1. **The hero banner** (`.hero-banner`, `lib/hero-banner.ts`): a contour map as wide as the
    text, 210px tall (150px and edge to edge on a phone), its lines fading into the page from
    30% down. Only the ink is drawn, on a clear canvas, so it sits on either paper. With WebGL
@@ -323,21 +327,23 @@ its 48px icon tile, the standfirst, then its posts as covers three across (`Late
    It runs only on About and stops when you leave. Hidden from screen readers and in print.
 2. **Profile** (an h-card): a 100px photo (76px on a phone) with the site's one rounded corner,
    in two layers (the person cut out over the flowers) that tilt apart toward a mouse pointer
-   (`tiltPhoto`; not on touch or under reduced motion). Beside it the name (the page's one h1),
-   "Software Developer at Clueso" with Clueso's logo, and the place; at right, "Open to
-   conversations" after a blinking green square. Then a two-line bio, and a row of actions:
+   (`tiltPhoto`; not on touch or under reduced motion). Beside it, one under another, the name
+   (the page's one h1, 42px serif), "Software Developer at Clueso" with Clueso's logo, the
+   place, and "Open to conversations" after a blinking green square (on a phone that last one
+   runs under the photo, the full width). Then a two-line bio, and a row of actions:
    **Say hello ↗** (a bordered button that fills with the ink on hover), the contact icons
    (Tabler outline, in 40px targets, `rel="me"`), and **Resume** after a hairline (not on a
    phone, where it's in the header). Hovering or focusing a social icon opens its **profile
    card** after 250ms: avatar, name, handle, bio, the network's counts (`lib/profiles.ts`).
    Mouse and keyboard only; not on touch or under 640px. `resume.pdf` is on the resume page.
-3. Two paragraphs in the profile's 16px type, 640px wide at most, the second muted.
+3. Two paragraphs in the profile's 16px type, the second muted.
 4. **Journey**: a timeline that scrolls sideways, newest first (`lib/journey.ts`,
 `lib/journey-scroll.ts`). Each entry starts at an 11px square on a line; the line fills in the
 accent behind you as you scroll, and the squares you've passed fill too. An entry is its dates
 (12px mono), a 48px bordered tile with its logo (22px; a light and a dark file where it needs
 both) or a Tabler icon, the title (22px serif) and what it was, then its paragraphs in 300px
-columns (280px on a phone). The head stays in sight while a long entry passes. Arrow buttons in
+columns (280px on a phone), so in the reading column one column and part of the next show,
+under the fade. The head stays in sight while a long entry passes. Arrow buttons in
 the section head (Later, Earlier) step through it, and the list is focusable, so the arrow keys
 scroll it. The right edge fades while there's more. An entry marked `draft: true` shows,
 dimmed, only in `pnpm dev`. In print the timeline is a plain column.

@@ -355,7 +355,10 @@ h1 { letter-spacing: -0.02em; }
 .dark .hero-canvas { filter: brightness(1.55); }
 .profile { padding-bottom: 0; }
 .profile p { margin: 0; }
-.profile-head { display: grid; grid-template-columns: 100px minmax(0, 1fr) auto; column-gap: 24px; }
+/* The photo, and beside it who, where and the status, one under another:
+   in the reading column the name needs the whole width beside the photo. */
+.profile-head { display: grid; grid-template-columns: 100px minmax(0, 1fr); column-gap: 24px; }
+.profile-tilt { grid-row: span 2; }
 /* Hovered, the photo turns to face the pointer: --x and --y are where it is,
    -1 to 1 from the middle. The flowers slide away from it and the person
    towards it, a little larger, so one stands in front of the other. The still
@@ -381,7 +384,7 @@ h1 { letter-spacing: -0.02em; }
 .profile-role a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .profile-role img { display: inline-block; width: 15px; height: 15px; margin: 0 5px 0 2px; vertical-align: -2px; }
 .dark .profile-role .on-light, html:not(.dark) .profile-role .on-dark { display: none; }
-.profile-now { align-items: flex-end; justify-content: space-between; padding-top: 12px; font-size: 15px; }
+.profile-now { grid-column: 2; flex-direction: row; align-items: center; padding-top: 10px; font-size: 14px; }
 .profile-status { display: flex; align-items: center; color: var(--fg-heading); }
 .profile-status::before { content: ""; width: 8px; height: 8px; margin-right: 9px; background: #2f9e64; animation: status-blink 1.6s ease-in-out infinite; }
 .dark .profile-status::before { background: #4cc988; }
@@ -402,7 +405,8 @@ h1 { letter-spacing: -0.02em; }
   .profile-who h1 { font-size: 31px; }
   .profile-who p { margin-top: 5px; font-size: 14px; line-height: 18px; }
   .profile-who .profile-place { margin-top: 3px; font-size: 13px; line-height: 16px; }
-  .profile-now { grid-column: 1 / -1; flex-direction: row; align-items: center; padding-top: 18px; font-size: 14px; }
+  .profile-tilt { grid-row: auto; }
+  .profile-now { grid-column: 1 / -1; padding-top: 18px; }
   .profile .profile-bio { margin-top: 22px; font-size: 14px; line-height: 1.6; }
   .profile-bio br { display: none; }
   .profile-resume { display: none; } /* it's in the header too, and would wrap */
@@ -1477,7 +1481,11 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
 /* --------------------------------------------------------------- about */
 
 /* About opens with the h-card (profile, above), then a little more in the
-   profile's type, then the journey; open space between, no rules (.home). */
+   profile's type, then the journey; open space between, no rules (.home).
+   All of it, banner included, is one reading column at every width,
+   centred under the wide header and footer (the page keeps Base's `wide`,
+   so the header doesn't move between pages). */
+@media screen { .about-page { --measure: var(--measure-read); } }
 .about-more { margin-top: 48px; }
 .about-more p { max-width: 640px; margin: 0 0 14px; font-size: 16px; line-height: 1.65; color: var(--fg-heading); text-wrap: pretty; }
 .about-more p.subdued { color: var(--fg-muted); }
