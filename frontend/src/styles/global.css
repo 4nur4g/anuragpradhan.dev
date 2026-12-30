@@ -87,7 +87,7 @@
 }
 
 /* Corners are square everywhere: cards, menus, chips, buttons, photos, code.
-   No border-radius in this site, except About's photo and to undo a browser's own. */
+   No border-radius in this site, except the homepage photo and to undo a browser's own. */
 
 /* --------------------------------------------------------------- reset */
 
@@ -347,7 +347,7 @@ h1 { letter-spacing: -0.02em; }
 
 /* --------------------------------------------------------------- profile */
 
-/* About's intro: a contour map as wide as the text under it, drawn by
+/* The homepage's intro: a contour map as wide as the text under it, drawn by
    src/lib/hero-banner.ts and fading into the page, then who, where, what,
    and the ways to get in touch. */
 .hero-banner { max-width: calc(var(--measure) - 2 * var(--gutter)); height: 210px; margin-inline: auto; overflow: hidden; }
@@ -355,10 +355,7 @@ h1 { letter-spacing: -0.02em; }
 .dark .hero-canvas { filter: brightness(1.55); }
 .profile { padding-bottom: 0; }
 .profile p { margin: 0; }
-/* The photo, and beside it who, where and the status, one under another:
-   in the reading column the name needs the whole width beside the photo. */
-.profile-head { display: grid; grid-template-columns: 100px minmax(0, 1fr); column-gap: 24px; }
-.profile-tilt { grid-row: span 2; }
+.profile-head { display: grid; grid-template-columns: 100px minmax(0, 1fr) auto; column-gap: 24px; }
 /* Hovered, the photo turns to face the pointer: --x and --y are where it is,
    -1 to 1 from the middle. The flowers slide away from it and the person
    towards it, a little larger, so one stands in front of the other. The still
@@ -373,8 +370,9 @@ h1 { letter-spacing: -0.02em; }
 .profile-tilt.on .back { transform: translate(calc(var(--x) * -4px), calc(var(--y) * -4px)) scale(1.1); }
 .profile-tilt.on .front { transform: translate(calc(var(--x) * 4px), calc(var(--y) * 2px + 2px)) scale(1.14); }
 .profile-photo { position: relative; overflow: hidden; box-sizing: border-box; width: 100px; height: 100px; border-radius: 12px; /* the site's one rounded corner */ }
+.profile-who, .profile-now { display: flex; flex-direction: column; }
 /* Three lines, centred on the photo. */
-.profile-who { display: flex; flex-direction: column; justify-content: center; }
+.profile-who { justify-content: center; }
 .profile-who h1 { margin: 0; font-size: 42px; line-height: 1; letter-spacing: -0.02em; }
 .profile-who p { margin-top: 8px; font-size: 16px; line-height: 20px; color: var(--fg-heading); }
 .profile-who .profile-place { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 14px; line-height: 18px; color: var(--fg-muted); }
@@ -383,7 +381,7 @@ h1 { letter-spacing: -0.02em; }
 .profile-role a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .profile-role img { display: inline-block; width: 15px; height: 15px; margin: 0 5px 0 2px; vertical-align: -2px; }
 .dark .profile-role .on-light, html:not(.dark) .profile-role .on-dark { display: none; }
-.profile-now { grid-column: 2; display: flex; align-items: center; padding-top: 10px; font-size: 14px; }
+.profile-now { align-items: flex-end; justify-content: space-between; padding-top: 12px; font-size: 15px; }
 .profile-status { display: flex; align-items: center; color: var(--fg-heading); }
 .profile-status::before { content: ""; width: 8px; height: 8px; margin-right: 9px; background: #2f9e64; animation: status-blink 1.6s ease-in-out infinite; }
 .dark .profile-status::before { background: #4cc988; }
@@ -404,8 +402,7 @@ h1 { letter-spacing: -0.02em; }
   .profile-who h1 { font-size: 31px; }
   .profile-who p { margin-top: 5px; font-size: 14px; line-height: 18px; }
   .profile-who .profile-place { margin-top: 3px; font-size: 13px; line-height: 16px; }
-  .profile-tilt { grid-row: auto; }
-  .profile-now { grid-column: 1 / -1; padding-top: 18px; }
+  .profile-now { grid-column: 1 / -1; flex-direction: row; align-items: center; padding-top: 18px; font-size: 14px; }
   .profile .profile-bio { margin-top: 22px; font-size: 14px; line-height: 1.6; }
   .profile-bio br { display: none; }
   .profile-resume { display: none; } /* it's in the header too, and would wrap */
@@ -429,7 +426,7 @@ h1 { letter-spacing: -0.02em; }
   text-decoration-color: var(--hairline);
 }
 .links a:hover { color: var(--fg); text-decoration-color: currentColor; }
-/* About's row of icon-only links. Padding makes 40px tap targets
+/* The homepage's row of icon-only links. Padding makes 40px tap targets
    around the 16px icons; the negative margins keep the icons 18px apart, on
    the text's left edge, and the card's spacing as it was. Neighbouring
    targets overlap by 6px, split evenly between them. */
@@ -500,6 +497,9 @@ h1 { letter-spacing: -0.02em; }
 .profile-card-stats strong { font-weight: 600; color: var(--fg-heading); margin-right: 2px; }
 .profile-card-meta { font-size: 13px; line-height: 1.5; color: var(--fg-muted); }
 
+/* inline-block stops the underline running under the arrow. Only standalone
+   links get one; a row of them would read as bullets. */
+.entry-link .screen-only::before { content: '→'; display: inline-block; margin-right: 6px; color: var(--fg-faint); }
 
 /* --------------------------------------------------------------- sections */
 
@@ -511,8 +511,8 @@ h1 { letter-spacing: -0.02em; }
   margin-top: 56px;
   border-top: 1px solid var(--rule);
 }
-/* About and Not found (.home) have no rules at all: open space and the
-   accent labels say where a section starts. */
+/* The homepage, About and Not found (.home) have no rules at all: open
+   space and the accent labels say where a section starts. */
 .home { --section-gap: 88px; }
 .home .section { margin-top: 0; padding-top: var(--section-gap); border-top: 0; }
 @media (max-width: 640px) { .home { --section-gap: 60px; } }
@@ -543,7 +543,7 @@ h1 { letter-spacing: -0.02em; }
    breakpoint) the column of a page with Base's `wide` widens to
    --measure-home, and the header's and footer's content follow (body.wide).
    Every public page is `wide`, so the header never moves between pages; a
-   page that reads in one column (a post, About, the resume) sets its own
+   page that reads in one column (a post, the resume) sets its own
    content back to --measure-read. Below 1180px it's the one column. */
 @media screen and (min-width: 1180px) {
   body.wide { --measure: var(--measure-home); }
@@ -1480,23 +1480,16 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
 
 /* --------------------------------------------------------------- about */
 
-/* About opens with the h-card (profile, above), then a little more in the
-   profile's type, then the journey; open space between, no rules (.home).
-   All of it, banner included, is one reading column at every width,
-   centred under the wide header and footer (the page keeps Base's `wide`,
-   so the header doesn't move between pages). */
-@media screen { .about-page { --measure: var(--measure-read); } }
-.about-more { margin-top: 48px; }
-.about-more p { margin: 0 0 14px; font-size: 16px; line-height: 1.65; color: var(--fg-heading); text-wrap: pretty; }
-.about-more p.subdued { color: var(--fg-muted); }
-@media (max-width: 640px) { .about-more { margin-top: 36px; } }
-
-/* Not found's intro (.about-intro): from 1180px two halves, the title on
-   the left, the words on the right. */
+/* About, and Not found's intro, with the homepage's open space for rules
+   (.home). From 1180px the intro sits on two halves: what it is on the
+   left, the reading on the right. */
 .about { padding-top: var(--page-top); }
 .about-intro h1 { margin: 0 0 16px; font-size: 50px; font-weight: 400; line-height: 1; letter-spacing: -0.02em; }
 .about-intro p { margin: 0 0 14px; font-size: 16px; line-height: 1.65; color: var(--fg-heading); text-wrap: pretty; }
 .about-intro p.subdued { color: var(--fg-muted); }
+.about-actions { display: flex; align-items: center; gap: 20px; margin-top: 24px; font-family: var(--font-mono); font-size: 12px; }
+.about-actions .entry-link { color: var(--fg-muted); text-decoration: none; }
+.about-actions .entry-link:hover { color: var(--fg-heading); }
 
 
 /* A line to scroll along, back in time. Each entry starts at a square on it;

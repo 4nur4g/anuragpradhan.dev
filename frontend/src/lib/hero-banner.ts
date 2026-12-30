@@ -1,4 +1,4 @@
-// About's banner: a contour map, its lines fading into the page. Only
+// The homepage banner: a contour map, its lines fading into the page. Only
 // the ink is drawn, on a clear canvas, so it sits on either theme's
 // background. It moves (lib/banner-motion.ts); under reduced motion, or
 // without WebGL, it's drawn once per size, as it is at rest.
@@ -65,7 +65,9 @@ function tiltPhoto(box: HTMLElement) {
   box.addEventListener("pointerleave", () => box.classList.remove("on"));
 }
 
-/** Draws the banner and tilts the photo on every visit to About. */
+/** Draws the banner and tilts the photo on every homepage visit. The view
+    switch (lib/view-switch.ts) swaps only the shelf, with no page load, so
+    the banner runs on through it. */
 export function bindHero() {
   let stop = () => {};
   document.addEventListener("astro:page-load", () => {
