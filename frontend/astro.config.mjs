@@ -56,6 +56,10 @@ export default defineConfig({
       ADMIN_PASSWORD_HASH: envField.string({ context: "server", access: "secret", optional: true }),
       SESSION_SECRET: envField.string({ context: "server", access: "secret", optional: true, min: 32 }),
       ADMIN_API_TOKEN: envField.string({ context: "server", access: "secret", optional: true, min: 32 }),
+      // "true" on a copy that isn't production, such as the beta: every
+      // response says noindex and robots.txt disallows everything
+      // (src/lib/noindex.ts). Only "true" or "false"; unset is false.
+      NON_PRODUCTION: envField.boolean({ context: "server", access: "secret", default: false }),
     },
   },
 

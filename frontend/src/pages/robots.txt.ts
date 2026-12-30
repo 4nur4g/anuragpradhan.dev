@@ -1,7 +1,8 @@
 import type { APIRoute } from "astro";
-import { SITE_URL } from "astro:env/server";
+import { NON_PRODUCTION, SITE_URL } from "astro:env/server";
+import { robotsTxt } from "../lib/noindex";
 
 export const GET: APIRoute = () =>
-  new Response(`User-agent: *\nAllow: /\n\nSitemap: ${new URL("/sitemap.xml", SITE_URL).href}\n`, {
+  new Response(robotsTxt(SITE_URL, NON_PRODUCTION), {
     headers: { "Content-Type": "text/plain; charset=utf-8" },
   });

@@ -8,15 +8,25 @@
 // server's sign-in (/oauth/) are private to everyone, as is anything asked
 // for with ?print= (the resume's PDF printer), as are /draw-diagrams and /draw-excalidraw. Cloudflare doesn't cache requests that carry the session cookie
 // either (infra/alchemy.run.ts), so this is the second of two guards.
+//
+// A copy that isn't production (NON_PRODUCTION, src/lib/noindex.ts) marks
+// every response noindex on its way out.
 import { defineMiddleware } from "astro:middleware";
-import { ADMIN_API_TOKEN } from "astro:env/server";
+import type { APIContext, MiddlewareNext } from "astro";
+import { ADMIN_API_TOKEN, NON_PRODUCTION } from "astro:env/server";
 import { isAdmin } from "./lib/admin";
 import { SESSION_COOKIE } from "./lib/auth";
+import { markNoindex } from "./lib/noindex";
 import { verifyPrintToken } from "./lib/print";
 
 const isAdminPath = (path: string) => path === "/admin" || path.startsWith("/admin/");
 
 export const onRequest = defineMiddleware(async (context, next) => {
+  const response = await handle(context, next);
+  return NON_PRODUCTION ? markNoindex(response) : response;
+});
+
+async function handle(context: APIContext, next: MiddlewareNext): Promise<Response> {
   const path = context.url.pathname;
   context.locals.admin = isAdmin(context.cookies.get(SESSION_COOKIE)?.value);
   // The resume's PDF printer asking for one version (lib/print.ts).
@@ -39,7 +49,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   if (!private_ && response.headers.has("Cache-Control") && !failed) return response;
 
   return withHeaders(response, private_ ? privateOnly : noStore);
-});
+}
 
 function noStore(headers: Headers): void {
   headers.set("Cache-Control", "no-store");
