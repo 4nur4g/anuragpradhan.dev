@@ -83,10 +83,6 @@ func (f *fixture) job(t *testing.T, slug string) (store.DiagramJob, bool) {
 	return j, ok
 }
 
-func ok(n int) func() (publishing.Drawn, error) {
-	return func() (publishing.Drawn, error) { return publishing.Drawn{Missing: n, Drawn: n}, nil }
-}
-
 func fails(err error) func() (publishing.Drawn, error) {
 	return func() (publishing.Drawn, error) { return publishing.Drawn{Missing: 1}, err }
 }

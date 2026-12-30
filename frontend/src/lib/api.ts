@@ -486,8 +486,6 @@ export async function authorize(
 // Dates are formatted in UTC: a post dated 2026-10-01 is midnight UTC, and
 // would read as Sep 30 if formatted in a western timezone.
 const short = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-const long = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 export const formatDate = (iso: string) => short.format(new Date(iso));
-export const formatDateLong = (iso: string) => long.format(new Date(iso));
 export const isoDate = (iso: string) => iso.slice(0, 10);

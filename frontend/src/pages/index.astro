@@ -164,7 +164,7 @@ const person = {
         {columns.filter((c) => c.length > 0).map((column) => (
           <div class="archive-col">
             {column.map(({ key, label, posts }) => (
-              <div class="month" data-month={key}>
+              <div class="month">
                 <h3 class="label">{label}</h3>
                 <PostList posts={posts} admin={admin} compact />
               </div>
