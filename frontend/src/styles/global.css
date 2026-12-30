@@ -1685,28 +1685,18 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
 
 /* --------------------------------------------------------------- navigation */
 
-/* ClientRouter swaps <main> with a short crossfade; header and footer persist. */
-::view-transition-old(root),
-::view-transition-new(root) { animation-duration: 120ms; }
-/* The homepage's column is wider than every other page's from 1180px, and
-   the header's content sits at the column's edges, over the page's own
-   left and right text edges, so going home or leaving it moves the
-   wordmark and the nav 240px. Crossfaded with the page they'd show twice,
-   ghosted; as groups of their own they slide there in the same 120ms.
-   (Fixed at 640 instead, the homepage's wordmark would sit 240px in from
-   its text.) Between pages of one width nothing moves. Named only while
-   ClientRouter navigates (it marks <html>), since a name makes its own
-   layer, which renders text a shade differently. */
-[data-astro-transition] .site-header .wordmark { view-transition-name: header-wordmark; }
-[data-astro-transition] .site-header .site-nav { view-transition-name: header-nav; }
-::view-transition-group(header-wordmark),
-::view-transition-group(header-nav) {
-  animation-duration: 120ms;
-  animation-timing-function: var(--ease-out);
-}
+/* ClientRouter swaps the page in one step, with no view transition to
+   speak of: nothing is named, the root included, so although it still calls
+   startViewTransition (Astro has no switch for that), the browser captures
+   no picture of either page and has nothing to animate. A tall post would
+   otherwise be captured whole. Header and footer persist. The theme toggle
+   names the root while it switches (.theme-switching, below), so it keeps
+   its crossfade. */
+:root { view-transition-name: none; }
 /* Switching the theme: the page crossfades from one palette to the other,
-   a little slower than a navigation, and nothing else moves: no element
-   runs its own colour transition meanwhile. */
+   captured as one picture (the root, named only now), and nothing else
+   moves: no element runs its own colour transition meanwhile. */
+:root.theme-switching { view-transition-name: root; }
 .theme-switching *,
 .theme-switching *::before,
 .theme-switching *::after { transition: none !important; }
@@ -1715,17 +1705,6 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
 .theme-switching::view-transition-new(*) {
   animation-duration: var(--dur-2);
   animation-timing-function: var(--ease-out);
-}
-/* A theme switch changes the whole page, so it is captured as one picture.
-   ClientRouter names <main> (its scope attribute), and a named element is
-   captured as its own group, painted above the root's: mid-crossfade the
-   article would cover the sticky header. Unnamed, it stays in the root's
-   picture, under the header. isolation keeps <main> the stacking context
-   its name made it, so nothing
-   restacks between the snapshots and the page after. */
-.theme-switching [data-astro-transition-scope] {
-  view-transition-name: none;
-  isolation: isolate;
 }
 /* The theme icon is the one exception: its own group, which stays put, so
    the sun can shrink and turn away as the moon grows and turns in, and back. */

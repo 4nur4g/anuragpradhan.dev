@@ -543,10 +543,14 @@ link unfurlers.
 
 In-site navigation doesn't feel like a page reload: `<ClientRouter />` swaps the DOM in place,
 every link is prefetched on hover (`prefetch: { prefetchAll: true, defaultStrategy: "hover" }`),
-and the header and footer are `transition:persist`. `<main>` crossfades in 120ms. Going to or
-from a wide page from 1180px, the wordmark and nav slide 240px to the new column's edges in the
-same 120ms (named view-transition groups, set only while ClientRouter navigates), rather than
-showing twice, ghosted. The theme script re-applies `.dark` after every swap. External links
+and the header and footer are `transition:persist`. The new page replaces the old in one
+step, with no crossfade: nothing is named for a view transition, the root included
+(`:root { view-transition-name: none }`), so although Astro's router still wraps the swap in
+`document.startViewTransition` (it has no setting to stop that), the browser captures no
+picture of either page and animates nothing. Capturing a long post whole at 2x was the suspected
+cost. Every public page shares the header's width, so nothing in it moves. The theme toggle
+names the root while it switches, so it keeps its crossfade. The theme script re-applies
+`.dark` after every swap. External links
 and the RSS link are full navigations.
 
 ## Motion
@@ -582,7 +586,7 @@ disclosure's height.
 - **Theme toggle:** the page crossfades between palettes in 220ms with
   `document.startViewTransition`, other transitions held; the sun shrinks and turns away as the
   moon turns in (320ms).
-- **Navigation:** the 120ms crossfade, and the header's slide between widths (§8).
+- **Navigation:** none; the page swaps in one step (§8).
 - **Disclosures:** the contents box below 1180px opens by its height in 220ms and closes in
   150ms (`interpolate-size`), instant where unsupported.
 - **Admin:** toasts and notices fade and rise in; save status crossfades; a button fills with
