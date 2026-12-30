@@ -522,7 +522,6 @@ disclosure's height.
 | `--dur-move` | 280ms | travelling |
 | `--ease-out` | `cubic-bezier(.2, 0, 0, 1)` | entrances and most transitions |
 | `--ease-in` | `cubic-bezier(.4, 0, 1, 1)` | exits |
-| `--ease-magnet`, `--ease-magnet-far` | `cubic-bezier(.34, 1.36, .64, 1)`, `(.34, 1.2, .64, 1)` | a settle with a slight overshoot |
 
 **What moves:**
 - **Links:** the underline darkens and draws in (3px → 2px), 120ms.
