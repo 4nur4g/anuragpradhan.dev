@@ -52,6 +52,11 @@ const BROWSERD_PORT = 9223;
 // The beta (stage beta, below). The cache rules name their hosts, so it's
 // never edge cached; keep it out of them.
 const BETA_DOMAIN = `beta.${DOMAIN}`;
+// The account's Zero Trust team domain, which issues and signs Access tokens.
+// A constant: Alchemy exposes it only on Cloudflare.Access.Organization, a
+// resource, and declaring that would make this stack own the account's
+// Zero Trust organisation. It isn't secret: Access's login page shows it.
+const ACCESS_TEAM_DOMAIN = "https://spintalk.cloudflareaccess.com";
 
 const BUCKETS = {
   staging: "anuragpradhan-dev-staging",
@@ -204,6 +209,23 @@ export default Alchemy.Stack(
         environmentId: shared.pipe(Output.map((s) => s.environmentId)),
       } as unknown as Railway.Project;
 
+      // Only these people, by exact address. No allowedIdps: every login
+      // method on the account is offered, so both a one-time PIN (once it
+      // is enabled, infra/README.md) and a Cloudflare account work.
+      const access = yield* Cloudflare.Access.Application("Access", {
+        type: "self_hosted",
+        name: `${DOMAIN} beta`,
+        domain: BETA_DOMAIN,
+        sessionDuration: "730h",
+        appLauncherVisible: false,
+        policies: [
+          { name: "beta reviewers", decision: "allow", include: emails.map((email) => ({ email })) },
+        ],
+        // Depends on nothing below, so the web service can depend on it
+        // (CF_ACCESS_AUD) with no cycle: Access, then Web, then Domain
+        // and the records.
+      });
+
       const web = yield* Railway.Service("Web", {
         project,
         name: "anuragpradhan-web-beta",
@@ -226,7 +248,12 @@ export default Alchemy.Stack(
           SITE_URL: `https://${BETA_DOMAIN}`,
           // noindex everywhere, robots.txt disallows all (frontend/src/lib/noindex.ts).
           NON_PRODUCTION: "true",
-          // Nothing else: no admin username, password hash, session secret
+          // The site refuses any request without a token Access signed for
+          // this application (frontend/src/lib/access.ts), so going straight
+          // to Railway's edge with the beta's Host header gets a 403.
+          CF_ACCESS_TEAM_DOMAIN: ACCESS_TEAM_DOMAIN,
+          CF_ACCESS_AUD: access.aud,
+          // Nothing more: no admin username, password hash, session secret
           // or API token, so /login, /admin and /oauth don't exist and the
           // API's admin routes refuse every request; no beacon token, so
           // reviews don't count as visits.
@@ -238,20 +265,6 @@ export default Alchemy.Stack(
         environment: project,
         domain: BETA_DOMAIN,
         targetPort: WEB_PORT,
-      });
-
-      // Only these people, by exact address. No allowedIdps: every login
-      // method on the account is offered, so both a one-time PIN (once it
-      // is enabled, infra/README.md) and a Cloudflare account work.
-      const access = yield* Cloudflare.Access.Application("Access", {
-        type: "self_hosted",
-        name: `${DOMAIN} beta`,
-        domain: BETA_DOMAIN,
-        sessionDuration: "730h",
-        appLauncherVisible: false,
-        policies: [
-          { name: "beta reviewers", decision: "allow", include: emails.map((email) => ({ email })) },
-        ],
       });
 
       // As for the apex: Railway's CNAME target is copied from its

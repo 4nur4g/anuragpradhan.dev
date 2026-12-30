@@ -340,6 +340,8 @@ merged and deployed to production.
 - Cloudflare Access sits in front: only the addresses in `BETA_EMAILS` get in, by exact match.
   They sign in with a one-time PIN sent to that address, or with a Cloudflare account. A sign-in
   lasts a month. The app isn't shown in the Access app launcher.
+- The site itself checks that Access let each request in, so going around Cloudflare gets a 403
+  (see [Requests that skip Cloudflare](#requests-that-skip-cloudflare)).
 - The DNS record is always proxied, since Access only guards traffic through Cloudflare. Beta isn't
   edge cached: the cache rules name the apex and the test host only.
 
@@ -358,10 +360,35 @@ was.
 - Share cards and link previews from other sites: their fetchers can't get past Access.
 - The resume PDF: `/resume.pdf` serves production's, printed from production's page.
 
-Access guards traffic through Cloudflare only. Railway's edge routes by hostname, so a request
-sent straight to Railway with `Host: beta.anuragpradhan.dev` could skip it. Beta holds nothing
-secret (public content and an unreleased design, marked noindex). If that ever matters, the site
-can check the `Cf-Access-Jwt-Assertion` header Access adds.
+### Requests that skip Cloudflare
+
+Railway's edge routes by hostname, so a request can reach `anuragpradhan-web-beta` without going
+through Cloudflare, by sending `Host: beta.anuragpradhan.dev` straight to Railway. The site
+refuses those itself. Beta's web service gets `CF_ACCESS_TEAM_DOMAIN` (the account's Zero Trust
+team domain, a constant in `alchemy.run.ts`) and `CF_ACCESS_AUD` (the Access application's
+audience tag, from the application's own output). With both set, the middleware
+(`frontend/src/lib/access.ts`) checks the `Cf-Access-Jwt-Assertion` header Access adds to every
+request it lets through. It checks an RS256 signature by one of the team's keys at
+`/cdn-cgi/access/certs`, the audience, the issuer, and expiry, and answers anything else with a
+bare `403 Forbidden`. The keys are cached for an hour and refetched when a token names a key it
+hasn't seen, at most once every 30 seconds. If the keys can't be fetched, or only one of the two
+variables is set, every request is refused. Production and local runs set neither, and nothing
+changes for them.
+
+Without a token, only these still answer, because Astro serves them before the middleware runs:
+
+- `/healthz`, Railway's health check, which answers `ok`. Only a path that arrives as exactly
+  `/healthz` gets through. Node and Astro collapse `//`, decode `%68` and resolve `/./` first,
+  so `//healthz` is the health check too, while `/healthz/`, `/HEALTHZ` and `/healthz/../resume`
+  are refused.
+- The files in `frontend/public/`: the favicon, the touch icon, `resume-fallback.pdf`, the logos,
+  the profile images, and the Excalidraw fonts the build copies in. All of them are public on
+  production too.
+- Hashed build files under `/_astro/`: CSS, JavaScript, fonts and images. These are the only part
+  of an unreleased design that is reachable, and only by someone who already has the hashed file
+  names, which only the pages (behind the check) list.
+- The redirects in `astro.config.mjs` (`/work`, `/journey`): a 301 carrying only the `Location`.
+- Astro's own refusal of a cross-site form POST: a 403 with a one-line message.
 
 ### First-time setup
 

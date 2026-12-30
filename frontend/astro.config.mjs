@@ -60,6 +60,12 @@ export default defineConfig({
       // response says noindex and robots.txt disallows everything
       // (src/lib/noindex.ts). Only "true" or "false"; unset is false.
       NON_PRODUCTION: envField.boolean({ context: "server", access: "secret", default: false }),
+      // Cloudflare Access in front of this copy (the beta): the team domain
+      // (https://<team>.cloudflareaccess.com) and the application's audience
+      // tag. With both, every request but /healthz must carry a token Access
+      // signed (src/lib/access.ts). With only one, every request is refused.
+      CF_ACCESS_TEAM_DOMAIN: envField.string({ context: "server", access: "secret", optional: true }),
+      CF_ACCESS_AUD: envField.string({ context: "server", access: "secret", optional: true }),
     },
   },
 
