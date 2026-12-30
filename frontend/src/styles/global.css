@@ -1316,12 +1316,13 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
 
 /* --------------------------------------------------------------- resume */
 
-/* On the wide column. From 1180px the head is two parts, as About's intro:
-   the name on the left; the tagline, the contact links and the PDF on the
-   right. Under it the paper's two columns, main and side, on the same two
-   tracks, so the side column starts where the tagline does. Below 1180px
-   it's one column. */
+/* One reading column at every width, centred under the wide header and
+   footer (the page keeps Base's `wide`, so the header doesn't move between
+   pages): the name, the tagline, then the contacts and the PDF, then the
+   sections in layout.screen order. Paper has its own two columns (print,
+   below), which this doesn't touch. */
 .resume { padding-top: var(--page-top); }
+@media screen { .resume { --measure: var(--measure-read); } }
 
 .resume-head h1 { margin: 0 0 16px; font-size: 50px; font-weight: 400; line-height: 1; letter-spacing: -0.02em; }
 .resume-head p { margin: 0; max-width: 62ch; font-size: 16px; line-height: 1.65; text-wrap: pretty; }
@@ -1352,8 +1353,8 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
 
 /* One column: the column wrappers dissolve and each section's
    --screen-order (its place in the resume's layout.screen, set inline by
-   components/resume/Section.astro) sets the reading order. From 1180px,
-   and on paper (below), the wrappers are the two columns. */
+   components/resume/Section.astro) sets the reading order. On paper
+   (below) the wrappers are the two columns. */
 .resume-body { display: flex; flex-direction: column; }
 .resume-main, .resume-side { display: contents; }
 .resume-section { order: var(--screen-order, 0); }
@@ -1469,14 +1470,6 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
 .skills dt { font-weight: 600; color: var(--fg-heading); }
 .skills dd { margin: 0; color: var(--fg-muted); }
 
-@media screen and (min-width: 1180px) {
-  .resume-head,
-  .resume-body { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); column-gap: calc(2 * var(--gutter)); }
-  .resume-head { align-items: start; }
-  .resume-head h1 { margin: 0; font-size: 64px; }
-  .resume-body { align-items: start; }
-  .resume-main, .resume-side { display: block; }
-}
 @media (max-width: 640px) {
   .resume-head h1 { font-size: 42px; }
 }

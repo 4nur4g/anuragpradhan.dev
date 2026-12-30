@@ -105,7 +105,8 @@ loaded; rare `<em>` gets a synthesized slant.
 
 | Role | Family | Size | Weight |
 |---|---|---|---|
-| About, resume and Not found titles | Geist Serif | 50px; 64px from 1180px; 42px phone | 400 |
+| About and Not found titles | Geist Serif | 50px; 64px from 1180px; 42px phone | 400 |
+| Resume title | Geist Serif | 50px (42px phone) | 400 |
 | Post title (h1) | Geist Serif | 45px (34px phone) / 1.12 | 400 |
 | Page title (h1: Series, Tags, a series or tag; admin, login, MCP sign-in, the editor's title) | Geist Serif | 45px (34px phone) / 1.12 | 400 |
 | Prose h2, after an accent `§` | Geist Serif | 28px (25px phone) / 1.25 | 400 |
@@ -341,12 +342,13 @@ the section head (Later, Earlier) step through it, and the list is focusable, so
 scroll it. The right edge fades while there's more. An entry marked `draft: true` shows,
 dimmed, only in `pnpm dev`. In print the timeline is a plain column.
 
-**Resume** (`/resume`): on the wide column. From 1180px the head is two halves, as About's:
-the name at About's title size on the left; the tagline, the contact links as mono words and
-the PDF button on the right. Below it the body takes the paper's two columns, the resume's
-`layout.main` on the left (the wider, 1.35 to 1) and `layout.side` on the right; the head
-shares those tracks, so the tagline starts where the side column does. Under 1180px it's one
-column in `layout.screen`'s order. Section labels are the accent mono labels. A role's title
+**Resume** (`/resume`): one reading column (`--measure-read`, 640px) at every width, centred
+under the header and footer, which stay at the wide measure (the page keeps `wide`, so the
+header doesn't move between pages; the article sets `--measure` back to `--measure-read`, on
+screen only). Top to bottom: the name (50px serif, 42px on a phone), the tagline, then the
+contact links as mono words with the PDF button at their right (it wraps under them when
+they don't fit), then the sections in `layout.screen`'s order. Paper keeps its own two
+columns (§5), untouched by any of this. Section labels are the accent mono labels. A role's title
 stays in the bold sans (in the light serif it would be quieter than the bold leads of its
 bullets), with its dates at its right in faint mono and the place after them; on a phone the
 dates go under the title. A project's link sits at the right of its title, named from its URL
