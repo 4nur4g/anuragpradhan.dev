@@ -373,9 +373,8 @@ h1 { letter-spacing: -0.02em; }
 .profile-tilt.on .back { transform: translate(calc(var(--x) * -4px), calc(var(--y) * -4px)) scale(1.1); }
 .profile-tilt.on .front { transform: translate(calc(var(--x) * 4px), calc(var(--y) * 2px + 2px)) scale(1.14); }
 .profile-photo { position: relative; overflow: hidden; box-sizing: border-box; width: 100px; height: 100px; border-radius: 12px; /* the site's one rounded corner */ }
-.profile-who, .profile-now { display: flex; flex-direction: column; }
 /* Three lines, centred on the photo. */
-.profile-who { justify-content: center; }
+.profile-who { display: flex; flex-direction: column; justify-content: center; }
 .profile-who h1 { margin: 0; font-size: 42px; line-height: 1; letter-spacing: -0.02em; }
 .profile-who p { margin-top: 8px; font-size: 16px; line-height: 20px; color: var(--fg-heading); }
 .profile-who .profile-place { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 14px; line-height: 18px; color: var(--fg-muted); }
@@ -384,7 +383,7 @@ h1 { letter-spacing: -0.02em; }
 .profile-role a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .profile-role img { display: inline-block; width: 15px; height: 15px; margin: 0 5px 0 2px; vertical-align: -2px; }
 .dark .profile-role .on-light, html:not(.dark) .profile-role .on-dark { display: none; }
-.profile-now { grid-column: 2; flex-direction: row; align-items: center; padding-top: 10px; font-size: 14px; }
+.profile-now { grid-column: 2; display: flex; align-items: center; padding-top: 10px; font-size: 14px; }
 .profile-status { display: flex; align-items: center; color: var(--fg-heading); }
 .profile-status::before { content: ""; width: 8px; height: 8px; margin-right: 9px; background: #2f9e64; animation: status-blink 1.6s ease-in-out infinite; }
 .dark .profile-status::before { background: #4cc988; }
@@ -507,14 +506,13 @@ h1 { letter-spacing: -0.02em; }
 /* 40px above a section's label. */
 .section { padding-top: 40px; }
 /* Zones: a rule across the column between one section and the next. The first section's boundary is the
-   intro card's rule. On the homepage a section is the column's width
-   already (.wrap); on /about it sits in the article's text width. */
+   intro card's rule. */
 .section ~ .section {
   margin-top: 56px;
   border-top: 1px solid var(--rule);
 }
-/* The homepage has no rules at all: open space and the red labels say where
-   a section starts. */
+/* About and Not found (.home) have no rules at all: open space and the
+   accent labels say where a section starts. */
 .home { --section-gap: 88px; }
 .home .section { margin-top: 0; padding-top: var(--section-gap); border-top: 0; }
 @media (max-width: 640px) { .home { --section-gap: 60px; } }
@@ -544,7 +542,9 @@ h1 { letter-spacing: -0.02em; }
    column spread it over four screens. From 1180px (the contents rail's
    breakpoint) the column of a page with Base's `wide` widens to
    --measure-home, and the header's and footer's content follow (body.wide).
-   Below 1180px it's the one column, unchanged. */
+   Every public page is `wide`, so the header never moves between pages; a
+   page that reads in one column (a post, About, the resume) sets its own
+   content back to --measure-read. Below 1180px it's the one column. */
 @media screen and (min-width: 1180px) {
   body.wide { --measure: var(--measure-home); }
 }
@@ -1487,7 +1487,7 @@ a.pager-step:hover { background: var(--surface); color: var(--fg-heading); text-
    so the header doesn't move between pages). */
 @media screen { .about-page { --measure: var(--measure-read); } }
 .about-more { margin-top: 48px; }
-.about-more p { max-width: 640px; margin: 0 0 14px; font-size: 16px; line-height: 1.65; color: var(--fg-heading); text-wrap: pretty; }
+.about-more p { margin: 0 0 14px; font-size: 16px; line-height: 1.65; color: var(--fg-heading); text-wrap: pretty; }
 .about-more p.subdued { color: var(--fg-muted); }
 @media (max-width: 640px) { .about-more { margin-top: 36px; } }
 

@@ -151,7 +151,9 @@ syntax theme (`code.css`).
   homepage, a post page, About, the resume, Series, Tags, a series or tag page, Not
   found and the admin's All posts take Base's `wide` prop, and from 1180px `body.wide` sets
   `--measure` to `--measure-home`, **1120px** (1072px inside the gutters); the header's and
-  footer's content follow it. Below 1180px `wide` changes nothing. Login, the MCP sign-in and
+  footer's content follow it, so the header doesn't move between pages. About and the resume
+  then set their own content back to the 640px column, centred under the wide header (a post
+  does the same in its grid, below). Below 1180px `wide` changes nothing. Login, the MCP sign-in and
   the admin's other pages keep the 640px column, and the editor's writing column stays as wide
   as a post.
 - **A post from 1180px** is a grid on the wide column: the contents in the left track,
@@ -160,7 +162,7 @@ syntax theme (`code.css`).
 - **Square corners** (§1). **Shadows** only on things that float over the page: the link
   preview, the profile hover card, the series menu, and in the admin the toast and the publish
   panel. The command menu sits on a dimmed backdrop instead.
-- **Rules.** The homepage and About draw no rules between sections: space and the accent
+- **Rules.** The homepage, About and Not found draw no rules between sections: space and the accent
   labels say where one starts (88px before About's Journey, 60px on a phone). Outside
   `.home`, `global.css` still rules a section that follows another (`.section ~ .section`),
   but no public page has two such sections today. Post lists aren't ruled between rows; a

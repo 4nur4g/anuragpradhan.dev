@@ -53,7 +53,7 @@ const heading = { topics: "By topic", series: "By series", recent: "Every post, 
 
 <Base jsonLd={person(SITE_URL, links)} uncached={!links} wide>
   {profileLinks(links).map((l) => <link slot="head" rel="me" href={l.href} />)}
-  <div class="home shelf-home wrap">
+  <div class="shelf-home wrap">
     {/* No visible head: the page starts with the switch. The h1 is for
         search engines and screen readers. */}
     <h1 class="visually-hidden">Anurag Pradhan</h1>

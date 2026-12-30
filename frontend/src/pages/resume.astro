@@ -28,24 +28,22 @@ const { resume } = draft ?? printing ?? (await getResume(admin));
         the name's ".dev" links to the live site (DevMark.astro). */}
     <header class="resume-head">
       <h1>{resume.name}<a class="resume-dev print-only" href={resume.site}><DevMark /></a></h1>
-      <div class="resume-intro">
-        <p class="subdued">{resume.tagline}</p>
-        <div class="resume-actions">
-          <ul class="links">
-            {resume.links.map((l) => (
-              <li><a href={l.href}><span class="screen-only">{l.label}</span><span class="print-only">{l.print}</span></a></li>
-            ))}
-          </ul>
-          {/* This page, printed to PDF each time a version is published
-              (backend/internal/resume/print.go); pages/resume.pdf.ts serves it. */}
-          <a
-            class="pdf-button"
-            href="/resume.pdf"
-            download={`${resume.name.replaceAll(" ", "-")}-Resume.pdf`}
-            data-astro-reload
-            data-astro-prefetch="false"
-          >resume.pdf</a>
-        </div>
+      <p class="subdued">{resume.tagline}</p>
+      <div class="resume-actions">
+        <ul class="links">
+          {resume.links.map((l) => (
+            <li><a href={l.href}><span class="screen-only">{l.label}</span><span class="print-only">{l.print}</span></a></li>
+          ))}
+        </ul>
+        {/* This page, printed to PDF each time a version is published
+            (backend/internal/resume/print.go); pages/resume.pdf.ts serves it. */}
+        <a
+          class="pdf-button"
+          href="/resume.pdf"
+          download={`${resume.name.replaceAll(" ", "-")}-Resume.pdf`}
+          data-astro-reload
+          data-astro-prefetch="false"
+        >resume.pdf</a>
       </div>
     </header>
 
